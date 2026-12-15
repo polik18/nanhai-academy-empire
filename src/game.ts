@@ -6,9 +6,9 @@ export type BuildingKind = 'base' | 'workshop'
 
 export const WORLD = { width: 1200, height: 720 }
 export const FACTIONS: Record<FactionId, { name: string; subtitle: string; color: string; building: number; gather: number; speed: number; cost: number }> = {
-  jianguo: { name: '建國中學', subtitle: '堅實工程 · 穩健控場', color: '#59a9ed', building: 1.2, gather: 1, speed: 1, cost: 1 },
-  guoyu: { name: '國語實小', subtitle: '高效協作 · 資源優勢', color: '#f8bd67', building: 1, gather: 1.2, speed: 1, cost: 1 },
-  kindergarten: { name: '實小附幼', subtitle: '玩具奇兵 · 靈活機動', color: '#df8ee8', building: .9, gather: 1, speed: 1.2, cost: .85 }
+  jianguo: { name: '健國中學', subtitle: '堅實工程 · 穩健控場', color: '#59a9ed', building: 1.2, gather: 1, speed: 1, cost: 1 },
+  guoyu: { name: '國語時小', subtitle: '高效協作 · 資源優勢', color: '#f8bd67', building: 1, gather: 1.2, speed: 1, cost: 1 },
+  kindergarten: { name: '國語實幼', subtitle: '玩具奇兵 · 靈活機動', color: '#df8ee8', building: .9, gather: 1, speed: 1.2, cost: .85 }
 }
 
 type Point = { x: number; y: number }
@@ -17,6 +17,10 @@ export type Building = Point & { id: number; team: Team; kind: BuildingKind; hp:
 export type ResourceNode = Point & { id: number; kind: ResourceKind; amount: number; maxAmount: number }
 export type Wallet = Record<ResourceKind, number>
 export type Winner = Team | null
+export type Snapshot = {
+  version: 1; tick: number; elapsed: number; factions: [FactionId, FactionId]; units: Unit[]; buildings: Building[];
+  resources: ResourceNode[]; wallets: [Wallet, Wallet]; flagOwner: Team | null; flagProgress: number; winner: Winner; log: string[]
+}
 
 const UNIT_STATS: Record<UnitKind, { hp: number; speed: number; damage: number; range: number; cost: Wallet }> = {
   scout: { hp: 80, speed: 75, damage: 9, range: 22, cost: { books: 0, materials: 0, snacks: 35 } },
@@ -29,7 +33,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const other = (team: Team): Team => team === 0 ? 1 : 0
 
 export class Game {
-  faction: FactionId
+  factions: [FactionId, FactionId]
+  aiEnabled: boolean
   units: Unit[] = []
   buildings: Building[] = []
   resources: ResourceNode[] = []
@@ -44,8 +49,9 @@ export class Game {
   private nextId = 1
   private aiTimer = 0
 
-  constructor(faction: FactionId) {
-    this.faction = faction
+  constructor(faction: FactionId, opponentFaction: FactionId = 'jianguo', aiEnabled = true) {
+    this.factions = [faction, opponentFaction]
+    this.aiEnabled = aiEnabled
     this.addBuilding(0, 'base', 135, 570)
     this.addBuilding(1, 'base', 1065, 150)
     this.addUnit(0, 'builder', 190, 540)
@@ -64,7 +70,7 @@ export class Game {
   }
 
   private note(message: string) { this.log.unshift(message); this.log = this.log.slice(0, 5) }
-  private profile(team: Team) { return FACTIONS[team === 0 ? this.faction : 'jianguo'] }
+  profile(team: Team) { return FACTIONS[this.factions[team]] }
   private addUnit(team: Team, kind: UnitKind, x: number, y: number) {
     const s = UNIT_STATS[kind]; const p = this.profile(team)
     const unit: Unit = { id: this.nextId++, team, kind, x, y, hp: s.hp, maxHp: s.hp, speed: s.speed * p.speed, damage: s.damage, range: s.range, target: null, targetId: null, harvestId: null, carry: 0, cooldown: 0 }
@@ -80,47 +86,47 @@ export class Game {
     if (w.books < cost.books || w.materials < cost.materials || w.snacks < cost.snacks) return false
     w.books -= cost.books; w.materials -= cost.materials; w.snacks -= cost.snacks; return true
   }
-  recruit(kind: UnitKind, buildingId?: number) {
+  recruit(kind: UnitKind, team: Team = 0, buildingId?: number) {
     if (this.winner !== null) return false
-    const b = this.buildings.find(v => v.id === buildingId && v.team === 0) ?? this.buildings.find(v => v.team === 0 && v.kind === (kind === 'champion' ? 'workshop' : 'base'))
+    const b = this.buildings.find(v => v.id === buildingId && v.team === team) ?? this.buildings.find(v => v.team === team && v.kind === (kind === 'champion' ? 'workshop' : 'base'))
     if (!b || (kind === 'champion' && b.kind !== 'workshop')) { this.note('先建造工坊才能招募進階隊員。'); return false }
-    const base = UNIT_STATS[kind].cost, factor = this.profile(0).cost
+    const base = UNIT_STATS[kind].cost, factor = this.profile(team).cost
     const cost = { books: Math.ceil(base.books * factor), materials: Math.ceil(base.materials * factor), snacks: Math.ceil(base.snacks * factor) }
-    if (!this.pay(0, cost)) { this.note('資源不足，請派建造隊採集。'); return false }
-    this.addUnit(0, kind, clamp(b.x + 57, 25, WORLD.width - 25), clamp(b.y + 50, 25, WORLD.height - 25))
+    if (!this.pay(team, cost)) { this.note('資源不足，請派建造隊採集。'); return false }
+    this.addUnit(team, kind, clamp(b.x + (team === 0 ? 57 : -57), 25, WORLD.width - 25), clamp(b.y + (team === 0 ? 50 : -50), 25, WORLD.height - 25))
     this.note(`已招募${kind === 'builder' ? '建造隊' : kind === 'champion' ? '菁英隊' : '探索隊'}。`)
     return true
   }
-  buildWorkshop() {
+  buildWorkshop(team: Team = 0, unitIds: number[] = [...this.selected]) {
     if (this.winner !== null) return false
-    const builders = this.units.filter(u => this.selected.has(u.id) && u.team === 0 && u.kind === 'builder')
+    const builders = this.units.filter(u => unitIds.includes(u.id) && u.team === team && u.kind === 'builder')
     if (!builders.length) { this.note('請先選取建造隊。'); return false }
-    if (!this.pay(0, { books: 25, materials: 90, snacks: 0 })) { this.note('建造工坊需要 25 書本、90 材料。'); return false }
+    if (!this.pay(team, { books: 25, materials: 90, snacks: 0 })) { this.note('建造工坊需要 25 書本、90 材料。'); return false }
     const lead = builders[0]
-    const x = clamp(lead.x + 70, 45, WORLD.width - 45), y = clamp(lead.y - 52, 45, WORLD.height - 45)
-    this.addBuilding(0, 'workshop', x, y)
+    const x = clamp(lead.x + (team === 0 ? 70 : -70), 45, WORLD.width - 45), y = clamp(lead.y + (team === 0 ? -52 : 52), 45, WORLD.height - 45)
+    this.addBuilding(team, 'workshop', x, y)
     this.note('工坊建成！現在可招募菁英隊。')
     return true
   }
-  selectAt(x: number, y: number, extend = false) {
-    const u = [...this.units].reverse().find(v => v.team === 0 && dist(v, { x, y }) < 21)
+  selectAt(x: number, y: number, extend = false, team: Team = 0) {
+    const u = [...this.units].reverse().find(v => v.team === team && dist(v, { x, y }) < 21)
     if (!extend) this.selected.clear()
     if (u) { if (extend && this.selected.has(u.id)) this.selected.delete(u.id); else this.selected.add(u.id); return }
-    const b = this.buildings.find(v => v.team === 0 && dist(v, { x, y }) < (v.kind === 'base' ? 45 : 35))
+    const b = this.buildings.find(v => v.team === team && dist(v, { x, y }) < (v.kind === 'base' ? 45 : 35))
     if (b) this.selected.add(b.id)
   }
-  selectRect(a: Point, b: Point, extend = false) {
+  selectRect(a: Point, b: Point, extend = false, team: Team = 0) {
     if (!extend) this.selected.clear()
-    for (const u of this.units) if (u.team === 0 && u.x >= Math.min(a.x, b.x) && u.x <= Math.max(a.x, b.x) && u.y >= Math.min(a.y, b.y) && u.y <= Math.max(a.y, b.y)) this.selected.add(u.id)
+    for (const u of this.units) if (u.team === team && u.x >= Math.min(a.x, b.x) && u.x <= Math.max(a.x, b.x) && u.y >= Math.min(a.y, b.y) && u.y <= Math.max(a.y, b.y)) this.selected.add(u.id)
   }
-  selectAllUnits() { this.selected = new Set(this.units.filter(u => u.team === 0).map(u => u.id)) }
-  command(x: number, y: number) {
+  selectAllUnits(team: Team = 0) { this.selected = new Set(this.units.filter(u => u.team === team).map(u => u.id)) }
+  command(x: number, y: number, team: Team = 0, unitIds: number[] = [...this.selected]) {
     if (this.winner !== null) return
-    const target = this.units.find(u => u.team === 1 && dist(u, { x, y }) < 22) ?? this.buildings.find(b => b.team === 1 && dist(b, { x, y }) < 45)
+    const target = this.units.find(u => u.team !== team && dist(u, { x, y }) < 22) ?? this.buildings.find(b => b.team !== team && dist(b, { x, y }) < 45)
     const node = this.resources.find(n => n.amount > 0 && dist(n, { x, y }) < 28)
     let count = 0
     for (const u of this.units) {
-      if (!this.selected.has(u.id)) continue
+      if (u.team !== team || !unitIds.includes(u.id)) continue
       u.targetId = target?.id ?? null
       u.harvestId = !target && node && u.kind === 'builder' ? node.id : null
       u.target = !target && !u.harvestId ? { x: clamp(x, 18, WORLD.width - 18), y: clamp(y, 18, WORLD.height - 18) } : null
@@ -175,7 +181,18 @@ export class Game {
       if (this.flagProgress >= 90) { this.winner = nextOwner; this.note(nextOwner === 0 ? '勝利！旗台榮耀屬於你。' : '旗台被對手守住了，本局結束。') }
     }
     this.aiTimer += dt
-    if (this.aiTimer >= 6) { this.aiTimer = 0; this.aiTurn() }
+    if (this.aiEnabled && this.aiTimer >= 6) { this.aiTimer = 0; this.aiTurn() }
+  }
+  snapshot(): Snapshot {
+    return { version: 1, tick: this.tick, elapsed: this.elapsed, factions: this.factions, units: this.units, buildings: this.buildings,
+      resources: this.resources, wallets: this.wallets, flagOwner: this.flagOwner, flagProgress: this.flagProgress, winner: this.winner, log: this.log }
+  }
+  applySnapshot(s: Snapshot) {
+    if (s.version !== 1 || !Number.isInteger(s.tick) || s.tick < this.tick) return false
+    this.tick = s.tick; this.elapsed = s.elapsed; this.factions = s.factions; this.units = s.units; this.buildings = s.buildings
+    this.resources = s.resources; this.wallets = s.wallets; this.flagOwner = s.flagOwner; this.flagProgress = s.flagProgress; this.winner = s.winner; this.log = s.log
+    this.selected = new Set([...this.selected].filter(id => this.units.some(u => u.id === id) || this.buildings.some(b => b.id === id)))
+    return true
   }
   private aiTurn() {
     const ai = this.units.filter(u => u.team === 1), w = this.wallets[1]
