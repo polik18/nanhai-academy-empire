@@ -113,8 +113,18 @@ try {
   assert.equal(guestFood, '365', 'guest wallet did not receive the authoritative host snapshot')
   await gamePages[3].close()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), 'disconnected seat was not taken over by AI')
+  const rejoinPage = await contexts[3].newPage()
+  rejoinPage.on('pageerror', error => { throw error })
+  await rejoinPage.goto('http://127.0.0.1:' + webPort + '/')
+  await rejoinPage.locator('[data-faction="shiyou"]').click()
+  await rejoinPage.locator('#room-code').fill(roomCode)
+  await rejoinPage.locator('#join-room').click()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已透過 RTCDataChannel 連線'), 'returning player did not reclaim the open seat')
+  await rejoinPage.locator('#top-hud').waitFor({ state: 'visible' })
+  await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
+  await waitFor(rejoinPage, () => document.querySelector('#network-status')?.textContent?.includes('席位 4'), 'returning player did not receive the current game snapshot')
 
-  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 四席 2v2 建房、加入、開戰、四真人加入、2v2 聯盟、訪客訓練同步及離席 AI 接手成功')
+  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 四席 2v2 建房、加入、開戰、四真人加入、2v2 聯盟、訪客訓練同步離席 AI 接手及回房還原成功')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

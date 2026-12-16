@@ -239,8 +239,9 @@ export class V2Multiplayer {
   close() {
     this.intentionalClose = true
     for (const peerId of this.peers.keys()) this.closePeer(peerId)
-    this.socket?.close()
+    const socket = this.socket
     this.socket = null
+    if (socket) { socket.onclose = null; socket.close() }
     this.role = null
     this.code = ''
     this.team = 0
