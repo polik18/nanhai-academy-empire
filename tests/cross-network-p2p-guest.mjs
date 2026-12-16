@@ -8,8 +8,9 @@ assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'room code must be a six-character P2P
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
-assert.ok(['normal', 'lossy'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal or lossy')
+assert.ok(['normal', 'lossy', 'udp-blocked'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal, lossy, or udp-blocked')
 assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 8, 'P2P_SOAK_MINUTES must be an integer from 0 to 8')
+if (networkProfile === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   headless: true,
@@ -17,6 +18,7 @@ const browser = await chromium.launch({
 })
 
 let netemDevice = null
+let udpBlockedDevice = null
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   const page = await context.newPage()
@@ -65,10 +67,16 @@ try {
     assert.ok(netemDevice, 'cannot identify the GitHub runner interface for packet-loss testing')
     execFileSync('sudo', ['tc', 'qdisc', 'replace', 'dev', netemDevice, 'root', 'netem', 'delay', '80ms', '20ms', 'loss', '2%'])
     console.log(`P2P impairment enabled on guest egress (${netemDevice}): 80 ms ±20 ms delay, 2% packet loss`)
+  } else if (networkProfile === 'udp-blocked') {
+    const routes = execFileSync('ip', ['route', 'show', 'default'], { encoding: 'utf8' })
+    udpBlockedDevice = routes.match(/\bdev\s+(\S+)/)?.[1] || null
+    assert.ok(udpBlockedDevice, 'cannot identify the GitHub runner interface for UDP restriction testing')
+    execFileSync('sudo', ['iptables', '-I', 'OUTPUT', '1', '-o', udpBlockedDevice, '-p', 'udp', '-j', 'REJECT'])
+    console.log(`UDP egress blocked on guest interface ${udpBlockedDevice}; WebSocket signaling remains on TCP`)
   }
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
-  await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: 120_000 }).catch(async () => {
+  const ready = await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: networkProfile === 'udp-blocked' ? 90_000 : 120_000 }).then(() => true).catch(async () => {
     const details = await page.evaluate(async () => ({
       status: document.querySelector('#network-status')?.textContent,
       peers: window.__p2pSmoke.peers.map(peer => ({ connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, iceGatheringState: peer.iceGatheringState, signalingState: peer.signalingState, localDescriptionSet: Boolean(peer.localDescription), remoteDescriptionSet: Boolean(peer.remoteDescription) })),
@@ -76,8 +84,16 @@ try {
       gatheredCandidateTypes: window.__p2pSmoke.candidates,
       iceErrors: window.__p2pSmoke.iceErrors
     }))
+    if (networkProfile === 'udp-blocked' && /無法建立 WebRTC 直連/.test(details.status || '')) {
+      assert.ok(details.peers.length > 0, 'UDP-blocked test did not create a WebRTC peer')
+      assert.match(details.status, /此版本未設定 TURN 中繼/, 'UDP-blocked UI should explain that TURN relay is unavailable')
+      console.log(`UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, player was shown the no-TURN network error; ${JSON.stringify(details)}`)
+      return false
+    }
     throw new Error(`P2P peer did not connect before lobby readiness; diagnostics=${JSON.stringify(details)}`)
   })
+  if (networkProfile === 'udp-blocked') assert.equal(ready, false, 'direct P2P unexpectedly connected while all guest UDP egress was blocked')
+  else {
   await page.locator('#ready-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible', timeout: 360_000 })
 
@@ -146,8 +162,10 @@ try {
   }
   assert.equal(disconnectedSince, null, `P2P had not recovered from a transient disconnect when the ${soakMinutes}-minute soak ended`)
   console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} intervals; ${recoveredDisconnects} recovered ICE disconnects); snapshots remained live; direct game DataChannel action applied; ICE ${JSON.stringify(route)}; samples ${JSON.stringify(soakSamples)}`)
+  }
   await context.close()
 } finally {
   if (netemDevice) execFileSync('sudo', ['tc', 'qdisc', 'del', 'dev', netemDevice, 'root'], { stdio: 'ignore' })
+  if (udpBlockedDevice) execFileSync('sudo', ['iptables', '-D', 'OUTPUT', '-o', udpBlockedDevice, '-p', 'udp', '-j', 'REJECT'], { stdio: 'ignore' })
   await browser.close().catch(() => {})
 }
