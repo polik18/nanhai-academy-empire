@@ -70,8 +70,15 @@ export class Renderer {
     if(!image.complete||image.naturalWidth<4)return false
     const cell=image.naturalWidth/4,cellHeight=image.naturalHeight/3
     const cellByType:Record<BuildingType,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2]}
-    const [column,row]=cellByType[b.type],size=BUILDING[b.type].radius*2.25,x=b.x-size/2,y=b.y-size*.9,c=this.ctx
+    // The old atlas scale made small buildings look like indistinct colored blobs.
+    // Give every structure enough screen space to read, while keeping the HQ bounded.
+    const [column,row]=cellByType[b.type],size=clamp(BUILDING[b.type].radius*2.7,82,190),x=b.x-size/2,y=b.y-size*.88,c=this.ctx
     c.drawImage(image,column*cell,row*cellHeight,cell,cellHeight,x,y,size,size)
+    const teamColor=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#ef8b79'
+    c.save();c.textAlign='center';c.textBaseline='middle';c.font='800 11px system-ui,sans-serif'
+    const label=BUILDING_NAMES[b.type],labelWidth=Math.max(42,c.measureText(label).width+16),labelX=b.x,labelY=b.y+7
+    R(c,labelX-labelWidth/2,labelY-9,labelWidth,18,8,'#10212bea');R(c,labelX-labelWidth/2,labelY-9,3,18,2,teamColor)
+    T(c,label,labelX+2,labelY,10,'#fff2d5',800);c.restore()
     if(b.progress<1){c.fillStyle='#111e25ad';c.fillRect(x,y,size,size);T(c,`${Math.floor(b.progress*100)}%`,b.x,b.y,15,'#ffdfa3')}
     this.hpBar(b.x,b.y-size*.94-9,Math.max(size*.64,BUILDING[b.type].radius*1.65),b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-7,y-7,size+14,size+14)}

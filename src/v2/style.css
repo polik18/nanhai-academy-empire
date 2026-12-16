@@ -25,3 +25,4 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 /* Keep the core camera gesture visible during play. */
 #map-help{position:absolute;z-index:4;top:78px;right:18px;padding:8px 12px;border:1px solid #e6d4a544;border-radius:8px;background:#0c1b24d9;color:#ead7ad;font-size:11px;line-height:1.4;pointer-events:none;box-shadow:0 4px 14px #0005}
 @media(max-width:600px){#map-help{top:60px;right:8px;font-size:9px;padding:6px 8px}}
+#world.is-panning{cursor:grabbing}
