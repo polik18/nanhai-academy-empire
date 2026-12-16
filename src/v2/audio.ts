@@ -4,6 +4,7 @@ export class GameAudio {
   private ctx: AudioContext | null = null
   private output: GainNode | null = null
   private musicOutput: GainNode | null = null
+  private musicElement: HTMLAudioElement | null = null
   private musicTimer: ReturnType<typeof setInterval> | null = null
   private musicStep = 0
   private musicNext = 0
@@ -32,6 +33,20 @@ export class GameAudio {
       this.musicOutput.connect(this.ctx.destination)
     }
     if (this.ctx.state !== 'running') await this.ctx.resume()
+    if (!this.musicElement) {
+      this.musicElement = new Audio(`${import.meta.env.BASE_URL}assets/audio/The%20March%20of%20Kings.mp3`)
+      this.musicElement.loop = true
+      this.musicElement.preload = 'auto'
+      this.musicElement.volume = this.muted ? 0 : this.musicVolume
+      this.musicElement.addEventListener('error', () => this.startSynthFallback(), { once: true })
+      try { await this.musicElement.play() } catch { this.startSynthFallback() }
+    } else if (this.musicElement.paused && !this.musicTimer) {
+      try { await this.musicElement.play() } catch { this.startSynthFallback() }
+    }
+  }
+  private startSynthFallback() {
+    if (!this.ctx || this.musicTimer) return
+    if (this.musicElement) this.musicElement.pause()
     if (!this.musicTimer) {
       this.musicNext = this.ctx.currentTime + .05
       this.musicTimer = setInterval(() => this.scheduleMusic(), 100)
@@ -96,6 +111,7 @@ export class GameAudio {
     this.musicVolume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
     try { localStorage.setItem('nanhai-v2-music-volume', String(this.musicVolume)) } catch {}
     if (this.musicOutput) this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume
+    if (this.musicElement) this.musicElement.volume = this.muted ? 0 : this.musicVolume
   }
   setSfxVolume(value: number) {
     this.sfxVolume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
@@ -103,7 +119,7 @@ export class GameAudio {
     if (this.output) this.output.gain.value = this.muted ? 0 : .23 * this.sfxVolume
   }
   get volumes() { return { music: this.musicVolume, sfx: this.sfxVolume } }
-  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted ? 0 : .23 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume; return this.muted }
+  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted ? 0 : .23 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume; if (this.musicElement) this.musicElement.volume = this.muted ? 0 : this.musicVolume; return this.muted }
   private tone(freq: number, duration: number, kind: OscillatorType, volume: number, delay = 0, fall = .05) {
     if (!this.ctx || !this.output || this.muted) return
     const at = this.ctx.currentTime + delay
