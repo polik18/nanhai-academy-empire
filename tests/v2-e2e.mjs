@@ -63,6 +63,7 @@ try {
   await page.locator('#command-grid button').filter({ hasText: '民居' }).click()
   await page.mouse.click(500, 480)
   await page.locator('#toast').filter({ hasText: '拓荒者正前往工地' }).waitFor()
+  await page.locator('#selection-name').filter({ hasText: '拓荒者' }).waitFor()
   await page.locator('[data-tab="train"]').click()
   await page.locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await page.locator('#toast').filter({ hasText: '步兵已加入兵營佇列' }).waitFor()
@@ -79,6 +80,25 @@ try {
   await page.locator('[data-behavior="patrol"]').click()
   await page.mouse.click(1000, 500, { button: 'right' })
   await page.locator('[data-behavior="patrol"].active').waitFor()
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const context = canvas.getContext('2d')
+    const scale = canvas.width / innerWidth
+    window.__minimapBeforePan = Array.from(context.getImageData(15 * scale, (innerHeight - 410) * scale, 240 * scale, 160 * scale).data)
+  })
+  await page.mouse.move(800, 450)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(450, 450, { steps: 8 })
+  await page.mouse.up({ button: 'right' })
+  await page.waitForTimeout(80)
+  const minimapPanDiff = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const context = canvas.getContext('2d')
+    const scale = canvas.width / innerWidth
+    const after = context.getImageData(15 * scale, (innerHeight - 410) * scale, 240 * scale, 160 * scale).data
+    return after.reduce((count, value, index) => count + (value !== window.__minimapBeforePan[index] ? 1 : 0), 0)
+  })
+  assert.ok(minimapPanDiff > 100, 'right-drag should visibly pan the camera frame on the minimap')
   await page.locator('#menu-button').click()
   const musicSlider = page.locator('#music-volume')
   await musicSlider.evaluate(element => { element.value = '42'; element.dispatchEvent(new Event('input', { bubbles: true })) })

@@ -75,10 +75,11 @@ try {
   assert.ok(stats.deltaBytes > 0 && stats.deltaBytes < stats.startBytes, 'streamed delta payloads should use less data than the initial full checkpoint')
   await host.locator('#menu-button').click()
   await host.locator('#resume').waitFor({ state: 'visible' })
-  await delay(400)
-  const pausedPacketCount = await guest.evaluate(() => window.__sync.packets.length)
+  // Let a checkpoint already queued before the pause drain from the RTC channel.
+  await delay(1200)
+  const pausedPacketCount = await guest.evaluate(() => window.__sync.packets.filter(packet => packet.type === 'snapshot-delta' || packet.type === 'snapshot').length)
   await delay(800)
-  assert.equal(await guest.evaluate(() => window.__sync.packets.length), pausedPacketCount, 'an unchanged paused simulation should not broadcast redundant snapshots')
+  assert.equal(await guest.evaluate(() => window.__sync.packets.filter(packet => packet.type === 'snapshot-delta' || packet.type === 'snapshot').length), pausedPacketCount, 'an unchanged paused simulation should not broadcast redundant snapshots')
   console.log(`V2 P2P SYNC E2E PASS: host streamed ${stats.deltas} deltas (${stats.deltaBytes} B vs ${stats.startBytes} B initial full) and recovered guest state with a full checkpoint (${code})`)
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
