@@ -127,6 +127,7 @@ try {
   assert.ok(restoredCheckpoint.state.state.tick >= states[7].state.state.tick, 'reconnected seat must restore the current authoritative state')
 
   const soakDuration = Number(process.env.AUTHORITY_SOAK_MS || 0)
+  let activePacket = returningPacket
   if (Number.isFinite(soakDuration) && soakDuration > 0) {
     let activeSocket = returning
     let lastTick = restoredCheckpoint.state.state.tick
@@ -150,6 +151,7 @@ try {
       assert.equal(restoredState.state.state.wallets.filter((_, index) => index !== 7).every(wallet => wallet.food === 0), true, 'soak reconnect must preserve per-seat resource isolation')
       lastTick = restoredState.state.state.tick
       activeSocket = resumedSocket
+      activePacket = resumedPacket
       reconnectCycles++
     }
     assert.ok(reconnectCycles >= 1, 'soak run must complete at least one disconnect/reconnect cycle')
@@ -158,7 +160,7 @@ try {
     console.log(`AUTHORITY SOAK PASS：${Math.round(soakDuration / 1000)} 秒、${reconnectCycles} 次原席重連、最新 tick ${lastTick}`)
   }
 
-  const hostDisconnected = returningPacket('room-status', status => status.connected === 7)
+  const hostDisconnected = activePacket('room-status', status => status.connected === 7)
   host.close()
   await hostDisconnected
 
