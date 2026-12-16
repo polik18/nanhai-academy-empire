@@ -130,3 +130,15 @@ test('四席 2v2 聯盟共享視野、不會攻擊隊友且以存活聯盟判勝
   assert.equal(g.didWin(1), false)
   assert.equal(g.didWin(2), false)
 })
+
+test('戰鬥命中建立會同步的傷害數字提示', () => {
+  const g = new RTSGame('jianguo')
+  const victim = g.units.find(u => u.team === 1 && u.type === 'infantry')
+  victim.x = 450; victim.y = 730
+  const before = victim.hp
+  g.damage(victim, 22, 'infantry', 0)
+  assert.equal(victim.hp, before - 22)
+  assert.equal(g.effects.some(effect => effect.type === 'damage' && effect.label === '-22'), true)
+  const clientView = g.checkpointFor(0)
+  assert.equal(clientView.state.effects.some(effect => effect.type === 'damage' && effect.label === '-22'), true)
+})

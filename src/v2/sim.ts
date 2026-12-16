@@ -44,7 +44,7 @@ export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost
 export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }> }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number }
-export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build'; time: number; maxTime: number; color: string; size: number }
+export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
 export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win'; x?: number; y?: number; team?: Team; message?: string }
 type GameSnapshot = {
@@ -334,7 +334,9 @@ export class RTSGame {
     if(type==='aircraft'&&'type'in target&&target.type==='tower')bonus=.45
     if((type==='warship'||type==='aircraft')&&this.factions[team]==='shiyou')bonus*=this.faction(team).naval
     target.hp-=amount*bonus
+    const dealt=Math.round(amount*bonus)
     this.effects.push({x:target.x,y:target.y,type:type==='cannon'||type==='warship'?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'?42:19})
+    this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     this.emit(type==='cannon'||type==='warship'?'blast':'hit',target.x,target.y,team)
   }
   update(dt:number) {
