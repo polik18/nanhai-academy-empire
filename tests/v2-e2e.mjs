@@ -15,7 +15,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v1'))
+  const unitAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-units-atlas-v1'))
   await page.goto(`http://127.0.0.1:${port}/`)
+  const [buildingAtlasResponse, unitAtlasResponse] = await Promise.all([buildingAtlasResponsePromise, unitAtlasResponsePromise])
+  assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
+  assert.equal(unitAtlasResponse.status(), 200, 'unit artwork atlas should load')
   await page.locator('#intro h1').waitFor()
   assert.equal(await page.locator('#music-volume').inputValue(), '46', 'fresh players should start with music enabled at a comfortable volume')
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
