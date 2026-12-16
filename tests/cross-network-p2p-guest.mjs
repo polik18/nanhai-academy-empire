@@ -25,12 +25,12 @@ try {
     const NativePeerConnection = window.RTCPeerConnection
     window.__p2pSmoke = { peers: [], channels: [], candidates: [], iceErrors: [] }
     const capture = channel => {
-      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, snapshots: 0 }
+      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, snapshots: 0, lastSnapshotAt: 0 }
       window.__p2pSmoke.channels.push(record)
       channel.addEventListener('open', () => { record.state = 'open' })
       channel.addEventListener('message', event => {
         record.received++
-        if (typeof event.data === 'string') { try { if (['snapshot', 'snapshot-delta'].includes(JSON.parse(event.data).type)) record.snapshots++ } catch {} }
+        if (typeof event.data === 'string') { try { if (['snapshot', 'snapshot-delta'].includes(JSON.parse(event.data).type)) { record.snapshots++; record.lastSnapshotAt = Date.now() } } catch {} }
       })
       const send = channel.send.bind(channel)
       channel.send = data => { record.sent++; return send(data) }
@@ -107,23 +107,45 @@ try {
   assert.equal(route.connectionState, 'connected')
   const soakSamples = []
   const end = Date.now() + soakMinutes * 60_000
-  let priorReceived = channels.find(channel => channel.label.startsWith('game-'))?.received ?? 0
+  let priorSnapshots = await page.evaluate(() => window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))?.snapshots ?? 0)
+  let disconnectedSince = null
+  let recoveredDisconnects = 0
   while (Date.now() < end) {
     await delay(Math.min(15_000, end - Date.now()))
-    const state = await page.evaluate(() => ({
-      peer: window.__p2pSmoke.peers[0]?.connectionState,
-      ice: window.__p2pSmoke.peers[0]?.iceConnectionState,
-      channel: window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))?.state,
-      snapshots: window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))?.snapshots ?? 0
-    }))
-    assert.equal(state.peer, 'connected', `peer disconnected during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
-    assert.ok(state.ice === 'connected' || state.ice === 'completed', `ICE disconnected during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
-    assert.equal(state.channel, 'open', `game DataChannel closed during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
-    assert.ok(state.snapshots > priorReceived, `no host snapshots arrived during 15-second soak interval: ${JSON.stringify(state)}`)
-    priorReceived = state.snapshots
-    soakSamples.push(state.snapshots)
+    const state = await page.evaluate(async () => {
+      const peer = window.__p2pSmoke.peers[0]
+      const channel = window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))
+      const stats = peer ? await peer.getStats() : new Map()
+      const pair = [...stats.values()].find(item => item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated)
+      return {
+        sampledAt: Date.now(),
+        peer: peer?.connectionState,
+        ice: peer?.iceConnectionState,
+        channel: channel?.state,
+        snapshots: channel?.snapshots ?? 0,
+        snapshotAgeMs: channel?.lastSnapshotAt ? Date.now() - channel.lastSnapshotAt : null,
+        bytesSent: pair?.bytesSent ?? 0,
+        bytesReceived: pair?.bytesReceived ?? 0
+      }
+    })
+    const diagnostic = JSON.stringify({ state, priorSnapshots, soakSamples })
+    assert.ok(state.peer === 'connected' || state.peer === 'disconnected', `peer entered a terminal/unexpected state: ${diagnostic}`)
+    assert.ok(state.ice === 'connected' || state.ice === 'completed' || state.ice === 'disconnected', `ICE entered a terminal/unexpected state: ${diagnostic}`)
+    assert.equal(state.channel, 'open', `game DataChannel closed during ${soakMinutes}-minute soak: ${diagnostic}`)
+    assert.ok(state.snapshots > priorSnapshots, `no new host snapshots arrived during a 15-second soak interval: ${diagnostic}`)
+    assert.ok(state.snapshotAgeMs !== null && state.snapshotAgeMs <= 30_000, `host snapshots stopped arriving: ${diagnostic}`)
+    if (state.peer === 'disconnected' || state.ice === 'disconnected') {
+      disconnectedSince ??= state.sampledAt
+      assert.ok(state.sampledAt - disconnectedSince <= 30_000, `peer stayed disconnected for over 30 seconds: ${diagnostic}`)
+    } else if (disconnectedSince !== null) {
+      recoveredDisconnects++
+      disconnectedSince = null
+    }
+    priorSnapshots = state.snapshots
+    soakSamples.push(state)
   }
-  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} stable intervals); direct game DataChannel action applied; ICE ${JSON.stringify(route)}`)
+  assert.equal(disconnectedSince, null, `P2P had not recovered from a transient disconnect when the ${soakMinutes}-minute soak ended`)
+  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} intervals; ${recoveredDisconnects} recovered ICE disconnects); snapshots remained live; direct game DataChannel action applied; ICE ${JSON.stringify(route)}; samples ${JSON.stringify(soakSamples)}`)
   await context.close()
 } finally {
   if (netemDevice) execFileSync('sudo', ['tc', 'qdisc', 'del', 'dev', netemDevice, 'root'], { stdio: 'ignore' })
