@@ -20,7 +20,7 @@ npm run dev
 
 ## 背景音樂
 
-使用者提供並聲明擁有權利的 `The March of Kings.mp3` 放在 `public/assets/audio/`，V2 開始遊戲後循環播放。此檔**僅留在本機、不納入 Git、不得由代理自行公開推送**；若其他環境缺少該檔，遊戲仍可運行但無背景音樂。戰鬥音效由 Web Audio 程式合成。
+使用者提供並聲明擁有權利的 `The March of Kings.mp3` 放在 `public/assets/audio/`，V2 開始遊戲後循環播放；若環境缺少該檔，遊戲仍可運行但無背景音樂。戰鬥音效由 Web Audio 程式合成。
 
 ## 舊版兩人連線（`/legacy.html`）
 

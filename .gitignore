@@ -1,8 +1,6 @@
 node_modules/
 dist/
 test-results/
-# 使用者提供、擁有權利的本機音樂；不要提交至公開原始碼倉庫
-public/assets/audio/*.mp3
 .env
 .env.*
 !.env.example
