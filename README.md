@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及可選 Node 權威伺服器模式；後者由伺服器模擬並驗證指令，經 WebSocket 協商後使用 WebRTC DataChannel 傳送指令及視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。八瀏覽器權威 DataChannel 與原 8 席 RTC 模式均有 E2E 驗收。跨設備／外網、TURN 與長時間斷線壓測仍待部署環境驗收；正式素材與長局平衡也未完成。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node 伺服器的八瀏覽器 4v4／FFA、WebRTC 與 WSS 模式及 Cloudflare Worker 8 席 4v4 均有 E2E 驗收。TURN、跨 NAT、長時間斷線壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
 
 ## 執行
 
@@ -9,9 +9,9 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Workers Durable Object 訊號服務（`wss://nanhai-conquest-signal.vote-platform-api.workers.dev`），對戰資料由瀏覽器間 WebRTC DataChannel 傳送；局勢模擬仍由房主執行。若要使用專用權威伺服器，另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 npm run dev` 啟動前端。部署時必須將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 `wss://` 網址，Node 主機設定 `AUTHORITY_HOST=0.0.0.0`。預設權威傳輸是 WebRTC DataChannel；若代管環境只提供一般 HTTPS/WSS TCP 埠，可設定 `VITE_AUTH_TRANSPORT=websocket`，由玩家透過 WSS 傳送指令和權威快照，不需 WebRTC 或 TURN。需要 DataChannel 穿越受限 NAT 時，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 才需設定相同的 STUN/TURN 清單（JSON 陣列）；前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證。GitHub Pages 只負責靜態網頁，不能代跑權威伺服器。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Worker 的 Durable Object 訊號服務與權威對戰服務；玩家指令和裁切視野快照透過 WSS 傳輸，不需 WebRTC 或 TURN。公開權威端點為 `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`。本機 Node 權威伺服器可另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 VITE_AUTH_TRANSPORT=websocket npm run dev` 啟動前端。需在其他代管環境部署時，將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 WSS 網址；Node 主機設定 `AUTHORITY_HOST=0.0.0.0`。若使用 WebRTC DataChannel 權威傳輸，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 才需設定相同的 STUN/TURN 清單（JSON 陣列）；前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
-Cloudflare 訊號服務以免費方案可用的 SQLite Durable Object 與 WebSocket hibernation 執行；本機可用 `npm run signal:worker:dev` 啟動並以 `npm run test:signal-worker-e2e` 驗收，已登入 Cloudflare 時可執行 `npm run signal:worker:deploy` 發布。瀏覽器使用預設 Google STUN，受限 NAT 仍可能需要另外部署 TURN；目前不提供 TURN 中繼或公開權威模擬伺服器。
+Cloudflare 訊號與權威服務共用 Worker，但各由獨立 SQLite Durable Object 處理。以 `npm run signal:worker:dev` 在本機啟動；`npm run test:signal-worker-e2e` 驗收訊號轉接，`npm run test:authority-worker-e2e` 驗收 Cloudflare 權威對戰，登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。服務不提供 TURN 中繼；若改用 WebRTC 傳輸，受限 NAT 可能需要另部署 TURN。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `dist/`。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 

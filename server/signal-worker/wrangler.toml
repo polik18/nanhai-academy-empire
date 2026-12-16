@@ -10,6 +10,14 @@ ALLOWED_ORIGIN = "https://polik18.github.io"
 name = "SIGNAL_LOBBY"
 class_name = "SignalLobby"
 
+[[durable_objects.bindings]]
+name = "AUTHORITY_LOBBY"
+class_name = "AuthorityLobby"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SignalLobby"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AuthorityLobby"]

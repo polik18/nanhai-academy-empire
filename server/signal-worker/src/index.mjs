@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { AuthorityLobby } from './authority.mjs'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const MAX_MESSAGE_BYTES = 32 * 1024
@@ -175,7 +176,14 @@ export class SignalLobby extends DurableObject {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url)
+    if (url.pathname.startsWith('/authority')) {
+      const id = env.AUTHORITY_LOBBY.idFromName('global')
+      return env.AUTHORITY_LOBBY.get(id).fetch(request)
+    }
     const id = env.SIGNAL_LOBBY.idFromName('global')
     return env.SIGNAL_LOBBY.get(id).fetch(request)
   }
 }
+
+export { AuthorityLobby }

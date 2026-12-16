@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import WebSocket from 'ws'
+
+async function freePort() {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address()
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+
+function listen(socket) {
+  const queued = []
+  const waiters = []
+  socket.on('message', raw => {
+    let message
+    try { message = JSON.parse(raw.toString()) } catch { return }
+    const index = waiters.findIndex(waiter => waiter.type === message.type && waiter.match(message))
+    if (index >= 0) {
+      const [waiter] = waiters.splice(index, 1)
+      clearTimeout(waiter.timer)
+      waiter.resolve(message)
+    } else queued.push(message)
+  })
+  return (type, match = () => true, timeout = 10000) => {
+    const index = queued.findIndex(message => message.type === type && match(message))
+    if (index >= 0) return Promise.resolve(queued.splice(index, 1)[0])
+    return new Promise((resolve, reject) => {
+      const waiter = { type, match, resolve, timer: setTimeout(() => { waiters.splice(waiters.indexOf(waiter), 1); reject(new Error(`等待權威 Worker 封包逾時：${type}`)) }, timeout) }
+      waiters.push(waiter)
+    })
+  }
+}
+
+async function connect(url, origin) {
+  const socket = new WebSocket(url, { origin })
+  await once(socket, 'open')
+  return socket
+}
+
+const port = await freePort()
+const externalUrl = process.env.AUTHORITY_WORKER_URL?.replace(/\/$/, '')
+const origin = externalUrl ? new URL(externalUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:')).origin : `http://127.0.0.1:${port}`
+const authorityUrl = externalUrl || origin.replace('http:', 'ws:') + '/authority'
+const browserOrigin = externalUrl ? 'https://polik18.github.io' : 'http://localhost:5173'
+const authorityPath = externalUrl ? new URL(externalUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:')).pathname.replace(/\/$/, '') : '/authority'
+const child = externalUrl ? null : spawn('wrangler', ['dev', '--config', 'server/signal-worker/wrangler.toml', '--ip', '127.0.0.1', '--port', String(port)], {
+  cwd: new URL('..', import.meta.url),
+  stdio: ['ignore', 'ignore', 'pipe']
+})
+let logs = ''
+if (child) {
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', chunk => { logs = (logs + chunk).slice(-8000) })
+}
+const sockets = []
+try {
+  let healthy = false
+  for (let attempt = 0; attempt < (child ? 120 : 1); attempt++) {
+    try { if ((await fetch(`${origin}${authorityPath}/health`)).ok) { healthy = true; break } } catch {}
+    if (child?.exitCode !== null && child?.exitCode !== undefined) throw new Error(`wrangler dev exited ${child.exitCode}: ${logs}`)
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.ok(healthy, `Authority Worker did not start: ${logs}`)
+
+  const host = await connect(authorityUrl, browserOrigin); sockets.push(host)
+  const hostPacket = listen(host)
+  const created = hostPacket('created')
+  host.send(JSON.stringify({ type: 'create', capacity: 8, map: 'strait', mode: '4v4', faction: 'jianguo', clientId: crypto.randomUUID() }))
+  const room = await created
+  assert.match(room.code, /^[A-HJ-NP-Z2-9]{6}$/)
+
+  const players = [{ socket: host, packet: hostPacket }]
+  for (let team = 1; team < 8; team++) {
+    const player = await connect(authorityUrl, browserOrigin); sockets.push(player)
+    const playerPacket = listen(player)
+    const joined = playerPacket('joined')
+    const peerJoined = hostPacket('peer-joined', message => message.team === team)
+    player.send(JSON.stringify({ type: 'join', code: room.code, faction: team === 1 ? 'guoyu' : 'jianguo', clientId: crypto.randomUUID() }))
+    assert.equal((await joined).team, team)
+    await peerJoined
+    players.push({ socket: player, packet: playerPacket })
+  }
+
+  const readyStates = players.map(({ packet }) => packet('room-status', status => status.players?.length === 8 && status.players.every(player => player.connected && player.ready)))
+  for (const { socket } of players) socket.send(JSON.stringify({ type: 'ready', ready: true }))
+  await Promise.all(readyStates)
+
+  const starts = players.map(({ packet }) => packet('start'))
+  host.send(JSON.stringify({ type: 'start', map: 'strait', mode: '4v4' }))
+  const states = await Promise.all(starts)
+  assert.equal(states.length, 8)
+  for (const [team, start] of states.entries()) {
+    assert.equal(start.state.state.factions.length, 8)
+    assert.equal(start.state.state.wallets[team].food, 420)
+    assert.equal(start.state.state.wallets.filter((_, index) => index !== team).every(wallet => wallet.food === 0), true, `seat ${team} checkpoint must hide opponent resources`)
+  }
+
+  const tickSnapshot = hostPacket('snapshot', snapshot => snapshot.state?.state?.tick > 0)
+  const ticking = await tickSnapshot
+  assert.ok(ticking.state.state.tick > 0, 'authoritative simulation must advance while a match is active')
+
+  const hostSnapshot = hostPacket('snapshot', snapshot => snapshot.state?.state?.units?.some(unit => unit.team === 0 && unit.type === 'infantry'))
+  host.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
+  await hostPacket('action-accepted')
+  const trained = await hostSnapshot
+  assert.ok(trained.state.state.units.some(unit => unit.team === 0 && unit.type === 'infantry'))
+
+  const health = await (await fetch(`${origin}${authorityPath}/health`)).json()
+  assert.equal(health.ok, true)
+  assert.equal(health.activeGames, 1)
+  console.log('CLOUDFLARE AUTHORITY WORKER E2E PASS：8 席 4v4、權威模擬更新／訓練、逐席資源視野隔離與健康檢查')
+} catch (error) {
+  console.error(logs)
+  throw error
+} finally {
+  for (const socket of sockets) socket.close()
+  if (child) {
+    child.kill('SIGTERM')
+    if (child.exitCode === null) await once(child, 'exit').catch(() => {})
+  }
+}
