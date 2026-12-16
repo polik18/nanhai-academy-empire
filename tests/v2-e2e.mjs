@@ -51,6 +51,8 @@ try {
   await page.locator('#tutorial-title').filter({ hasText: '建造民居' }).waitFor()
   await page.locator('#command-grid button').filter({ hasText: '民居' }).click()
   await page.mouse.click(500, 480)
+  await page.waitForFunction(() => document.querySelector('#selection-detail')?.textContent?.includes('正在建造民居'))
+  assert.match(await page.locator('#selection-detail').textContent(), /完工後仍會保留選取/, 'builders should stay selected and show that selection will persist after construction')
   await page.waitForFunction(() => !document.querySelector('#tutorial-next')?.disabled)
   await page.locator('#tutorial-next').click()
   await page.locator('[data-tab="train"]').click()

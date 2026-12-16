@@ -2,8 +2,8 @@ import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, U
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
-const unitGlyph:Record<UnitType,string>={worker:'◆',infantry:'✦',archer:'➶',cavalry:'♞',cannon:'●',transport:'⛵',gunboat:'◀',fastboat:'➤',warship:'▲',destroyer:'⬟',armoredship:'▰',aircraft:'✈',interceptor:'✦',bomber:'✹'}
-const buildingGlyph:Record<BuildingType,string>={hq:'◆',barracks:'⚔',range:'➶',stable:'♞',forge:'⚙',dock:'⚓',airfield:'✈',house:'⌂',farm:'✿',outpost:'▲',tower:'♜'}
+const unitGlyph:Record<UnitType,string>={worker:'工',infantry:'兵',archer:'弓',cavalry:'騎',cannon:'炮',transport:'運',gunboat:'炮',fastboat:'快',warship:'艦',destroyer:'驅',armoredship:'甲',aircraft:'機',interceptor:'截',bomber:'轟'}
+const buildingGlyph:Record<BuildingType,string>={hq:'主',barracks:'兵',range:'弓',stable:'馬',forge:'鐵',dock:'港',airfield:'機',house:'居',farm:'田',outpost:'哨',tower:'塔'}
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
 
@@ -182,8 +182,8 @@ export class Renderer {
     const image=this.unitAtlas
     if(!image.complete||image.naturalWidth<4)return false
     const spriteIndex:Record<UnitType,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13}
-    const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=spriteIndex[u.type],size=r*3.2,c=this.ctx
-    c.save();c.globalAlpha=.28;c.fillStyle=col;c.beginPath();c.ellipse(x,y+r*.5,r*.9,r*.34,0,0,Math.PI*2);c.fill();c.globalAlpha=.88;c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();c.ellipse(x,y+r*.5,r*.9,r*.34,0,0,Math.PI*2);c.stroke();c.restore()
+    const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=spriteIndex[u.type],size=r*3.45,c=this.ctx
+    c.save();c.globalAlpha=.22;c.fillStyle=col;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.fill();c.globalAlpha=.96;c.strokeStyle='#18252b';c.lineWidth=4;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.stroke();c.strokeStyle=col;c.lineWidth=2;c.stroke();c.restore()
     c.save();c.translate(x,y+bob-attackLift)
     if(goal&&(domain==='sea'||domain==='air'))c.rotate(Math.atan2(goal.y-y,goal.x-x)+Math.PI/2)
     c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size)
@@ -237,7 +237,7 @@ export class Renderer {
     }
     c.restore()
     }
-    c.save();c.fillStyle='#14242be8';c.beginPath();c.arc(x+r*.78,y-r*.52,Math.max(7,r*.48),0,Math.PI*2);c.fill();c.strokeStyle='#f0dfba';c.lineWidth=1.2;c.stroke();T(c,unitGlyph[u.type],x+r*.78,y-r*.52,Math.max(9,r*.58),'#fff1cd',800);c.restore()
+    c.save();c.fillStyle='#101d24f2';c.beginPath();c.arc(x+r*.78,y-r*.52,Math.max(8,r*.56),0,Math.PI*2);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();T(c,unitGlyph[u.type],x+r*.78,y-r*.52,Math.max(10,r*.67),'#fff4d6',800);c.restore()
     if(hitFlash>0){c.globalAlpha=hitFlash*.65;c.fillStyle='#fff2d5';c.beginPath();c.arc(x,y+bob,r*.72,0,Math.PI*2);c.fill();c.globalAlpha=1}
     if(u.hp<u.maxHp||u.team!==0)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,game.isAlly(u.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(u.id)){c.strokeStyle='#ffe6a4';c.lineWidth=2;c.beginPath();c.ellipse(x,y,r+8,r+5,0,0,Math.PI*2);c.stroke()}

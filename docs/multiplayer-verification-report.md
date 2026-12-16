@@ -70,3 +70,10 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - A Mac host created a temporary match on the public Worker; a GitHub Actions Linux runner in AWS `us-east-1` joined from a separate external network.
 - The remote player reached the ready/start flow, sent a surrender action, and received the authoritative final snapshot showing the host as winner. Result: PASS, Actions run `49783577439`.
 - This verifies public WSS authority across the tested external networks. It does not test the legacy WebRTC P2P transport, TURN, or packet-loss recovery.
+
+## Cross-network P2P packet-loss soak
+
+- Command: `P2P_NETWORK_PROFILE=lossy P2P_SOAK_MINUTES=8 npm run test:cross-network-p2p`.
+- Mac host and GitHub Actions Chrome guest (`us-east-1`) connected through the public signaling Worker, with 80±20 ms delay and 2% packet loss applied to the guest runner's egress.
+- PASS, Actions run `49889014960`: eight minutes, 32 consecutive 15-second checks, zero ICE disconnects, DataChannel stayed open, snapshots remained fresh, and a guest training action applied in the host simulation. Both selected ICE candidates were `srflx`; guest measured 268 ms RTT.
+- This verifies one lossy network profile and one STUN-assisted path. TURN, UDP-restricted NAT, transient recovery during longer runs, and multi-hour stability remain unverified.
