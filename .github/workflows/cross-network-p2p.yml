@@ -1,0 +1,35 @@
+name: Cross-network WebRTC P2P smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      room_code:
+        description: Temporary room code created by the local browser host
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  remote-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Install dependencies
+        run: npm ci
+      - name: Join public game from the GitHub-hosted network
+        run: node tests/cross-network-p2p-guest.mjs "$ROOM_CODE"
+        env:
+          ROOM_CODE: ${{ inputs.room_code }}
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}

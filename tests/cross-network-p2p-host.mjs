@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium } from 'playwright-core'
+
+const repository = 'polik18/nanhai-academy-empire'
+const workflow = 'cross-network-p2p.yml'
+const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  headless: true,
+  args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding']
+})
+const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
+const dispatchedAt = Date.now()
+
+async function waitFor(page, expression, message, timeout = 120_000) {
+  await page.waitForFunction(expression, undefined, { timeout }).catch(async () => {
+    throw new Error(`${message}; status=${await page.locator('#network-status').textContent().catch(() => 'missing')}`)
+  })
+}
+
+try {
+  const page = await context.newPage()
+  page.setDefaultTimeout(30_000)
+  await page.addInitScript(() => {
+    const NativePeerConnection = window.RTCPeerConnection
+    window.__p2pSmoke = { peers: [], channels: [] }
+    const capture = channel => {
+      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0 }
+      window.__p2pSmoke.channels.push(record)
+      channel.addEventListener('open', () => { record.state = 'open' })
+      channel.addEventListener('message', () => { record.received++ })
+      const send = channel.send.bind(channel)
+      channel.send = data => { record.sent++; return send(data) }
+    }
+    window.RTCPeerConnection = new Proxy(NativePeerConnection, {
+      construct(Target, args) {
+        const peer = new Target(...args)
+        window.__p2pSmoke.peers.push(peer)
+        peer.addEventListener('datachannel', event => capture(event.channel))
+        const create = peer.createDataChannel.bind(peer)
+        peer.createDataChannel = (label, options) => {
+          const channel = create(label, options)
+          capture(channel)
+          return channel
+        }
+        return peer
+      }
+    })
+  })
+  await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
+  await page.locator('#intro h1').waitFor()
+  await page.locator('#create-room').click()
+  await waitFor(page, () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'public host failed to create a room')
+  const code = (await page.locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
+  assert.ok(code, 'host UI did not expose the temporary six-character room code')
+
+  execFileSync('gh', ['workflow', 'run', workflow, '--repo', repository, '--ref', 'main', '-f', `room_code=${code}`], { stdio: 'inherit' })
+  await waitFor(page, () => document.querySelector('#network-status')?.textContent?.includes('真人 2/2'), 'remote guest did not join through the public signaling service', 360_000)
+  await page.locator('#ready-online').click()
+  await waitFor(page, () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'host could not start after the remote player was ready')
+  await page.locator('#start-online').click()
+  await page.locator('#top-hud').waitFor({ state: 'visible' })
+  await waitFor(page, () => document.querySelector('#battle-info')?.textContent?.includes('敵方 4'), 'remote training order was not applied by the host browser simulation')
+
+  const channels = await page.evaluate(() => window.__p2pSmoke.channels)
+  assert.ok(channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open' && channel.sent > 0 && channel.received > 0), 'gameplay packets did not traverse an open peer DataChannel')
+  const route = await page.evaluate(async () => {
+    const peer = window.__p2pSmoke.peers[0]
+    if (!peer) return null
+    const stats = await peer.getStats()
+    const pair = [...stats.values()].filter(item => item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated && item.bytesSent > 0 && item.bytesReceived > 0).sort((a, b) => (b.bytesSent + b.bytesReceived) - (a.bytesSent + a.bytesReceived))[0]
+    if (!pair) return null
+    return {
+      connectionState: peer.connectionState,
+      localCandidateType: stats.get(pair.localCandidateId)?.candidateType,
+      remoteCandidateType: stats.get(pair.remoteCandidateId)?.candidateType,
+      roundTripTimeMs: Number.isFinite(pair.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : null,
+      bytesSent: pair.bytesSent,
+      bytesReceived: pair.bytesReceived
+    }
+  })
+  assert.ok(route, 'no nominated ICE candidate pair carried gameplay data')
+  assert.equal(route.connectionState, 'connected')
+
+  let runId
+  const runDeadline = Date.now() + 180_000
+  while (Date.now() < runDeadline) {
+    const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repository, '--workflow', workflow, '--branch', 'main', '--limit', '5', '--json', 'databaseId,event,createdAt,status,conclusion'], { encoding: 'utf8' }))
+    const run = runs.find(candidate => candidate.event === 'workflow_dispatch' && Date.parse(candidate.createdAt) >= dispatchedAt - 5000)
+    if (run) { runId = String(run.databaseId); break }
+    await delay(5000)
+  }
+  assert.ok(runId, 'external P2P workflow was not created')
+  const completionDeadline = Date.now() + 480_000
+  let finalRun
+  while (Date.now() < completionDeadline) {
+    finalRun = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))
+    if (finalRun.status === 'completed') break
+    await delay(5000)
+  }
+  assert.equal(finalRun?.status, 'completed', 'external guest browser workflow did not complete')
+  assert.equal(finalRun.conclusion, 'success', `external guest P2P workflow failed: ${runId}`)
+  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
+} finally {
+  await context.close().catch(() => {})
+  await browser.close().catch(() => {})
+}

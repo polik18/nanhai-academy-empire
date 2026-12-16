@@ -8,6 +8,7 @@ Date: 2026-12-16
 - Live public smoke connected a host and guest from the public GitHub Pages origin, created and joined a room, routed WebRTC offer/answer, and delivered the guest departure notification.
 - Eight Chromium game clients then completed the existing V2 4v4 P2P E2E while using the public WSS signaling endpoint: RTC star, lobby readiness, match start, synchronized commands, AI takeover and seat restoration all passed.
 - This verifies public signaling plus same-machine browser clients. It does not verify clients on separate public networks, TURN relay, or a public authoritative simulation server.
+- A reproducible cross-network P2P test is now available as `npm run test:cross-network-p2p`: a local browser hosts the public Pages game while a manually dispatched GitHub Actions Chrome runner joins through the public signaling Worker, plays a guest action over RTCDataChannel, and reports the selected ICE candidate pair. This workflow has not yet completed a run; until it passes, external-network P2P remains unverified.
 
 ## Optional server-authoritative experiment (not the public game mode)
 

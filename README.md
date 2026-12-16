@@ -19,6 +19,8 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 
 雙機驗收需先在遠端 Windows 啟動訊號服務 `npm run signal`、Vite 與 Chrome DevTools，並以 SSH 將遠端 5173、8787、9222 轉送至本機相同埠，再執行 `REMOTE_CHROME_CDP_URL=http://127.0.0.1:9222 CHROME_PATH="/path/to/Chrome" npm run test:cross-device`。這會以 Windows 兩個瀏覽器及本機兩個瀏覽器完成房主端模擬的 WebRTC P2P 2v2；最近一次結果與範圍見 `docs/multiplayer-verification-report.md`。
 
+跨網路 P2P smoke 可在本機 Chrome 執行 `CHROME_PATH="/path/to/Chrome" npm run test:cross-network-p2p`。本機瀏覽器會先在公開 Pages 建立真人房間，再派送 `.github/workflows/cross-network-p2p.yml`，由 GitHub Actions 的異地 Chrome 加入、準備並執行訓練指令；測試核對 DataChannel 封包、雙端遊戲狀態與 ICE candidate pair。這需要本機 `gh` 已登入並有 Actions 派送權限，僅是驗收工具，不是公開遊戲的執行依賴。STUN 無法打通的受限 NAT 會讓 smoke 明確失敗；若需要 TURN 中繼，必須另行提供並設定 `VITE_ICE_SERVERS`。
+
 ## V2 操作
 
 - 首頁的「實戰教學」會進入無 AI 練習戰場；依序實際選取拓荒者、下達採集指令、建造民居及訓練步兵。每一步完成前不會解鎖下一步，隨時可以結束教學並繼續練習。
