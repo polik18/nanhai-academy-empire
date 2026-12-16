@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://polik18.github.io/nanhai-academy-empire/sitemap.xml

@@ -1,31 +1,39 @@
-import { BUILDING, BUILDING_NAMES, ERAS, ERA_COST, FACTIONS, MAPS, RESOURCE_NAMES, RTSGame, TECHNOLOGIES, UNIT, UNIT_NAMES, WORLD, loadReplay, type BuildingType, type Faction, type MapId, type Point, type Resource, type UnitType, type Team, type TechId } from './sim'
+import { applyCheckpointDelta, BUILDING, BUILDING_NAMES, ERAS, ERA_COST, FACTIONS, MAPS, RESOURCE_NAMES, RTSGame, TECHNOLOGIES, UNIT, UNIT_NAMES, WORLD, loadReplay, type BuildingType, type Faction, type GameCheckpoint, type MapId, type Point, type Resource, type UnitType, type Team, type TechId } from './sim'
 import { Renderer } from './render'
 import { GameAudio } from './audio'
-import { V2Multiplayer } from './network'
+import { V2Multiplayer, type V2LobbyPlayer, type V2LobbyMode } from './network'
 import './style.css'
 
 const app=document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML=`<div id="game-root">
   <canvas id="world" aria-label="南海爭霸戰場"></canvas>
-  <div id="top-hud" class="hud hidden"><div class="mark">◆ <b>南海爭霸</b><small>V2 戰爭試玩</small></div><div id="resource-hud"></div><div class="top-actions"><span id="population">0 / 20</span><button id="sound" title="音效開關">♪</button><button id="fullscreen" title="全螢幕">⛶</button><button id="menu-button" title="選單">☰</button></div></div>
+  <div id="top-hud" class="hud hidden"><div class="mark">◆ <b>南海爭霸</b><small>免費即時戰略遊戲</small></div><div id="resource-hud"></div><div class="top-actions"><span id="network-quality" class="network-quality hidden" role="status"></span><span id="population">0 / 20</span><button id="sound" title="音效開關">♪</button><button id="fullscreen" title="全螢幕">⛶</button><button id="menu-button" title="選單">☰</button></div></div>
   <div id="bottom-hud" class="hud hidden"><div class="selection-panel"><div class="label">目前選取</div><strong id="selection-name">未選取</strong><small id="selection-detail">左鍵選取 · 右鍵下令</small><div id="selection-bars"></div></div><div class="command-panel"><div class="command-tabs"><button class="tab active" data-tab="build">建造</button><button class="tab" data-tab="train">訓練</button><button class="tab" data-tab="era">時代</button><button class="tab" data-tab="research">研究</button></div><div id="command-grid"></div></div><div class="info-panel"><span class="label">戰況</span><strong id="era-label">開拓紀</strong><small id="time-label">00:00</small><div id="battle-info">建立經濟，發展軍隊，摧毀對手主城。</div></div></div>
   <div id="hint" class="hidden"></div><div id="toast" class="hidden"></div>
-  <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><label class="mode-choice">戰場地圖<select id="map-choice"><option value="strait">海峽</option><option value="lowland">大陸</option><option value="isles">群島</option></select></label><label class="mode-choice">單人戰局<select id="match-size"><option value="2">1v1 對抗 AI</option><option value="4">四方混戰（你＋3 AI）</option></select></label><label class="mode-choice">多人隊伍<select id="team-mode"><option value="ffa">自由混戰</option><option value="2v2">2v2 聯盟</option></select></label><div class="intro-actions"><button id="play" class="gold-button">單人對抗 AI <span>→</span></button></div><div class="network-panel"><button id="create-room" class="gold-button">建立真人房間</button><label>房間代碼<input id="room-code" maxlength="6" autocomplete="off" placeholder="輸入代碼"></label><button id="join-room" class="gold-button">加入房間</button><button id="start-online" class="gold-button hidden">開始多人戰局</button><small id="network-status">真人連線使用瀏覽器直連；房主可等待玩家或讓空席由 AI 接手。</small></div><div class="intro-foot">單人支援四方 AI 混戰；多人可選自由混戰或 2v2 聯盟。</div></div></div>
+  <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><label class="mode-choice">戰場地圖<select id="map-choice"><option value="strait">海峽</option><option value="lowland">大陸</option><option value="isles">群島</option></select></label><label class="mode-choice">單人戰局<select id="match-size"><option value="2">1v1 對抗 AI</option><option value="4">四方混戰（你＋3 AI）</option></select></label><label class="mode-choice">多人隊伍<select id="team-mode"><option value="ffa">自由混戰</option><option value="2v2">2v2 聯盟</option></select></label><div class="intro-actions"><button id="play" class="gold-button">單人對抗 AI <span>→</span></button><button id="tutorial-start" class="gold-button secondary-button">新手教學</button></div><div class="network-panel"><button id="create-room" class="gold-button">建立真人房間</button><label>房間代碼<input id="room-code" maxlength="6" autocomplete="off" placeholder="輸入代碼"></label><button id="join-room" class="gold-button">加入房間</button><button id="ready-online" class="gold-button hidden">準備開戰</button><button id="start-online" class="gold-button hidden" disabled>開始多人戰局</button><div id="room-roster" class="room-roster hidden" role="list" aria-label="房間席位狀態"></div><small id="network-status">真人連線使用瀏覽器直連；房主可等待玩家或讓空席由 AI 接手。</small></div><div class="intro-foot">單人支援四方 AI 混戰；多人可選 FFA、2v2、3v3 或 4v4。</div></div></div>
+  <div id="tutorial-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title"><div class="result-card tutorial-card"><span id="tutorial-progress">教學 1 / 6</span><h2 id="tutorial-title"></h2><p id="tutorial-copy"></p><div class="tutorial-actions"><button id="tutorial-back" class="gold-button secondary-button">上一步</button><button id="tutorial-next" class="gold-button">下一步</button><button id="tutorial-close" class="gold-button secondary-button">結束教學</button></div></div></div>
   <div id="result" class="overlay hidden"><div class="result-card"><span id="result-kicker">戰役結束</span><h2 id="result-title"></h2><p id="result-copy"></p><button id="again" class="gold-button">再戰一局</button></div></div>
-  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。運輸船靠岸後，選陸軍右鍵點船登船；選船右鍵點陸地卸載（最多四名）。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button><button id="export-replay" class="gold-button">匯出重播</button><button id="choose-replay" class="gold-button">載入重播</button><input id="replay-file" class="hidden" type="file" accept="application/json,.json"></div><button id="reconnect" class="gold-button hidden">重新連線並還原戰局</button><button id="surrender" class="gold-button surrender-button">投降</button><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
+  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊；按住 Shift 再右鍵可攻擊移動，部隊會沿途交戰並繼續前進。運輸船靠岸後，選陸軍右鍵點船登船；選船右鍵點陸地卸載（最多四名）。A 全選軍隊，P 再右鍵設定巡邏路線，G 再右鍵指定守衛位置，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="audio-settings"><label for="music-volume">背景音樂 <output id="music-volume-value"></output></label><input id="music-volume" type="range" min="0" max="100" aria-label="背景音樂音量"><label for="sfx-volume">戰鬥音效 <output id="sfx-volume-value"></output></label><input id="sfx-volume" type="range" min="0" max="100" aria-label="戰鬥音效音量"></div><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button><button id="export-replay" class="gold-button">匯出重播</button><button id="choose-replay" class="gold-button">載入重播</button><input id="replay-file" class="hidden" type="file" accept="application/json,.json"></div><button id="reconnect" class="gold-button hidden">重新連線並還原戰局</button><button id="surrender" class="gold-button surrender-button">投降</button><button id="resume" class="gold-button">返回戰場</button><a href="./legacy.html">舊版連線原型</a></div></div>
 </div>`
 
 const canvas=document.querySelector<HTMLCanvasElement>('#world')!
 const renderer=new Renderer(canvas)
 const audio=new GameAudio()
 let game:RTSGame|null=null
+let authorityCheckpoint:GameCheckpoint|null=null
 let chosen:Faction='jianguo'
 let matchSize=2
-let teamMode:'ffa'|'2v2'|'4v4'='ffa'
-let roomCapacity:2|4|8=2
+let teamMode:'ffa'|'2v2'|'3v3'|'4v4'='ffa'
+let roomCapacity:2|4|6|8=2
 let chosenMap:MapId='strait'
 const network=new V2Multiplayer()
-let online=false,started=false,playerTeam:Team=0,hostHumans=new Map<string,Team>(),peerFactions=new Map<string,Faction>(),lastSync=0
+const authConfigured=Boolean(import.meta.env.VITE_AUTH_SERVER_URL)
+const multiplayerHelp=document.querySelector('.network-panel small')
+if(multiplayerHelp)multiplayerHelp.textContent=authConfigured?'使用專用權威伺服器驗證指令並同步戰局；房主斷線後可重連，空席由 AI 接手。':'目前使用瀏覽器直連多人模式；房主負責模擬，房主關閉會結束本局。'
+let online=false,started=false,roomReady=false,playerTeam:Team=0,hostHumans=new Map<string,Team>(),peerFactions=new Map<string,Faction>(),peerReady=new Map<string,boolean>(),lobbyPlayers:V2LobbyPlayer[]=[],localReady=false,lastSync=0
+const lobbyLatencies=new Map<number,number>()
+let lastLobbyLatencyBroadcast=0
+const roomRoster=document.getElementById('room-roster')!
 let buildMode:BuildingType|null=null
 let tab:'build'|'train'|'era'|'research'='build'
 let dragging:Point|null=null
@@ -33,6 +41,7 @@ let lastTime=0,accumulator=0,lastHud=0
 let paused=false
 let replayMode=false,replayFinishNotified=false
 let toastUntil=0
+let patrolCommandPending=false,guardCommandPending=false
 const keys=new Set<string>()
 const groups:Record<string,number[]>={}
 
@@ -42,49 +51,137 @@ function costText(data:Record<Resource,number>){return (Object.keys(RESOURCE_NAM
 function icon(type:string){return ({worker:'◆',infantry:'⚔',archer:'➶',cavalry:'♞',cannon:'●',transport:'⛵',gunboat:'◀',warship:'⚓',aircraft:'✈',interceptor:'✦',bomber:'✈',barracks:'⚔',range:'➶',stable:'♞',forge:'⚙',dock:'⚓',airfield:'✈',house:'⌂',farm:'✿',outpost:'▲',tower:'♜'} as Record<string,string>)[type]||'◆'}
 
 const options=document.getElementById('faction-options')!
-for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className='faction-choice';b.dataset.faction=id;b.innerHTML=`<span class="faction-sigil" style="--faction:${f.color}">${id==='jianguo'?'盾':id==='guoyu'?'翼':'潮'}</span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;b.addEventListener('click',()=>{chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id))});options.append(b)}
+for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className='faction-choice';b.dataset.faction=id;b.innerHTML=`<span class="faction-sigil" style="--faction:${f.color}">${id==='jianguo'?'盾':id==='guoyu'?'翼':'潮'}</span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
+function selectFaction(id:Faction){chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id));if(online&&!started){localReady=false;if(network.authoritative||network.role==='guest')network.send({type:'hello',faction:chosen});else if(network.role==='host')broadcastPeerLobby();renderLobbyControls()}}
+Array.from(options.querySelectorAll<HTMLButtonElement>('button')).forEach(button=>button.addEventListener('click',()=>selectFaction(button.dataset.faction as Faction)))
 document.getElementById('match-size')!.addEventListener('change',e=>{matchSize=Number((e.target as HTMLSelectElement).value)})
 const teamModeSelect=document.getElementById('team-mode') as HTMLSelectElement
 teamModeSelect.append(new Option('4v4 聯盟','4v4'))
+teamModeSelect.append(new Option('3v3 聯盟','3v3'))
 const roomSizeSelect=document.createElement('select')
 roomSizeSelect.id='room-size'
-for(const count of [2,4,8] as const)roomSizeSelect.add(new Option(`${count} 席`,String(count)))
+for(const count of [2,4,6,8] as const)roomSizeSelect.add(new Option(`${count} 席`,String(count)))
 const roomSizeLabel=document.createElement('label')
 roomSizeLabel.append('真人房間席位',roomSizeSelect)
 document.querySelector('.network-panel')!.prepend(roomSizeLabel)
-roomSizeSelect.addEventListener('change',()=>{roomCapacity=Number(roomSizeSelect.value) as 2|4|8})
+roomSizeSelect.addEventListener('change',()=>{roomCapacity=Number(roomSizeSelect.value) as 2|4|6|8})
 teamModeSelect.addEventListener('change',()=>{
-  teamMode=teamModeSelect.value as 'ffa'|'2v2'|'4v4'
-  if(teamMode==='2v2'||teamMode==='4v4'){
-    roomCapacity=teamMode==='2v2'?4:8
+  teamMode=teamModeSelect.value as 'ffa'|'2v2'|'3v3'|'4v4'
+  if(teamMode==='2v2'||teamMode==='3v3'||teamMode==='4v4'){
+    roomCapacity=teamMode==='2v2'?4:teamMode==='3v3'?6:8
     roomSizeSelect.value=String(roomCapacity)
     roomSizeSelect.disabled=true
   }else{
-    roomCapacity=Number(roomSizeSelect.value) as 2|4|8
+    roomCapacity=Number(roomSizeSelect.value) as 2|4|6|8
     roomSizeSelect.disabled=false
   }
 })
 document.getElementById('map-choice')!.addEventListener('change',e=>{chosenMap=(e.target as HTMLSelectElement).value as MapId})
 
-function beginMatch(count:number,aiTeams:Team[]){const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap);started=true;paused=false;buildMode=null;renderer.buildGhost=null;const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
-function start(){network.close();hostHumans.clear();peerFactions.clear();online=false;started=false;playerTeam=0;document.getElementById('start-online')!.classList.add('hidden');beginMatch(matchSize,Array.from({length:matchSize-1},(_,i)=>i+1) as Team[])}
+function beginMatch(count:number,aiTeams:Team[]){authorityCheckpoint=null;const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='3v3'&&count===6?(team<3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap);started=true;paused=false;buildMode=null;renderer.buildGhost=null;readyButton.classList.add('hidden');startOnlineButton.classList.add('hidden');const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
+function start(){network.close();hostHumans.clear();peerFactions.clear();peerReady.clear();lobbyPlayers=[];roomReady=false;online=false;started=false;playerTeam=0;document.getElementById('start-online')!.classList.add('hidden');document.getElementById('ready-online')!.classList.add('hidden');beginMatch(matchSize,Array.from({length:matchSize-1},(_,i)=>i+1) as Team[])}
 function status(message:string){const el=document.getElementById('network-status');if(el)el.textContent=message}
-function act(action:Record<string,unknown>){if(!game)return;if(online&&network.role==='guest')network.send({type:'action',action});else if(online&&network.role==='host')return;else if(action.kind==='command')game.command(Number(action.x),Number(action.y),playerTeam,action.ids as number[]);else if(action.kind==='train')game.train(action.unit as UnitType,playerTeam);else if(action.kind==='advance')game.advance(playerTeam);else if(action.kind==='build')game.build(action.building as BuildingType,Number(action.x),Number(action.y),playerTeam,action.ids as number[])}
+const readyButton=document.getElementById('ready-online') as HTMLButtonElement
+const startOnlineButton=document.getElementById('start-online') as HTMLButtonElement
+function peerLobby():V2LobbyPlayer[]{return Array.from({length:network.capacity},(_,team)=>{const peer=[...hostHumans].find(([,seat])=>seat===team)?.[0];return{team,connected:team===0||peer!==undefined,ready:team===0?localReady:peerReady.get(peer??'')??false,faction:team===0?chosen:peerFactions.get(peer??'')??'jianguo',latency:lobbyLatencies.get(team)??null}})}
+function renderRoomRoster(){
+  roomRoster.replaceChildren()
+  const seats=Array.from({length:network.capacity},(_,team)=>lobbyPlayers.find(player=>player.team===team)??{team,connected:false,ready:false,faction:'jianguo',latency:null})
+  for(const player of seats){
+    const seat=document.createElement('div');seat.className=`lobby-seat${player.connected?' connected':''}${player.ready?' ready':''}`;seat.dataset.seat=String(player.team+1);seat.setAttribute('role','listitem')
+    const mode=teamMode as V2LobbyMode
+    const side=mode==='2v2'?(player.team===0||player.team===3?1:2):mode==='3v3'?(player.team<3?1:2):mode==='4v4'?(player.team<4?1:2):player.team+1
+    const teamName=mode==='ffa'?`第 ${side} 隊`:`${side===1?'甲':'乙'}隊`
+    const factionName=FACTIONS[player.faction as Faction]?.name??'未選勢力'
+    const connection=player.connected?'已連線':'空席 · AI 接手'
+    const readiness=player.connected?(player.ready?'已準備':'尚未準備'):'等待加入'
+    const measuredLatency=lobbyLatencies.get(player.team)??player.latency
+    const latency=player.connected&&typeof measuredLatency==='number'&&Number.isFinite(measuredLatency)?`${Math.round(measuredLatency)} ms`:'測量中'
+    for(const value of [`${player.team===0?'房主':'席位 '+(player.team+1)} · ${teamName}`,factionName,`${connection} · ${readiness}`,latency]){const cell=document.createElement('span');cell.textContent=value;seat.append(cell)}
+    roomRoster.append(seat)
+  }
+}
+function renderLobbyControls(){
+  const canShow=online&&!started&&roomReady&&(network.role==='host'||network.connectedCount>0)
+  readyButton.classList.toggle('hidden',!canShow)
+  startOnlineButton.classList.toggle('hidden',!online||started||network.role!=='host'||!roomReady)
+  roomRoster.classList.toggle('hidden',!canShow)
+  if(!online||started)return
+  const active=lobbyPlayers.filter(player=>player.connected)
+  const ready=active.filter(player=>player.ready).length
+  const host=network.role==='host'&&(network.authoritative?network.team===0:true)
+  startOnlineButton.disabled=!host||active.length===0||ready!==active.length
+  startOnlineButton.textContent=`開始多人戰局（已準備 ${ready}/${active.length}）`
+  readyButton.textContent=localReady?'取消準備':'準備開戰'
+  const connected=lobbyPlayers.filter(player=>player.connected).length
+  renderRoomRoster()
+  status(`房間代碼：${network.code} · 真人 ${connected}/${network.capacity} · 已準備 ${ready}/${connected}${connected<network.capacity?' · 空席由 AI 接手':''}`)
+}
+function broadcastPeerLobby(target?:string){
+  if(network.authoritative||network.role!=='host'||started)return
+  lobbyPlayers=peerLobby();renderLobbyControls()
+  for(const peerId of hostHumans.keys())if(!target||target===peerId)network.send({type:'lobby',capacity:network.capacity,mode:teamMode,players:lobbyPlayers},peerId)
+}
+function setLocalReady(){
+  localReady=!localReady
+  if(network.authoritative||network.role==='guest')network.send({type:'ready',ready:localReady})
+  else if(network.role==='host')broadcastPeerLobby()
+  if(network.role!=='host'){
+    const player=lobbyPlayers.find(value=>value.team===network.team)
+    if(player)player.ready=localReady
+  }
+  renderLobbyControls()
+}
+readyButton.addEventListener('click',setLocalReady)
+function launchOnline(){
+  if(started||!lobbyPlayers.some(player=>player.connected)||lobbyPlayers.some(player=>player.connected&&!player.ready)){toast('所有已連線玩家都要先按「準備開戰」');return}
+  if(network.authoritative){network.send({type:'start',map:chosenMap,mode:teamMode});status('已送出開戰指令，正在初始化權威戰局');return}
+  const aiTeams=Array.from({length:roomCapacity-1},(_,i)=>i+1).filter(team=>![...hostHumans.values()].includes(team as Team)) as Team[]
+  beginMatch(roomCapacity,aiTeams)
+  hostHumans.forEach((team,peerId)=>{game!.setFaction(team,peerFactions.get(peerId)??chosen);network.send({type:'start',state:game!.checkpointFor(team)},peerId)})
+  status('戰局開始；房主負責模擬與同步')
+}
+startOnlineButton.addEventListener('click',launchOnline)
+network.onLobby=(players,mode)=>{lobbyPlayers=players;if(mode)teamMode=mode;if(network.authoritative){const own=players.find(player=>player.team===network.team);if(own)localReady=own.ready}renderLobbyControls()}
+const tutorialSteps=[
+  ['目標：摧毀敵方主城','建立經濟、拓展建造範圍並編組軍隊。敵方主城能量歸零即被淘汰；與盟友同隊時，聯盟最後保有主城即可獲勝。'],
+  ['採集與運送','選取拓荒者，再右鍵點擊附近資源。每趟最多運送 50 單位；必須回到主城或前哨交貨，資源才會增加。農田能持續生產食物。'],
+  ['建築與領土','選取拓荒者，打開「建造」分頁並選擇建築，再點擊有效地點。主城與前哨提供建造範圍；保護拓荒者，避免擴張線被切斷。'],
+  ['訓練、編隊與下令','在「訓練」分頁生產部隊。左鍵選取、拖曳框選，右鍵移動、採集或攻擊。按 Ctrl+1–4 儲存編隊、按 1–4 呼叫；騎兵、弓兵、炮兵各有不同反制目標。'],
+  ['時代、科技與海空軍','升級時代並建造對應設施以解鎖科技和兵種。港口可生產運輸船；選陸軍右鍵點船登船，船靠岸後可卸載。群島地圖需要運輸船連接外島。'],
+  ['地圖、迷霧與多人','探索才能看見迷霧中的戰場。建立房間可玩自由混戰、2v2、3v3 或 4v4；使用專用權威伺服器時，空席由 AI 接手，斷線玩家可用原房號重回席位。']
+]
+let tutorialIndex=0
+function renderTutorial(){const step=tutorialSteps[tutorialIndex];document.getElementById('tutorial-progress')!.textContent=`教學 ${tutorialIndex+1} / ${tutorialSteps.length}`;document.getElementById('tutorial-title')!.textContent=step[0];document.getElementById('tutorial-copy')!.textContent=step[1];(document.getElementById('tutorial-back') as HTMLButtonElement).disabled=tutorialIndex===0;document.getElementById('tutorial-next')!.textContent=tutorialIndex===tutorialSteps.length-1?'完成':'下一步'}
+function closeTutorial(){document.getElementById('tutorial-overlay')!.classList.add('hidden')}
+document.getElementById('tutorial-start')!.addEventListener('click',()=>{tutorialIndex=0;renderTutorial();document.getElementById('tutorial-overlay')!.classList.remove('hidden')})
+document.getElementById('tutorial-back')!.addEventListener('click',()=>{if(tutorialIndex>0){tutorialIndex--;renderTutorial()}})
+document.getElementById('tutorial-next')!.addEventListener('click',()=>{if(tutorialIndex<tutorialSteps.length-1){tutorialIndex++;renderTutorial()}else closeTutorial()})
+document.getElementById('tutorial-close')!.addEventListener('click',closeTutorial)
+function act(action:Record<string,unknown>){if(!game)return;if(online&&network.authoritative)network.send({type:'action',action});else if(online&&network.role==='guest')network.send({type:'action',action});else if(online&&network.role==='host')return;else if(action.kind==='command')game.command(Number(action.x),Number(action.y),playerTeam,action.ids as number[],action.mode==='attack-move'?'attack-move':action.mode==='patrol'?'patrol':action.mode==='guard'?'guard':'move');else if(action.kind==='train')game.train(action.unit as UnitType,playerTeam);else if(action.kind==='advance')game.advance(playerTeam);else if(action.kind==='build')game.build(action.building as BuildingType,Number(action.x),Number(action.y),playerTeam,action.ids as number[])}
 network.onStatus=status
-network.onPeerJoined=(peerId,team)=>{const seat=team as Team;hostHumans.set(peerId,seat);if(started&&game)game.setAiTeams(Array.from({length:network.capacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team)) as Team[]);status(`玩家 ${team+1} 已加入房間（席位 ${team+1}），等待開戰`)}
-network.onPeerLeft=peerId=>{const team=hostHumans.get(peerId);hostHumans.delete(peerId);if(game&&started&&team!==undefined)game.setAiTeams(Array.from({length:network.capacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team)) as Team[]);status(`玩家 ${peerId} 離線；空席由 AI 接手`)}
-network.onReady=peerId=>{if(network.role==='host'){if(started&&game)network.send({type:'start',state:game.checkpointFor(hostHumans.get(peerId) as Team)},peerId);else{network.send({type:'lobby',capacity:network.capacity},peerId);status(`真人已連線 ${network.connectedCount} 人，可開始戰局`)}}else{document.getElementById('reconnect')!.classList.add('hidden');network.send({type:'hello',faction:chosen})}}
-network.onDisconnect=()=>{if(online){status('連線中斷');if(network.role==='guest'){document.getElementById('reconnect')!.classList.remove('hidden');toast('已與房主斷線；可從戰場選單重新加入房間')}}}
+network.onLatency=(peerId,milliseconds)=>{const badge=document.getElementById('network-quality')!;if(!online)return;badge.textContent=`${peerId==='權威伺服器'?'伺服器':peerId} ${Math.round(milliseconds)} ms`;badge.classList.remove('hidden','quality-good','quality-warn','quality-bad');badge.classList.add(milliseconds<120?'quality-good':milliseconds<250?'quality-warn':'quality-bad');if(network.authoritative){lobbyLatencies.set(network.team,Math.round(milliseconds));if(roomReady&&!started)renderLobbyControls()}else if(network.role==='host'){const team=hostHumans.get(peerId);if(team!==undefined){lobbyLatencies.set(team,Math.round(milliseconds));const now=Date.now();if(roomReady&&!started&&now-lastLobbyLatencyBroadcast>=4000){lastLobbyLatencyBroadcast=now;broadcastPeerLobby()}}}else if(network.role==='guest'){lobbyLatencies.set(network.team,Math.round(milliseconds));if(roomReady&&!started)renderLobbyControls()}}
+network.onPeerJoined=(peerId,team)=>{const seat=team as Team;hostHumans.set(peerId,seat);peerReady.set(peerId,false);if(started&&game)game.setAiTeams(Array.from({length:network.capacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team)) as Team[]);else broadcastPeerLobby()}
+network.onPeerLeft=peerId=>{const team=hostHumans.get(peerId);hostHumans.delete(peerId);peerReady.delete(peerId);peerFactions.delete(peerId);if(game&&started&&team!==undefined){game.setAiTeams(Array.from({length:network.capacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team)) as Team[]);status(`玩家 ${peerId} 離線；空席由 AI 接手`)}else{broadcastPeerLobby();status(`玩家 ${peerId} 已離開房間`)}}
+network.onReady=peerId=>{if(network.authoritative){renderLobbyControls();return}if(network.role==='host'){if(started&&game)network.send({type:'start',state:game.checkpointFor(hostHumans.get(peerId) as Team)},peerId);else broadcastPeerLobby(peerId)}else{document.getElementById('reconnect')!.classList.add('hidden');network.send({type:'hello',faction:chosen});renderLobbyControls()}}
+network.onDisconnect=()=>{if(online){status('連線中斷');const badge=document.getElementById('network-quality')!;badge.textContent='連線中斷';badge.classList.remove('hidden','quality-good','quality-warn');badge.classList.add('quality-bad');if(network.role==='guest'||network.authoritative){document.getElementById('reconnect')!.classList.remove('hidden');toast('連線已中斷；可從戰場選單重新加入房間')}}}
 network.onPacket=(packet,peerId)=>{
   if(!packet||typeof packet!=='object')return
   const p=packet as Record<string,unknown>
+  if(network.authoritative){
+    if(p.type==='start'&&p.state){const cp=p.state as GameCheckpoint;const count=cp?.state?.factions?.length;if(Number.isInteger(count)){online=true;playerTeam=network.team as Team;beginMatch(count,[]);if(game!.restoreCheckpoint(cp)){authorityCheckpoint=cp;updateHud();status(`權威戰局進行中 · 席位 ${playerTeam+1}`)}}}
+    else if(p.type==='snapshot'&&p.state&&game){const selected=[...game.selected],cp=p.state as GameCheckpoint;if(game.restoreCheckpoint(cp)){authorityCheckpoint=cp;game.selected=new Set(selected.filter(id=>game!.units.some(u=>u.id===id)||game!.buildings.some(b=>b.id===id)));updateHud()}}
+    else if(p.type==='snapshot-delta'&&p.delta&&game){const next=authorityCheckpoint&&applyCheckpointDelta(authorityCheckpoint,p.delta);if(!next){network.send({type:'resync'});return}const selected=[...game.selected];if(game.restoreCheckpoint(next)){authorityCheckpoint=next;game.selected=new Set(selected.filter(id=>game!.units.some(u=>u.id===id)||game!.buildings.some(b=>b.id===id)));updateHud()}else network.send({type:'resync'})}
+    return
+  }
   if(network.role==='host'){
     const team=hostHumans.get(peerId);if(team===undefined)return
-    if(p.type==='hello'&&!started&&typeof p.faction==='string'&&p.faction in FACTIONS){peerFactions.set(peerId,p.faction as Faction);game?.setFaction(team,p.faction as Faction);return}
+    if(p.type==='hello'&&!started&&typeof p.faction==='string'&&p.faction in FACTIONS){peerFactions.set(peerId,p.faction as Faction);peerReady.set(peerId,false);game?.setFaction(team,p.faction as Faction);broadcastPeerLobby();return}
+    if(p.type==='ready'&&!started&&typeof p.ready==='boolean'){peerReady.set(peerId,p.ready);broadcastPeerLobby();return}
     if(p.type==='action'&&started&&game&&p.action&&typeof p.action==='object'){
       const a=p.action as Record<string,unknown>
-      if(a.kind==='command'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids)&&a.ids.length<=200)game.command(Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
+      if(a.kind==='command'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids)&&a.ids.length<=200)game.command(Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[],a.mode==='attack-move'?'attack-move':a.mode==='patrol'?'patrol':a.mode==='guard'?'guard':'move')
       if(a.kind==='train'&&typeof a.unit==='string'&&a.unit in UNIT)game.train(a.unit as UnitType,team)
       if(a.kind==='advance')game.advance(team)
       if(a.kind==='research'&&typeof a.tech==='string'&&a.tech in TECHNOLOGIES)game.research(a.tech as TechId,team)
@@ -92,19 +189,28 @@ network.onPacket=(packet,peerId)=>{
       if(a.kind==='build'&&typeof a.building==='string'&&a.building in BUILDING&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids))game.build(a.building as BuildingType,Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
       network.send({type:'snapshot',state:game.checkpointFor(team)},peerId)
     }
-  }else if(p.type==='start'&&p.state){const cp=p.state as any;const count=cp?.state?.factions?.length;if(Number.isInteger(count)){online=true;playerTeam=network.team as Team;beginMatch(count,[]);game!.restoreCheckpoint(cp);updateHud();status(`多人戰局進行中 · 席位 ${playerTeam+1}`)}}
+  }else if(p.type==='lobby'&&!started&&Array.isArray(p.players)){lobbyPlayers=p.players as V2LobbyPlayer[];if(p.mode==='2v2'||p.mode==='3v3'||p.mode==='4v4'||p.mode==='ffa')teamMode=p.mode;const own=lobbyPlayers.find(player=>player.team===network.team);if(own)localReady=own.ready;renderLobbyControls()}
+  else if(p.type==='start'&&p.state){const cp=p.state as any;const count=cp?.state?.factions?.length;if(Number.isInteger(count)){online=true;playerTeam=network.team as Team;beginMatch(count,[]);game!.restoreCheckpoint(cp);updateHud();status(`多人戰局進行中 · 席位 ${playerTeam+1}`)}}
   else if(p.type==='snapshot'&&p.state&&game){const selected=[...game.selected];game.restoreCheckpoint(p.state);game.selected=new Set(selected.filter(id=>game!.units.some(u=>u.id===id)||game!.buildings.some(b=>b.id===id)));updateHud()}
 }
 document.getElementById('play')!.addEventListener('click',start)
-document.getElementById('create-room')!.addEventListener('click',async()=>{try{online=true;playerTeam=0;await network.create(roomCapacity);status(`房間代碼：${network.code} · 分享代碼給朋友`);const button=document.getElementById('start-online')!;button.classList.remove('hidden');button.onclick=()=>{if(started)return;const aiTeams=Array.from({length:roomCapacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team));beginMatch(roomCapacity,aiTeams as Team[]);hostHumans.forEach((team,peerId)=>{game!.setFaction(team,peerFactions.get(peerId)??chosen);network.send({type:'start',state:game!.checkpointFor(team)},peerId)});status('戰局開始；房主負責模擬與同步');document.getElementById('intro')!.classList.add('hidden')}}catch(error){online=false;status(String(error))}})
-document.getElementById('join-room')!.addEventListener('click',async()=>{const code=(document.getElementById('room-code') as HTMLInputElement).value;try{online=true;await network.join(code);playerTeam=network.team as Team;status(`已加入房間 ${network.code}，席位 ${playerTeam+1}；等待房主開戰`)}catch(error){online=false;status(String(error))}})
-document.getElementById('reconnect')!.addEventListener('click',async()=>{const code=network.code;if(!code){status('找不到房間代碼，請回到主畫面重新加入');return}const button=document.getElementById('reconnect') as HTMLButtonElement;button.disabled=true;status('正在重新連線並取得最新戰局…');try{await network.join(code);playerTeam=network.team as Team;online=true;status(`已重新連線至房間 ${network.code}，正在還原席位 ${playerTeam+1}`)}catch(error){status('重新連線失敗：'+String(error));button.classList.remove('hidden')}finally{button.disabled=false}})
+document.getElementById('create-room')!.addEventListener('click',async()=>{try{online=true;roomReady=false;localReady=false;playerTeam=0;hostHumans.clear();peerFactions.clear();peerReady.clear();if(authConfigured)await network.createAuthoritative(roomCapacity,chosenMap,teamMode,chosen);else await network.create(roomCapacity);roomReady=true;if(!network.authoritative)lobbyPlayers=peerLobby();renderLobbyControls()}catch(error){online=false;roomReady=false;status(String(error))}})
+document.getElementById('join-room')!.addEventListener('click',async()=>{const code=(document.getElementById('room-code') as HTMLInputElement).value;try{online=true;roomReady=false;localReady=false;if(authConfigured)await network.joinAuthoritative(code,chosen);else await network.join(code);roomReady=true;playerTeam=network.team as Team;renderLobbyControls();status(`已加入房間 ${network.code}，席位 ${playerTeam+1}；等待房主開戰`)}catch(error){online=false;roomReady=false;status(String(error))}})
+document.getElementById('reconnect')!.addEventListener('click',async()=>{const code=network.code;if(!code){status('找不到房間代碼，請回到主畫面重新加入');return}const button=document.getElementById('reconnect') as HTMLButtonElement;button.disabled=true;status('正在重新連線並取得最新戰局…');try{if(network.authoritative)await network.joinAuthoritative(code,chosen);else await network.join(code);playerTeam=network.team as Team;online=true;status(`已重新連線至房間 ${network.code}，正在還原席位 ${playerTeam+1}`)}catch(error){status('重新連線失敗：'+String(error));button.classList.remove('hidden')}finally{button.disabled=false}})
 document.getElementById('again')!.addEventListener('click',()=>{network.close();hostHumans.clear();peerFactions.clear();online=false;started=false;document.getElementById('start-online')!.classList.add('hidden');document.getElementById('intro')!.classList.remove('hidden');document.getElementById('result')!.classList.add('hidden')})
 document.getElementById('sound')!.addEventListener('click',()=>{const muted=audio.toggleMute();document.getElementById('sound')!.textContent=muted?'♪̸':'♪';toast(muted?'聲音已關閉':'聲音已開啟')})
+const musicSlider=document.getElementById('music-volume') as HTMLInputElement
+const sfxSlider=document.getElementById('sfx-volume') as HTMLInputElement
+const musicLevel=document.getElementById('music-volume-value')!
+const sfxLevel=document.getElementById('sfx-volume-value')!
+musicSlider.value=String(Math.round(audio.volumes.music*100));sfxSlider.value=String(Math.round(audio.volumes.sfx*100))
+musicLevel.textContent=musicSlider.value+'%';sfxLevel.textContent=sfxSlider.value+'%'
+musicSlider.addEventListener('input',()=>{audio.setMusicVolume(Number(musicSlider.value)/100);musicLevel.textContent=musicSlider.value+'%'})
+sfxSlider.addEventListener('input',()=>{audio.setSfxVolume(Number(sfxSlider.value)/100);sfxLevel.textContent=sfxSlider.value+'%'})
 document.getElementById('fullscreen')!.addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen();else document.getElementById('game-root')!.requestFullscreen().catch(()=>toast('瀏覽器未允許全螢幕'))})
 document.getElementById('menu-button')!.addEventListener('click',()=>{paused=true;document.getElementById('pause')!.classList.remove('hidden')})
 document.getElementById('resume')!.addEventListener('click',()=>{paused=false;document.getElementById('pause')!.classList.add('hidden')})
-document.getElementById('surrender')!.addEventListener('click',()=>{if(!game||replayMode)return;if(online&&network.role==='guest')act({kind:'surrender'});else game.surrender(playerTeam);paused=false;document.getElementById('pause')!.classList.add('hidden');toast(online&&teamMode==='2v2'?'已提交聯盟投降':'已提交投降')})
+document.getElementById('surrender')!.addEventListener('click',()=>{if(!game||replayMode)return;if(online&&(network.role==='guest'||network.authoritative))act({kind:'surrender'});else game.surrender(playerTeam);paused=false;document.getElementById('pause')!.classList.add('hidden');toast(online&&teamMode!=='ffa'?'已提交聯盟投降':'已提交投降')})
 const CHECKPOINT_KEY='nanhai-v2-checkpoint-v9'
 document.getElementById('save-checkpoint')!.addEventListener('click',()=>{
   if(!game)return
@@ -135,9 +241,9 @@ document.querySelectorAll<HTMLButtonElement>('.tab').forEach(b=>b.addEventListen
 function actionButton(name:string,glyph:string,cost:string,locked:boolean,handler:()=>void){const b=document.createElement('button');b.className='command-button'+(locked?' locked':'');b.disabled=locked;b.innerHTML=`<span>${glyph}</span><strong>${name}</strong><small>${cost}</small>`;b.addEventListener('click',handler);return b}
 function renderCommands(){const grid=document.getElementById('command-grid')!;grid.replaceChildren();if(!game)return;if(replayMode){const message=document.createElement('p');message.className='era-help';message.textContent=game.replayComplete?`重播已結束 · 狀態驗證${game.replayVerified?'通過':'失敗'}`:'正在播放戰局重播';grid.append(message);return}
   if(tab==='build'){for(const type of ['house','farm','barracks','range','outpost','tower','stable','forge','dock','airfield'] as BuildingType[]){const s=BUILDING[type];grid.append(actionButton(BUILDING_NAMES[type],icon(type),game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:costText(s.cost),game.era[playerTeam]<s.era,()=>{buildMode=type;renderer.buildGhost=type;toast(`選擇地點建造${BUILDING_NAMES[type]}，右鍵取消`)}))}}
-  else if(tab==='train'){for(const type of ['worker','infantry','archer','cavalry','cannon','transport','gunboat','warship','aircraft','interceptor','bomber'] as UnitType[]){const s=UNIT[type];grid.append(actionButton(UNIT_NAMES[type],icon(type),game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:costText(s.cost),game.era[playerTeam]<s.era,()=>{if(online&&network.role==='guest'){act({kind:'train',unit:type});toast(`${UNIT_NAMES[type]}訓練命令已送出`);return}if(game?.train(type,playerTeam))toast(`${UNIT_NAMES[type]}已加入訓練佇列`);else toast('資源、人口或對應建築不足')}))}}
-  else if(tab==='era'){const next=game.era[playerTeam]+1;if(next<=3)grid.append(actionButton(`進入${ERAS[next]}`,'✦',costText(ERA_COST[next]),false,()=>{if(online&&network.role==='guest'){act({kind:'advance'});return}if(game?.advance(playerTeam)){toast(`時代進化：${ERAS[game.era[playerTeam]]}`);renderCommands()}else toast('升級資源不足')}));else grid.append(actionButton('已達最高時代','✦','蒼穹紀',true,()=>{}));const help=document.createElement('p');help.className='era-help';help.textContent='時代升級解鎖新建築與兵種。食物、木材、石材、金屬先行；燃料在後期開採。';grid.append(help)}
-  else{for(const [tech,s] of Object.entries(TECHNOLOGIES) as Array<[TechId,typeof TECHNOLOGIES[TechId]]>){const ready=game.era[playerTeam]>=s.era&&game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)&&game.canAfford(playerTeam,s.cost)&&!game.hasTech(playerTeam,tech);const hint=game.hasTech(playerTeam,tech)?'已研發':game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:!game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)?`需要${BUILDING_NAMES[s.building]}`:costText(s.cost);grid.append(actionButton(s.name,'✦',`${s.description} · ${hint}`,!ready,()=>{if(online&&network.role==='guest'){act({kind:'research',tech});toast(`研發命令已送出：${s.name}`);return}if(game?.research(tech,playerTeam)){toast(`已研發：${s.name}`);renderCommands()}else toast('研發條件未滿足')}))}}
+  else if(tab==='train'){for(const type of ['worker','infantry','archer','cavalry','cannon','transport','gunboat','warship','aircraft','interceptor','bomber'] as UnitType[]){const s=UNIT[type];grid.append(actionButton(UNIT_NAMES[type],icon(type),game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:costText(s.cost),game.era[playerTeam]<s.era,()=>{if(online&&(network.role==='guest'||network.authoritative)){act({kind:'train',unit:type});toast(`${UNIT_NAMES[type]}訓練命令已送出`);return}if(game?.train(type,playerTeam))toast(`${UNIT_NAMES[type]}已加入訓練佇列`);else toast('資源、人口或對應建築不足')}))}}
+  else if(tab==='era'){const next=game.era[playerTeam]+1;if(next<=3)grid.append(actionButton(`進入${ERAS[next]}`,'✦',costText(ERA_COST[next]),false,()=>{if(online&&(network.role==='guest'||network.authoritative)){act({kind:'advance'});return}if(game?.advance(playerTeam)){toast(`時代進化：${ERAS[game.era[playerTeam]]}`);renderCommands()}else toast('升級資源不足')}));else grid.append(actionButton('已達最高時代','✦','蒼穹紀',true,()=>{}));const help=document.createElement('p');help.className='era-help';help.textContent='時代升級解鎖新建築與兵種。食物、木材、石材、金屬先行；燃料在後期開採。';grid.append(help)}
+  else{for(const [tech,s] of Object.entries(TECHNOLOGIES) as Array<[TechId,typeof TECHNOLOGIES[TechId]]>){const ready=game.era[playerTeam]>=s.era&&game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)&&game.canAfford(playerTeam,s.cost)&&!game.hasTech(playerTeam,tech);const hint=game.hasTech(playerTeam,tech)?'已研發':game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:!game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)?`需要${BUILDING_NAMES[s.building]}`:costText(s.cost);grid.append(actionButton(s.name,'✦',`${s.description} · ${hint}`,!ready,()=>{if(online&&(network.role==='guest'||network.authoritative)){act({kind:'research',tech});toast(`研發命令已送出：${s.name}`);return}if(game?.research(tech,playerTeam)){toast(`已研發：${s.name}`);renderCommands()}else toast('研發條件未滿足')}))}}
 }
 function updateHud(){if(!game)return
   const r=document.getElementById('resource-hud')!;r.replaceChildren();for(const key of Object.keys(RESOURCE_NAMES) as Resource[]){const el=document.createElement('div');el.className='resource-chip '+key;el.innerHTML=`<span>${key==='food'?'✿':key==='wood'?'♣':key==='stone'?'◆':key==='metal'?'▣':'◉'}</span><small>${RESOURCE_NAMES[key]}</small><strong>${Math.floor(game.wallets[playerTeam][key])}</strong>`;r.append(el)}
@@ -146,25 +252,26 @@ function updateHud(){if(!game)return
   document.getElementById('time-label')!.textContent=`${String(Math.floor(game.time/60)).padStart(2,'0')}:${String(Math.floor(game.time%60)).padStart(2,'0')}`
   const selected=[...game.units,...game.buildings].filter(v=>game!.selected.has(v.id))
   document.getElementById('selection-name')!.textContent=selected.length===0?'未選取':selected.length>1?`已選取 ${selected.length} 個單位`:('queue'in selected[0]?BUILDING_NAMES[selected[0].type as BuildingType]:UNIT_NAMES[selected[0].type as UnitType])
-  document.getElementById('selection-detail')!.textContent=selected.length===1?`耐久 ${Math.ceil(selected[0].hp)} / ${Math.ceil(selected[0].maxHp)}${selected[0].type==='transport'?` · 載員 ${game.units.filter(u=>u.embarkedOn===selected[0].id).length}/4`:''}${'carrying'in selected[0]&&selected[0].carrying>0?` · 運送${RESOURCE_NAMES[selected[0].carryResource!] } ${Math.floor(selected[0].carrying)}`:''}`:selected.length>1?'右鍵移動／攻擊 · Ctrl+數字設定編隊':'左鍵選取 · 右鍵下令'
+  const selectionDetail=selected.length===1?`耐久 ${Math.ceil(selected[0].hp)} / ${Math.ceil(selected[0].maxHp)}${selected[0].type==='transport'?` · 載員 ${game.units.filter(u=>u.embarkedOn===selected[0].id).length}/4`:''}${'carrying'in selected[0]&&selected[0].carrying>0?` · 運送${RESOURCE_NAMES[selected[0].carryResource!] } ${Math.floor(selected[0].carrying)}`:''}`:selected.length>1?'右鍵移動／攻擊 · Shift+右鍵攻擊移動 · Ctrl+數字設定編隊':'左鍵選取 · 右鍵下令'
+  document.getElementById('selection-detail')!.textContent=selectionDetail+(selected.some(unit=>'attackMove'in unit&&unit.attackMove)?' · 攻擊移動中':selected.some(unit=>'patrol'in unit&&unit.patrol)?' · 巡邏中':selected.some(unit=>'guardPoint'in unit&&unit.guardPoint)?' · 守衛中':'')
   document.getElementById('selection-bars')!.innerHTML=selected.length===1?`<span style="width:${Math.max(0,selected[0].hp/selected[0].maxHp*100)}%"></span>`:''
-  document.getElementById('battle-info')!.textContent=game.didWin(playerTeam)?'勝利！敵方聯盟主城已倒下。':game.winner!==null?'戰敗。重整軍隊再戰。':`地圖 ${MAPS[game.mapId].name} · 我方 ${game.units.filter(u=>game!.isAlly(u.team,playerTeam)).length} · 敵方 ${game.units.filter(u=>!game!.isAlly(u.team,playerTeam)).length} · 敵方時代 ${game.era.filter((_,team)=>!game!.isAlly(team as Team,playerTeam)).map(era=>ERAS[era]).join('／')}`
-  if(game.winner!==null){document.getElementById('result-title')!.textContent=game.didWin(playerTeam)?'征服勝利':'戰役失利';document.getElementById('result-copy')!.textContent=game.didWin(playerTeam)?'敵方聯盟主城已倒下，領土由我方掌控。':'主城已失守。調整經濟與軍隊編組，再挑戰一次。';document.getElementById('result')!.classList.remove('hidden')}
+  document.getElementById('battle-info')!.textContent=game.draw?'雙方主城同時失守，戰局平手。':game.didWin(playerTeam)?'勝利！敵方聯盟主城已倒下。':game.winner!==null?'戰敗。重整軍隊再戰。':`地圖 ${MAPS[game.mapId].name} · 我方 ${game.units.filter(u=>game!.isAlly(u.team,playerTeam)).length} · 敵方 ${game.units.filter(u=>!game!.isAlly(u.team,playerTeam)).length} · 敵方時代 ${game.era.filter((_,team)=>!game!.isAlly(team as Team,playerTeam)).map(era=>ERAS[era]).join('／')}`
+  if(game.draw||game.winner!==null){document.getElementById('result-title')!.textContent=game.draw?'戰局平手':game.didWin(playerTeam)?'征服勝利':'戰役失利';document.getElementById('result-copy')!.textContent=game.draw?'雙方主城同時失守，沒有存活聯盟。':game.didWin(playerTeam)?'敵方聯盟主城已倒下，領土由我方掌控。':'主城已失守。調整經濟與軍隊編組，再挑戰一次。';document.getElementById('result')!.classList.remove('hidden')}
   renderCommands()
 }
 
 function eventPoint(e:MouseEvent):Point{return renderer.toWorld(e.clientX,e.clientY)}
-canvas.addEventListener('mousedown',e=>{if(!game||paused||game.winner!==null)return;if(e.button===0){if(renderer.minimapClick(e.clientX,e.clientY))return;const p=eventPoint(e);if(buildMode){if(online&&network.role==='guest'){act({kind:'build',building:buildMode,x:p.x,y:p.y,ids:[...game.selected]});toast(`${BUILDING_NAMES[buildMode]}建造命令已送出`);buildMode=null;renderer.buildGhost=null;return}if(game.build(buildMode,p.x,p.y,playerTeam,[...game.selected])){toast(`${BUILDING_NAMES[buildMode]}開始建造`);buildMode=null;renderer.buildGhost=null}else toast('需要工人、足夠資源、科技與我方建造範圍');updateHud();return}dragging=p;renderer.drag={a:p,b:p}}})
+canvas.addEventListener('mousedown',e=>{if(!game||paused||game.winner!==null||game.draw)return;if(e.button===0){if(renderer.minimapClick(e.clientX,e.clientY))return;const p=eventPoint(e);if(buildMode){if(online&&(network.role==='guest'||network.authoritative)){act({kind:'build',building:buildMode,x:p.x,y:p.y,ids:[...game.selected]});toast(`${BUILDING_NAMES[buildMode]}建造命令已送出`);buildMode=null;renderer.buildGhost=null;return}if(game.build(buildMode,p.x,p.y,playerTeam,[...game.selected])){toast(`${BUILDING_NAMES[buildMode]}開始建造`);buildMode=null;renderer.buildGhost=null}else toast('需要工人、足夠資源、科技與我方建造範圍');updateHud();return}dragging=p;renderer.drag={a:p,b:p}}})
 canvas.addEventListener('mousemove',e=>{renderer.hover=eventPoint(e);if(dragging)renderer.drag={a:dragging,b:eventPoint(e)}})
 window.addEventListener('mouseup',e=>{if(!game||!dragging||e.button!==0)return;const p=eventPoint(e);if(Math.hypot(p.x-dragging.x,p.y-dragging.y)>15)game.selectRect(dragging,p,e.shiftKey,playerTeam);else game.select(p.x,p.y,e.shiftKey,playerTeam);dragging=null;renderer.drag=null;updateHud()})
-canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(replayMode)return;if(buildMode){buildMode=null;renderer.buildGhost=null;toast('已取消建造');return}if(game&&!paused){const p=eventPoint(e);if(online&&network.role==='guest')act({kind:'command',x:p.x,y:p.y,ids:[...game.selected]});else if(!online||network.role==='host')game.command(p.x,p.y,playerTeam)}})
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(replayMode)return;if(buildMode){buildMode=null;renderer.buildGhost=null;toast('已取消建造');return}if(game&&!paused){const p=eventPoint(e),mode=patrolCommandPending?'patrol':guardCommandPending?'guard':e.shiftKey?'attack-move':'move';patrolCommandPending=false;guardCommandPending=false;if(online&&(network.role==='guest'||network.authoritative))act({kind:'command',x:p.x,y:p.y,ids:[...game.selected],mode});else if(!online||network.role==='host')game.command(p.x,p.y,playerTeam,undefined,mode)}})
 canvas.addEventListener('wheel',e=>{e.preventDefault();renderer.zoomAt(e.deltaY<0?1.1:.9,e.clientX,e.clientY)},{passive:false})
 window.addEventListener('resize',()=>renderer.resize())
-window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement)return;const key=e.key.toLowerCase();keys.add(key);if(key==='escape'){if(buildMode){buildMode=null;renderer.buildGhost=null}else if(!document.getElementById('pause')!.classList.contains('hidden')){paused=false;document.getElementById('pause')!.classList.add('hidden')}else if(game){paused=true;document.getElementById('pause')!.classList.remove('hidden')}}if(key==='a'&&game)game.selectAll(playerTeam);if(['1','2','3','4'].includes(key)&&game){if(e.ctrlKey){groups[key]=[...game.selected];toast(`編隊 ${key} 已設定`)}else{game.selected=new Set(groups[key]?.filter(id=>game!.units.some(u=>u.id===id))??[])}}updateHud()})
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement)return;const key=e.key.toLowerCase();keys.add(key);if(key==='escape'){if(buildMode){buildMode=null;renderer.buildGhost=null}else if(!document.getElementById('pause')!.classList.contains('hidden')){paused=false;document.getElementById('pause')!.classList.add('hidden')}else if(game){paused=true;document.getElementById('pause')!.classList.remove('hidden')}}if(key==='a'&&game)game.selectAll(playerTeam);if(key==='p'&&game&&!e.repeat){patrolCommandPending=true;guardCommandPending=false;toast('巡邏模式：右鍵點選巡邏路線的另一端')}if(key==='g'&&game&&!e.repeat){guardCommandPending=true;patrolCommandPending=false;toast('守衛模式：右鍵指定防守位置')}if(key==='escape'){patrolCommandPending=false;guardCommandPending=false}if(['1','2','3','4'].includes(key)&&game){if(e.ctrlKey){groups[key]=[...game.selected];toast(`編隊 ${key} 已設定`)}else{game.selected=new Set(groups[key]?.filter(id=>game!.units.some(u=>u.id===id))??[])}}updateHud()})
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 function cameraMove(dt:number){let x=0,y=0;if(keys.has('w')||keys.has('arrowup'))y--;if(keys.has('s')||keys.has('arrowdown'))y++;if(keys.has('q')||keys.has('arrowleft'))x--;if(keys.has('d')||keys.has('arrowright'))x++;if(x||y)renderer.pan(x*520*dt,y*520*dt)}
-function loop(time:number){const dt=lastTime?Math.min(.2,(time-lastTime)/1000):0;lastTime=time;cameraMove(dt);if(game&&!paused&&game.winner===null&&(!online||network.role==='host'||replayMode)){accumulator+=dt;let count=0;while(accumulator>=.05&&count<5){game.update(.05);accumulator-=.05;count++}const events=game.drainEvents();for(const e of events){audio.play(e.type);if(e.type==='advance'&&e.team===playerTeam)toast(`進入${ERAS[game.era[playerTeam]]}`);if(e.type==='warning')toast(e.message??'操作未成功：檢查資源、人口或選取單位');if(e.type==='win'){document.getElementById('result-title')!.textContent=game.didWin(playerTeam)?'征服勝利':'戰役失利';document.getElementById('result-copy')!.textContent=game.didWin(playerTeam)?'敵方聯盟主城已倒下，領土由我方掌控。':'主城已失守。調整經濟與軍隊編組，再挑戰一次。';document.getElementById('result')!.classList.remove('hidden');if(online&&network.role==='host')for(const [peerId,team] of hostHumans)network.send({type:'snapshot',state:game!.checkpointFor(team)},peerId)}}audio.update(dt,events.some(e=>e.type==='hit'||e.type==='blast'))}
+function loop(time:number){const dt=lastTime?Math.min(.2,(time-lastTime)/1000):0;lastTime=time;cameraMove(dt);if(game&&!paused&&game.winner===null&&!game.draw&&(!online||network.role==='host'&&!network.authoritative||replayMode)){accumulator+=dt;let count=0;while(accumulator>=.05&&count<5){game.update(.05);accumulator-=.05}const events=game.drainEvents();for(const e of events){audio.play(e.type);if(e.type==='advance'&&e.team===playerTeam)toast(`進入${ERAS[game.era[playerTeam]]}`);if(e.type==='warning')toast(e.message??'操作未成功：檢查資源、人口或選取單位');if(e.type==='win'){document.getElementById('result-title')!.textContent=game.didWin(playerTeam)?'征服勝利':'戰役失利';document.getElementById('result-copy')!.textContent=game.didWin(playerTeam)?'敵方聯盟主城已倒下，領土由我方掌控。':'主城已失守。調整經濟與軍隊編組，再挑戰一次。';document.getElementById('result')!.classList.remove('hidden');if(online&&network.role==='host')for(const [peerId,team] of hostHumans)network.send({type:'snapshot',state:game!.checkpointFor(team)},peerId)}}audio.update(dt,events.some(e=>e.type==='hit'||e.type==='blast'))}
   if(replayMode&&game?.replayComplete&&!replayFinishNotified){replayFinishNotified=true;toast(game.replayVerified?'重播結束：狀態驗證通過':'重播結束：狀態驗證失敗')}
   if(game&&time-lastHud>220){updateHud();lastHud=time}renderer.render(game,time/1000,playerTeam);hideToast(time);requestAnimationFrame(loop)}
 requestAnimationFrame(loop)
-setInterval(()=>{if(!game||!online||network.role!=='host'||!started)return;for(const [peerId,team] of hostHumans)network.send({type:'snapshot',state:game.checkpointFor(team)},peerId)},150)
+setInterval(()=>{if(!game||!online||network.authoritative||network.role!=='host'||!started)return;for(const [peerId,team] of hostHumans)network.send({type:'snapshot',state:game.checkpointFor(team)},peerId)},150)

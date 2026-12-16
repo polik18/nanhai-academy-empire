@@ -1,6 +1,147 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta } from '../src/v2/sim.ts'
+
+test('權威 checkpoint 差量可還原逐單位變動並拒絕錯誤基準', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const first = game.checkpointFor(0)
+  const unit = game.units.find(value => value.team === 0 && value.type === 'worker')
+  game.command(unit.x + 140, unit.y, 0, [unit.id])
+  game.update(.05); game.drainEvents()
+  const second = game.checkpointFor(0)
+  const delta = diffCheckpoint(first, second)
+  assert.ok(delta)
+  assert.ok(delta.entities.units.upsert.some(change => change.id === unit.id && !change.full))
+  assert.deepEqual(applyCheckpointDelta(first, delta), second)
+  assert.equal(applyCheckpointDelta(second, delta), null, '差量必須套用於正確基準 checkpoint')
+})
+
+test('陸軍會繞開建築障礙並抵達障礙後方的移動目標', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const unit = game.units.find(value => value.team === 0 && value.type === 'worker')
+  const obstacle = game.buildings.find(value => value.team === 0 && value.type === 'barracks')
+  obstacle.x = 1100; obstacle.y = 700; obstacle.progress = 1
+  unit.x = 960; unit.y = 700; unit.target = { x: 1240, y: 700 }
+  game.units = [unit]
+  game.buildings = [obstacle]
+  let minimumClearance = Infinity
+  for (let i = 0; i < 500 && unit.target; i++) {
+    game.update(.05)
+    minimumClearance = Math.min(minimumClearance, Math.hypot(unit.x - obstacle.x, unit.y - obstacle.y))
+  }
+  assert.ok(minimumClearance >= BUILDING.barracks.radius + 12, `unit clipped through obstacle at clearance ${minimumClearance}`)
+  assert.ok(Math.hypot(unit.x - 1240, unit.y - 700) < 10, 'unit should reach the destination beyond the building')
+})
+
+test('右鍵地面目標保留點選位置，多單位以疏開隊形抵達', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const workers = game.units.filter(value => value.team === 0 && value.type === 'worker').slice(0, 2)
+  workers[0].x = workers[1].x = 800; workers[0].y = workers[1].y = 700
+  game.units = workers; game.buildings = []
+  game.command(1100, 700, 0, workers.map(unit => unit.id))
+  assert.ok(workers.every(unit => unit.target?.y === 700), 'continental land orders should preserve the clicked point')
+  for (let i = 0; i < 500; i++) game.update(.05)
+  assert.ok(Math.hypot(workers[0].x - workers[1].x, workers[0].y - workers[1].y) >= 30, 'formation spacing should prevent destination overlap')
+})
+
+test('攻擊移動沿途接戰、擊破後恢復路徑，並同步 checkpoint 與重播', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const attacker = game.spawnUnit(0, 'infantry', 500, 700)
+  const enemy = game.spawnUnit(1, 'worker', 590, 700)
+  enemy.hp = 1
+  game.command(900, 700, 0, [attacker.id], 'attack-move')
+  assert.equal(attacker.attackMove, true)
+  assert.ok(attacker.target, '攻擊移動應保留目的地')
+  game.update(.05); game.drainEvents()
+  assert.equal(attacker.targetId, enemy.id, '行軍途中應自動接戰可見敵軍')
+  for (let i = 0; i < 100 && game.units.includes(enemy); i++) { game.update(.05); game.drainEvents() }
+  assert.equal(game.units.includes(enemy), false, '近距離敵軍應被擊破')
+  assert.equal(attacker.attackMove, true, '接戰後仍保留攻擊移動狀態')
+  assert.ok(attacker.target, '擊破敵軍後應恢復前往原目的地')
+
+  const checkpoint = game.checkpoint()
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(checkpoint), true)
+  assert.equal(restored.units.find(unit => unit.id === attacker.id).attackMove, true)
+  restored.command(850, 700, 0, [attacker.id])
+  assert.equal(restored.units.find(unit => unit.id === attacker.id).attackMove, false, '一般移動應取消攻擊移動狀態')
+
+  const replaySource = new RTSGame('jianguo', 'guoyu', false)
+  assert.equal(replaySource.train('infantry', 0), true)
+  for (let i = 0; i < 110; i++) { replaySource.update(.05); replaySource.drainEvents() }
+  const trained = replaySource.units.find(unit => unit.team === 0 && unit.type === 'infantry')
+  assert.ok(trained)
+  replaySource.command(900, 700, 0, [trained.id], 'attack-move')
+  for (let i = 0; i < 30; i++) { replaySource.update(.05); replaySource.drainEvents() }
+  replaySource.command(1050, 700, 0, [trained.id], 'patrol')
+  for (let i = 0; i < 30; i++) { replaySource.update(.05); replaySource.drainEvents() }
+  replaySource.command(800, 700, 0, [trained.id], 'guard')
+  for (let i = 0; i < 20; i++) { replaySource.update(.05); replaySource.drainEvents() }
+  const replayData = replaySource.replayData()
+  assert.equal(replayData.actions.some(action => action.kind === 'command' && action.mode === 'attack-move'), true)
+  assert.equal(replayData.actions.some(action => action.kind === 'command' && action.mode === 'patrol'), true)
+  assert.equal(replayData.actions.some(action => action.kind === 'command' && action.mode === 'guard'), true)
+  const playback = loadReplay(replayData)
+  assert.ok(playback)
+  for (let i = 0; i < 250 && !playback.replayComplete; i++) { playback.update(.05); playback.drainEvents() }
+  assert.equal(playback.replayComplete, true)
+  assert.equal(playback.replayVerified, true)
+})
+
+test('巡邏單位在兩端往返、沿途接敵並保留 checkpoint 狀態', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const unit = game.units.find(value => value.team === 0 && value.type === 'infantry')
+  unit.x = 500; unit.y = 700
+  game.units = [unit]
+  game.command(650, 700, 0, [unit.id], 'patrol')
+  assert.deepEqual(unit.patrol, { origin: { x: 500, y: 700 }, destination: { x: 650, y: 700 }, towardDestination: true })
+  for (let i = 0; i < 45; i++) game.update(.05)
+  assert.equal(unit.patrol.towardDestination, false, '抵達遠端後應開始折返')
+  assert.deepEqual(unit.target, { x: 500, y: 700 }, '折返目標應為起始位置')
+
+  const enemy = game.spawnUnit(1, 'worker', unit.x + 70, unit.y)
+  enemy.hp = 1
+  game.command(820, 700, 0, [unit.id], 'patrol')
+  game.update(.05)
+  assert.equal(unit.targetId, enemy.id, '巡邏部隊應攻擊路線附近的可見敵人')
+  for (let i = 0; i < 80 && game.units.includes(enemy); i++) { game.update(.05); game.drainEvents() }
+  assert.equal(game.units.includes(enemy), false, '巡邏部隊應擊破接近敵軍')
+  assert.ok(unit.patrol && unit.target, '接戰結束後巡邏路線仍應有效')
+
+  const copy = new RTSGame('jianguo')
+  assert.equal(copy.restoreCheckpoint(game.checkpoint()), true)
+  assert.deepEqual(copy.units.find(value => value.id === unit.id).patrol, unit.patrol)
+  copy.command(900, 700, 0, [unit.id])
+  assert.equal(copy.units.find(value => value.id === unit.id).patrol, undefined, '一般移動應取消巡邏')
+})
+
+test('守衛部隊只在守點範圍接敵，擊退後仍守住指定位置', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const unit = game.units.find(value => value.team === 0 && value.type === 'infantry')
+  unit.x = 500; unit.y = 700
+  const enemy = game.spawnUnit(1, 'worker', 560, 700)
+  enemy.hp = 1
+  game.units = [unit, enemy]
+  game.command(500, 700, 0, [unit.id], 'guard')
+  assert.deepEqual(unit.guardPoint, { x: 500, y: 700 })
+  game.update(.05)
+  assert.equal(unit.targetId, enemy.id, '守衛單位應回擊守區內可見敵人')
+  for (let i = 0; i < 80 && game.units.includes(enemy); i++) { game.update(.05); game.drainEvents() }
+  assert.equal(game.units.includes(enemy), false, '守衛單位應擊退敵人')
+  assert.deepEqual(unit.guardPoint, { x: 500, y: 700 }, '守點不因接戰而遺失')
+  assert.deepEqual(unit.target, { x: 500, y: 700 }, '守衛單位擊退敵人後應返回守點')
+
+  const copy = new RTSGame('jianguo')
+  assert.equal(copy.restoreCheckpoint(game.checkpoint()), true)
+  assert.deepEqual(copy.units.find(value => value.id === unit.id).guardPoint, unit.guardPoint)
+  copy.command(900, 700, 0, [unit.id])
+  assert.equal(copy.units.find(value => value.id === unit.id).guardPoint, undefined, '移動命令應解除守衛')
+})
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -13,6 +154,20 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
     assert.equal(g.buildings.filter(b => b.type === 'hq').length, 2)
     assert.equal(g.nodes.some(n => n.type === 'fuel' && n.y < 1010), true)
   }
+})
+
+test('國語實幼海空加成涵蓋截擊機、轟炸機與戰艦',()=>{
+  const damage=(faction,type)=>{
+    const g=new RTSGame(faction,'jianguo',false)
+    const target=g.buildings.find(building=>building.team===1&&building.type==='barracks')
+    const initial=target.hp
+    const attacker=g.spawnUnit(0,type,target.x+10,target.y)
+    attacker.targetId=target.id
+    g.units=[attacker];g.buildings=[target]
+    g.update(.05)
+    return initial-target.hp
+  }
+  for(const type of ['aircraft','interceptor','bomber','gunboat','warship'])assert.ok(damage('shiyou',type)>damage('jianguo',type),`${type} 應受益於海空聯動`)
 })
 
 test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', () => {
@@ -92,18 +247,92 @@ test('群島的每座島都有完整資源，農田可再生食物且拆除後�
   assert.equal(g.nodes.some(node=>node.sourceBuildingId===farm.id),false,'農田拆除後其食物節點應移除')
 })
 
+test('群島資源點依對稱出生島鏡像配置，避免先手席位資源優勢',()=>{
+  const g=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  for(const type of ['food','wood','stone','metal','fuel']){
+    const left=g.nodes.find(node=>node.type===type&&landRegionAt('isles',node.x,node.y)===0)
+    const right=g.nodes.find(node=>node.type===type&&landRegionAt('isles',node.x,node.y)===1)
+    const lowerLeft=g.nodes.find(node=>node.type===type&&landRegionAt('isles',node.x,node.y)===2)
+    assert.ok(left&&right&&lowerLeft,`${type}: 四座島都應配置該資源`)
+    assert.ok(Math.abs(left.x+right.x-2200)<1e-8,`${type}: 左右出生島資源應水平鏡像`)
+    assert.ok(Math.abs(left.y-right.y)<1e-8,`${type}: 左右出生島資源應位於相同緯度`)
+    assert.ok(Math.abs(left.x-lowerLeft.x)<1e-8,`${type}: 上下出生島資源應位於相同經度`)
+    assert.ok(Math.abs(left.y+lowerLeft.y-1380)<1e-8,`${type}: 上下出生島資源應垂直鏡像`)
+  }
+})
+
 test('各地圖的 AI 長局能維持資源經濟並依地圖推進時代',()=>{
   for(const map of ['strait','lowland','isles']){
-    const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,map)
-    for(let i=0;i<9000&&g.winner===null;i++)g.update(.1)
+    const g=new RTSGame('jianguo','guoyu',true,2,undefined,[0,0],map)
+    for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
     assert.ok(g.buildings.some(b=>b.team===1&&b.type==='farm'),`${map}: AI 未建農田`)
-    assert.ok(g.era[1]>=(map==='isles'?2:3),`${map}: AI 長局時代推進停滯`)
+    assert.ok(g.era[1]>=3,`${map}: AI 長局時代推進停滯`)
     assert.ok(g.wallets[1].food>0,`${map}: AI 長局食物歸零`)
+    for(const type of ['aircraft','interceptor','bomber'])assert.ok(g.units.some(unit=>unit.team===1&&unit.type===type),`${map}: 蒼穹紀 AI 應訓練${UNIT_NAMES[type]}`)
     if(map==='isles'){
       const home=g.buildings.find(building=>building.team===1&&building.type==='hq')
       const region=landRegionAt('isles',home.x,home.y)
       assert.ok(g.buildings.some(building=>building.team===1&&building.type==='outpost'&&landRegionAt('isles',building.x,building.y)!==region),'群島 AI 應拓展至外島資源點')
     }
+  }
+})
+
+test('AI 可同時管理玩家隊伍與盟友隊伍的長線經濟',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,[0,1],[0,0])
+  assert.deepEqual(g.snapshotState().aiTeams,[0,1])
+  for(let i=0;i<3200;i++)g.update(.1)
+  for(const team of [0,1]){
+    assert.ok(g.buildings.some(building=>building.team===team&&building.type==='farm'),`隊伍 ${team} 應建立農田`)
+    assert.ok(g.era[team]>=1,`隊伍 ${team} 應保留升時代資源並進入第二時代`)
+    assert.ok(g.units.some(unit=>unit.team===team),`隊伍 ${team} 應維持部隊`)
+  }
+})
+
+test('蒼穹紀空軍預留金屬時不會阻止 AI 訓練工人採礦',()=>{
+  const game=new RTSGame('shiyou','guoyu',true,2,[0])
+  game.era[0]=3
+  game.wallets[0]={food:2000,wood:1000,stone:1000,metal:40,fuel:700}
+  const hq=game.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.ok(hq)
+  game.aiTurn(0)
+  assert.ok(hq.queue.some(item=>item.type==='worker'),'保留空軍金屬不應封鎖只消耗食物的工人訓練')
+})
+
+test('蒼穹紀 AI 會預先擴充人口上限以容納轟炸機',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1])
+  game.era[1]=3
+  for(let i=0;i<6;i++)game.spawnBuilding(1,'house',300+i*90,400,true)
+  while(game.population(1)<game.populationCap(1)-3)game.spawnUnit(1,'infantry',700,700)
+  const housesBefore=game.buildings.filter(building=>building.team===1&&building.type==='house').length
+  game.aiTurn(1)
+  assert.ok(game.buildings.filter(building=>building.team===1&&building.type==='house').length>housesBefore,'AI 不應在還差 3 人口上限時卡住高人口空軍訓練')
+})
+
+test('國語實幼的金屬採集加成提高海空科技資源收入',()=>{
+  const shiyou=new RTSGame('shiyou','jianguo',false),jianguo=new RTSGame('jianguo','shiyou',false)
+  const workerFor=(game)=>{const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'),node=game.nodes.find(resource=>resource.type==='metal');worker.x=node.x;worker.y=node.y;worker.harvestId=node.id;return worker}
+  const shiyouWorker=workerFor(shiyou),jianguoWorker=workerFor(jianguo)
+  shiyou.update(.05);jianguo.update(.05)
+  assert.equal(Number(shiyouWorker.carrying.toFixed(2)),1.37)
+  assert.equal(Number(jianguoWorker.carrying.toFixed(2)),.85)
+})
+
+test('AI 會將敵方主城設為攻擊目標並終結無操作對手',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,[1])
+  for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
+  assert.ok(g.time>=840,'AI 應先發展高階軍種再發動主城攻勢')
+  assert.equal(g.era[1],3,'AI 應進入蒼穹紀後才完成攻城')
+  assert.equal(g.winner,1,'AI 應能摧毀無操作對手的主城並獲勝')
+  assert.equal(g.buildings.some(building=>building.team===0&&building.type==='hq'),false)
+})
+
+test('四方 AI 混戰能在三張地圖完成主城殲滅勝利',()=>{
+  for(const map of ['strait','lowland','isles']){
+    const g=new RTSGame('jianguo','guoyu',true,4,[0,1,2,3],undefined,map)
+    for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
+    assert.ok(g.time>=840,`${map}: AI 不應在高階軍種部署前 rush 主城`)
+    assert.notEqual(g.winner,null,`${map}: 四方混戰應能產生勝者`)
+    assert.equal(g.buildings.filter(building=>building.type==='hq').length,1,`${map}: 勝利後應只剩一座主城`)
   }
 })
 
@@ -127,7 +356,7 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
   g.technologies[0].push('naval')
   const ship = g.spawnUnit(0, 'gunboat', x, coast + 60)
   const cargo = g.spawnUnit(1, 'transport', x + 10, coast + 60)
-  assert.equal(Math.round(ship.maxHp), Math.round(UNIT.gunboat.hp * 1.2 * 1.15))
+  assert.equal(Math.round(ship.maxHp), Math.round(UNIT.gunboat.hp * 1.2 * 1.02))
   const before = cargo.hp
   g.damage(cargo, UNIT.gunboat.damage, 'gunboat', 0)
   assert.equal(before - cargo.hp, Math.round(UNIT.gunboat.damage * 1.5))
@@ -147,8 +376,8 @@ test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生�
   g.technologies[0].push('aviation')
   const interceptor = g.spawnUnit(0, 'interceptor', 450, 300)
   const bomber = g.spawnUnit(0, 'bomber', 470, 300)
-  assert.equal(Math.round(interceptor.maxHp), Math.round(UNIT.interceptor.hp * 1.18 * 1.15))
-  assert.equal(Math.round(bomber.maxHp), Math.round(UNIT.bomber.hp * 1.18 * 1.15))
+  assert.equal(Math.round(interceptor.maxHp), Math.round(UNIT.interceptor.hp * 1.18 * 1.02))
+  assert.equal(Math.round(bomber.maxHp), Math.round(UNIT.bomber.hp * 1.18 * 1.02))
   assert.equal(COUNTERS.interceptor.bomber, 1.4)
   assert.equal(COUNTERS.bomber.hq, 1.6)
   assert.equal(COUNTERS.tower.bomber, 1.5)
@@ -205,6 +434,24 @@ test('領土建造與主城殲滅勝利，不存在旗台計時勝利', () => {
   g.buildings.find(b => b.team === 1 && b.type === 'hq').hp = 0
   g.update(.05)
   assert.equal(g.winner, 0)
+})
+
+test('雙方主城同時殲滅判平手並透過 checkpoint／差量同步',()=>{
+  const g=new RTSGame('jianguo','guoyu',false)
+  const first=g.checkpoint()
+  for(const building of g.buildings.filter(value=>value.type==='hq'))building.hp=0
+  g.update(.05)
+  assert.equal(g.draw,true)
+  assert.equal(g.winner,null)
+  assert.equal(g.didWin(0),false)
+  const final=g.checkpoint(),delta=diffCheckpoint(first,final)
+  assert.deepEqual(applyCheckpointDelta(first,delta),final)
+  const restored=new RTSGame('jianguo','guoyu',false)
+  assert.equal(restored.restoreCheckpoint(final),true)
+  assert.equal(restored.draw,true)
+  const tick=restored.tick
+  restored.update(.05)
+  assert.equal(restored.tick,tick,'平手結束後模擬必須停止')
 })
 
 test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
@@ -267,6 +514,23 @@ test('三張地圖的海岸線、陸地邊界、港口與海軍航道使用一�
   }
 })
 
+test('海峽與大陸地圖的東西出生島海岸線對稱',()=>{
+  for(const map of ['strait','lowland'])for(const x of [0,100,265,420,700,1100]){
+    assert.ok(Math.abs(coastlineAt(map,x)-coastlineAt(map,2200-x))<1e-9,`${map}: x=${x} 的海岸線應與鏡像位置一致`)
+  }
+})
+
+test('海峽與大陸地圖的資源點沿東西出生點鏡像配置',()=>{
+  for(const map of ['strait','lowland']){
+    const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,map)
+    for(const type of ['food','wood','stone','metal','fuel']){
+      const points=game.nodes.filter(node=>node.type===type).map(node=>`${node.x},${node.y},${node.amount}`).sort()
+      const mirrored=game.nodes.filter(node=>node.type===type).map(node=>`${2200-node.x},${node.y},${node.amount}`).sort()
+      assert.deepEqual(points,mirrored,`${map}: ${type} 資源必須鏡像，避免出生席位資源差`)
+    }
+  }
+})
+
 test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {
   const g = new RTSGame('guoyu', 'shiyou', false, 4)
   assert.equal(g.factions.length, 4)
@@ -321,6 +585,23 @@ test('四席 2v2 聯盟共享視野、不會攻擊隊友且以存活聯盟判勝
   assert.equal(g.didWin(3), true)
   assert.equal(g.didWin(1), false)
   assert.equal(g.didWin(2), false)
+})
+
+test('六席 3v3 聯盟共享視野並以整隊存活判勝', () => {
+  const alliances = [0, 0, 0, 1, 1, 1]
+  const g = new RTSGame('jianguo', 'guoyu', false, 6, [], alliances)
+  assert.equal(g.factions.length, 6)
+  assert.equal(g.isAlly(0, 2), true)
+  assert.equal(g.isAlly(3, 5), true)
+  assert.equal(g.isAlly(0, 3), false)
+  const enemy = g.units.find(unit => unit.team === 5 && unit.type === 'infantry')
+  enemy.x = 520; enemy.y = 500
+  assert.equal(g.isVisible(3, enemy), true)
+  for (const hq of g.buildings.filter(building => building.type === 'hq' && building.team < 3)) hq.hp = 0
+  g.update(.05)
+  assert.equal(g.didWin(3), true)
+  assert.equal(g.didWin(5), true)
+  assert.equal(g.didWin(0), false)
 })
 
 test('戰鬥命中建立會同步的傷害數字提示', () => {

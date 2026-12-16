@@ -130,3 +130,28 @@ test('signaling 支援八席房間、p7 訊息路由與離席席位重用', asyn
   const rejoined=await openClient(port,{type:'join',code:created.code});sockets.push(rejoined)
   assert.equal((await waitFor(rejoined,msg=>msg.type==='joined')).peerId,'p4')
 })
+
+test('signaling 支援六席 3v3 房間並依序分配六個席位', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/signaling.mjs'], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: 'ignore' })
+  const sockets = []
+  t.after(async () => { for (const socket of sockets) socket.close(); child.kill(); await once(child, 'exit').catch(() => {}) })
+  let healthy = false
+  for (let i = 0; i < 50; i++) { try { healthy = (await fetch('http://127.0.0.1:' + port + '/health')).ok; if (healthy) break } catch {}; await new Promise(resolve => setTimeout(resolve, 80)) }
+  assert.equal(healthy, true)
+  const host = new WebSocket('ws://127.0.0.1:' + port); sockets.push(host); await once(host, 'open')
+  const createdWait = waitFor(host, msg => msg.type === 'created')
+  host.send(JSON.stringify({ type: 'create', capacity: 6 }))
+  const created = await createdWait
+  assert.equal(created.capacity, 6)
+  for (let seat = 1; seat < 6; seat++) {
+    const peerJoined = waitFor(host, msg => msg.type === 'peer-joined' && msg.team === seat)
+    const guest = await openClient(port, { type: 'join', code: created.code }); sockets.push(guest)
+    const joined = await waitFor(guest, msg => msg.type === 'joined')
+    assert.equal(joined.peerId, 'p' + seat)
+    assert.equal(joined.capacity, 6)
+    await peerJoined
+  }
+  const full = await openClient(port, { type: 'join', code: created.code }); sockets.push(full)
+  assert.match((await waitFor(full, msg => msg.type === 'error')).message, /已滿/)
+})

@@ -1,0 +1,143 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { randomUUID } from 'node:crypto'
+import WebSocket from 'ws'
+
+async function freePort() {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address()
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+
+function packet(socket, predicate, timeout = 5000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { cleanup(); reject(new Error('等待伺服器封包逾時')) }, timeout)
+    const onMessage = raw => {
+      let value
+      try { value = JSON.parse(raw.toString()) } catch { return }
+      if (!predicate(value)) return
+      cleanup(); resolve(value)
+    }
+    const cleanup = () => { clearTimeout(timer); socket.off('message', onMessage) }
+    socket.on('message', onMessage)
+  })
+}
+
+async function connect(url) {
+  const socket = new WebSocket(url)
+  await once(socket, 'open')
+  return socket
+}
+
+test('authoritative server runs an eight seat 4v4 match and reclaims a disconnected seat', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/authority.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, AUTHORITY_HOST: '127.0.0.1', AUTHORITY_PORT: String(port) },
+    stdio: 'ignore'
+  })
+  t.after(async () => {
+    child.kill()
+    if (child.exitCode === null) await once(child, 'exit').catch(() => {})
+  })
+  const url = `ws://127.0.0.1:${port}`
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).ok, true)
+
+  const sockets = []
+  t.after(() => sockets.forEach(socket => socket.close()))
+  const ids = Array.from({ length: 8 }, () => randomUUID())
+  const factions = ['jianguo', 'guoyu', 'shiyou', 'jianguo', 'guoyu', 'shiyou', 'jianguo', 'guoyu']
+  const host = await connect(url); sockets.push(host)
+  const created = packet(host, p => p.type === 'created')
+  host.send(JSON.stringify({ type: 'create', capacity: 8, mode: '4v4', map: 'isles', faction: factions[0], clientId: ids[0] }))
+  const room = await created
+  const players = [host]
+  const reconnectTokens = [room.reconnectToken]
+  for (let team = 1; team < 8; team++) {
+    const socket = await connect(url); sockets.push(socket); players.push(socket)
+    const joined = packet(socket, p => p.type === 'joined')
+    socket.send(JSON.stringify({ type: 'join', code: room.code, faction: factions[team], clientId: ids[team] }))
+    const seat = await joined
+    assert.equal(seat.team, team)
+    reconnectTokens[team] = seat.reconnectToken
+  }
+  assert.equal(new Set(reconnectTokens).size, 8, 'each occupied seat must receive a private reconnect token')
+
+  const notReady = packet(host, p => p.type === 'error' && p.message.includes('準備'))
+  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
+  await notReady
+  const allReady = packet(host, p => p.type === 'room-status' && p.players?.length === 8 && p.players.every(player => player.connected && player.ready))
+  for (const socket of players) socket.send(JSON.stringify({ type: 'ready', ready: true }))
+  await allReady
+  const starts = players.map(socket => packet(socket, p => p.type === 'start'))
+  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
+  const checkpoints = await Promise.all(starts)
+  assert.deepEqual(checkpoints.map((p, team) => p.state.state.factions.length === 8 ? team : -1), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(checkpoints[0].state.state.alliances, [0, 0, 0, 0, 1, 1, 1, 1])
+
+  const trainedSeat = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.team === 7 && unit.type === 'infantry'))
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
+  const trainedCheckpoint = await trainedSeat
+  const infantry = trainedCheckpoint.state.state.units.find(unit => unit.team === 7 && unit.type === 'infantry')
+  assert.ok(infantry, '權威伺服器應訓練指定席位的步兵')
+  const attackMoveSnapshot = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.id === infantry.id && unit.attackMove === true && unit.target))
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'command', mode: 'attack-move', x: 1200, y: 850, ids: [infantry.id] } }))
+  const attackMoveCheckpoint = await attackMoveSnapshot
+  assert.equal(attackMoveCheckpoint.state.state.units.find(unit => unit.id === infantry.id).attackMove, true, '權威模式應保留攻擊移動命令狀態')
+  const patrolSnapshot = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.id === infantry.id && unit.patrol && unit.target))
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'command', mode: 'patrol', x: 1250, y: 850, ids: [infantry.id] } }))
+  const patrolCheckpoint = await patrolSnapshot
+  assert.equal(patrolCheckpoint.state.state.units.find(unit => unit.id === infantry.id).patrol.towardDestination, true, '權威伺服器應同步巡邏端點與方向')
+  const guardSnapshot = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.id === infantry.id && unit.guardPoint))
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'command', mode: 'guard', x: 1280, y: 820, ids: [infantry.id] } }))
+  const guardCheckpoint = await guardSnapshot
+  assert.ok(guardCheckpoint.state.state.units.find(unit => unit.id === infantry.id).guardPoint, '權威伺服器應同步守衛位置')
+
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'advance' } }))
+  const advanced = await packet(players[7], p => p.type === 'snapshot' && p.state.state.era[7] > 0)
+  assert.equal(advanced.state.state.era[7], 1)
+
+  const status = packet(players[1], p => p.type === 'room-status' && p.connected === 7)
+  players[0].close()
+  await status
+  const impostor = await connect(url); sockets.push(impostor)
+  const rejected = packet(impostor, p => p.type === 'error')
+  impostor.send(JSON.stringify({ type: 'join', code: room.code, faction: factions[0], clientId: ids[0] }))
+  assert.match((await rejected).message, /房間已滿/)
+  impostor.close()
+  const rejoined = await connect(url); sockets.push(rejoined)
+  const reclaimed = packet(rejoined, p => p.type === 'joined')
+  rejoined.send(JSON.stringify({ type: 'join', code: room.code, faction: factions[0], clientId: ids[0], reconnectToken: reconnectTokens[0] }))
+  assert.equal((await reclaimed).team, 0)
+  const restored = await packet(rejoined, p => p.type === 'start')
+  assert.ok(restored.state.state.tick >= advanced.state.state.tick)
+
+  const threeHost = await connect(url); sockets.push(threeHost)
+  const threeCreated = packet(threeHost, p => p.type === 'created')
+  threeHost.send(JSON.stringify({ type: 'create', capacity: 6, mode: '3v3', map: 'lowland', faction: 'jianguo', clientId: randomUUID() }))
+  const threeRoom = await threeCreated
+  const threePlayers = [threeHost]
+  for (let seat = 1; seat < 6; seat++) {
+    const socket = await connect(url); sockets.push(socket); threePlayers.push(socket)
+    const joined = packet(socket, p => p.type === 'joined')
+    socket.send(JSON.stringify({ type: 'join', code: threeRoom.code, faction: factions[seat], clientId: randomUUID() }))
+    assert.equal((await joined).team, seat)
+  }
+  const threeReady = packet(threeHost, p => p.type === 'room-status' && p.players?.length === 6 && p.players.every(player => player.connected && player.ready))
+  for (const socket of threePlayers) socket.send(JSON.stringify({ type: 'ready', ready: true }))
+  await threeReady
+  const threeStarts = threePlayers.map(socket => packet(socket, p => p.type === 'start'))
+  threeHost.send(JSON.stringify({ type: 'start', map: 'lowland', mode: '3v3' }))
+  const threeCheckpoints = await Promise.all(threeStarts)
+  assert.deepEqual(threeCheckpoints[0].state.state.alliances, [0, 0, 0, 1, 1, 1])
+})

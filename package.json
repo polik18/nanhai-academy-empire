@@ -11,9 +11,15 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:v2-e2e": "node tests/v2-e2e.mjs",
     "test:v2-network-e2e": "node tests/v2-network-e2e.mjs",
+    "test:authority": "node --test tests/authority.test.mjs",
+    "test:authority-e2e": "node tests/authority-e2e.mjs",
+    "test:cross-device": "node tests/cross-device-e2e.mjs",
+    "test:perf": "node tests/perf-e2e.mjs",
+    "authority": "node server/authority.mjs",
     "signal": "node server/signaling.mjs"
   },
   "dependencies": {
+    "werift": "^0.29.4",
     "ws": "^8.18.3"
   },
   "devDependencies": {
