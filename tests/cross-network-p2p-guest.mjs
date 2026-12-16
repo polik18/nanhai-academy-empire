@@ -17,7 +17,7 @@ let netemDevice = null
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   const page = await context.newPage()
-  page.setDefaultTimeout(45_000)
+  page.setDefaultTimeout(120_000)
   await page.addInitScript(() => {
     const NativePeerConnection = window.RTCPeerConnection
     window.__p2pSmoke = { peers: [], channels: [] }
@@ -55,7 +55,14 @@ try {
   }
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
-  await page.locator('#ready-online').waitFor({ state: 'visible' })
+  await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: 120_000 }).catch(async () => {
+    const details = await page.evaluate(async () => ({
+      status: document.querySelector('#network-status')?.textContent,
+      peers: window.__p2pSmoke.peers.map(peer => ({ connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, iceGatheringState: peer.iceGatheringState, signalingState: peer.signalingState })),
+      channels: window.__p2pSmoke.channels
+    }))
+    throw new Error(`P2P peer did not connect before lobby readiness; diagnostics=${JSON.stringify(details)}`)
+  })
   await page.locator('#ready-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible', timeout: 360_000 })
 

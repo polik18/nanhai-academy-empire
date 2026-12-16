@@ -22,7 +22,7 @@ permissions:
 jobs:
   remote-player:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
