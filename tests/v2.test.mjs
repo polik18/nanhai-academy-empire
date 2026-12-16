@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -100,6 +100,32 @@ test('V2 checkpoint 保存並還原不同地圖預設', () => {
   assert.equal(restored.restoreCheckpoint(JSON.parse(JSON.stringify(g.checkpoint()))), true)
   assert.equal(restored.mapId, 'isles')
   assert.deepEqual(restored.nodes.map(n => [n.x, n.y]), g.nodes.map(n => [n.x, n.y]))
+})
+
+test('三張地圖的海岸線、陸地邊界、港口與海軍航道使用一致地形規則', () => {
+  assert.notEqual(coastlineAt('strait', 400), coastlineAt('lowland', 400))
+  assert.notEqual(coastlineAt('strait', 1100), coastlineAt('isles', 1100))
+  for (const mapId of ['strait', 'lowland', 'isles']) {
+    const g = new RTSGame('guoyu', 'jianguo', false, 2, [], undefined, mapId)
+    for (const hq of g.buildings.filter(b => b.type === 'hq')) assert.ok(hq.y < coastlineAt(mapId, hq.x) - 37)
+    const worker = g.units.find(u => u.team === 0 && u.type === 'worker')
+    const targetX = 1100
+    g.command(targetX, coastlineAt(mapId, targetX) + 260, 0, [worker.id])
+    for (let i = 0; i < 360; i++) g.update(.1)
+    assert.ok(worker.y <= coastlineAt(mapId, worker.x) - 37 + .01, `${mapId}: land unit crossed the coast`)
+    g.era[0] = 2
+    const dockX = 500, dockId = 9000
+    g.buildings.push({ id: dockId, type: 'dock', team: 0, x: dockX, y: coastlineAt(mapId, dockX), hp: 390, maxHp: 390, progress: 1, queue: [] })
+    assert.equal(g.train('warship', 0), true)
+    for (let i = 0; i < 181; i++) g.update(.05)
+    const warship = g.units.find(u => u.team === 0 && u.type === 'warship')
+    assert.ok(warship, `${mapId}: dock did not launch a warship`)
+    assert.ok(warship.y >= coastlineAt(mapId, warship.x) + 35, `${mapId}: ship spawned on land`)
+    const shipTargetX = 1600
+    g.command(shipTargetX, coastlineAt(mapId, shipTargetX) + 220, 0, [warship.id])
+    for (let i = 0; i < 360; i++) g.update(.1)
+    assert.ok(warship.y >= coastlineAt(mapId, warship.x) + 35 - .01, `${mapId}: ship crossed onto land`)
+  }
 })
 
 test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {

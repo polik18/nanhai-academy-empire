@@ -24,7 +24,7 @@ try {
   assert.ok([200, 206].includes(audioResponse.status()), `音樂載入 HTTP ${audioResponse.status()}`)
   await page.locator('#intro').waitFor({ state: 'hidden' })
   await page.locator('#top-hud').waitFor({ state: 'visible' })
-  await page.mouse.click(330, 430)
+  await page.mouse.click(330, 400)
   await page.locator('#selection-name').filter({ hasText: '拓荒者' }).waitFor()
   await page.locator('#command-grid button').filter({ hasText: '民居' }).click()
   await page.mouse.click(570, 470)

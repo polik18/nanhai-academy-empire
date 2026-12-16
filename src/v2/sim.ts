@@ -8,11 +8,12 @@ export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'd
 export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
 export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation'
-export const MAPS: Record<MapId, { name: string; seaY: number; starts2: Point[]; starts4: Point[] }> = {
-  strait: { name: '海峽', seaY: 1010, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
-  lowland: { name: '大陸', seaY: 1245, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
-  isles: { name: '南岸', seaY: 690, starts2: [{x:265,y:205},{x:1935,y:205}], starts4: [{x:265,y:165},{x:1935,y:165},{x:265,y:465},{x:1935,y:465}] }
+export const MAPS: Record<MapId, { name: string; seaY: number; coastWave: [number, number, number, number]; starts2: Point[]; starts4: Point[] }> = {
+  strait: { name: '海峽', seaY: 1010, coastWave: [80, .003, 24, .013], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
+  lowland: { name: '大陸', seaY: 1245, coastWave: [42, .002, 18, .009], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
+  isles: { name: '南岸', seaY: 690, coastWave: [72, .004, 30, .013], starts2: [{x:265,y:205},{x:1935,y:205}], starts4: [{x:265,y:165},{x:1935,y:165},{x:265,y:465},{x:1935,y:465}] }
 }
+export function coastlineAt(mapId: MapId, x: number) { const [a, f, b, g] = MAPS[mapId].coastWave; return MAPS[mapId].seaY + Math.sin(x * f) * a + Math.sin(x * g) * b }
 
 export const WORLD = { width: 2200, height: 1400, seaY: 1010 }
 export const ERAS = ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'] as const
@@ -346,7 +347,8 @@ export class RTSGame {
     if (this.winner !== null || type === 'hq' || this.era[team] < BUILDING[type].era) return false
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return false
     const dock = type === 'dock'
-    if (dock ? (y < MAPS[this.mapId].seaY - 60 || y > MAPS[this.mapId].seaY + 60) : y >= MAPS[this.mapId].seaY - 45) return false
+    const coast = coastlineAt(this.mapId, x)
+    if (dock ? (y < coast - 60 || y > coast + 60) : y >= coast - 45) return false
     if (this.buildings.some(b => D(b,{x,y}) < (b.type === 'hq' ? 105 : 75))) return false
     const owned = this.buildings.some(b => b.team === team && b.progress >= 1 && D(b,{x,y}) < (b.type === 'outpost' ? 320 : b.type === 'hq' ? 420 : 240))
     if (!owned) return false
@@ -374,7 +376,7 @@ export class RTSGame {
     for(const u of this.units){ if(!unitIds.includes(u.id)||u.team!==team)continue
       u.targetId=target?.id??null
       u.harvestId=!target&&node&&u.type==='worker'?node.id:null
-      u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(MAPS[this.mapId].seaY+45,y):UNIT[u.type].domain==='land'?Math.min(MAPS[this.mapId].seaY-40,y):y}:null
+      u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(coastlineAt(this.mapId,x)+45,y):UNIT[u.type].domain==='land'?Math.min(coastlineAt(this.mapId,x)-40,y):y}:null
     }
   }
   private move(u: UnitState,p:Point,dt:number,gap:number) {
@@ -382,8 +384,8 @@ export class RTSGame {
     const stat=UNIT[u.type], speed=stat.speed*this.faction(u.team).mobility*(u.type==='warship'&&this.hasTech(u.team,'naval')?1.2:1)
     const step=Math.min(speed*dt,d-gap)
     u.x+=(p.x-u.x)/d*step; u.y+=(p.y-u.y)/d*step
-    if(stat.domain==='land')u.y=Math.min(u.y,MAPS[this.mapId].seaY-37)
-    if(stat.domain==='sea')u.y=Math.max(u.y,MAPS[this.mapId].seaY+35)
+    if(stat.domain==='land')u.y=Math.min(u.y,coastlineAt(this.mapId,u.x)-37)
+    if(stat.domain==='sea')u.y=Math.max(u.y,coastlineAt(this.mapId,u.x)+35)
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     return d-step<=gap+.05
   }
@@ -403,7 +405,7 @@ export class RTSGame {
     dt=Math.min(dt,.1);this.tick++;this.time+=dt
     for(const b of this.buildings){
       if(b.progress<1){b.progress=Math.min(1,b.progress+dt/BUILDING[b.type].buildTime);continue}
-      if(b.queue.length){const q=b.queue[0];q.remaining-=dt;if(q.remaining<=0){const sea=UNIT[q.type].domain==='sea';const direction=b.x<WORLD.width/2?1:-1;const u=this.spawnUnit(b.team,q.type,b.x+direction*60,sea?MAPS[this.mapId].seaY+92:b.y+65);if(this.aiTeams.includes(b.team)&&q.type!=='worker'){const hq=this.buildings.filter(v=>v.type==='hq'&&!this.isAlly(v.team,b.team)).sort((a,c)=>D(u,a)-D(u,c))[0];if(hq)u.target={x:hq.x,y:hq.y}}b.queue.shift();this.emit('train',b.x,b.y,b.team)}}
+      if(b.queue.length){const q=b.queue[0];q.remaining-=dt;if(q.remaining<=0){const sea=UNIT[q.type].domain==='sea';const direction=b.x<WORLD.width/2?1:-1;const spawnX=b.x+direction*60;const u=this.spawnUnit(b.team,q.type,spawnX,sea?coastlineAt(this.mapId,spawnX)+92:b.y+65);if(this.aiTeams.includes(b.team)&&q.type!=='worker'){const hq=this.buildings.filter(v=>v.type==='hq'&&!this.isAlly(v.team,b.team)).sort((a,c)=>D(u,a)-D(u,c))[0];if(hq)u.target={x:hq.x,y:q.type==='warship'?coastlineAt(this.mapId,hq.x)+45:hq.y}}b.queue.shift();this.emit('train',b.x,b.y,b.team)}}
       if(b.type==='tower'){const enemy=this.units.find(u=>!this.isAlly(u.team,b.team)&&D(u,b)<210);if(enemy&&this.tick%25===0)this.damage(enemy,18,'tower',b.team)}
     }
     for(const u of this.units){
@@ -479,18 +481,19 @@ export class RTSGame {
     const housing=this.buildings.filter(b=>b.team===team&&b.type==='house')
     if(this.population(team)>=this.populationCap(team)-2&&!housing.some(b=>b.progress<1)){
       const offset=140+(housing.length%3)*82
-      this.spawnBuilding(team,'house',clamp(hq.x-direction*offset,45,WORLD.width-45),clamp(hq.y+120+(housing.length>=3?100:0),45,MAPS[this.mapId].seaY-45),true)
+      const houseX=clamp(hq.x-direction*offset,45,WORLD.width-45)
+      this.spawnBuilding(team,'house',houseX,clamp(hq.y+120+(housing.length>=3?100:0),45,coastlineAt(this.mapId,houseX)-45),true)
     }
     if(ai.length<24){this.train('infantry',team);if(this.tick%3===0)this.train('archer',team)}
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.spawnBuilding(team,'stable',hq.x+direction*260,hq.y+35,true)
     if(this.era[team]>=1&&ai.length<30)this.train('cavalry',team)
     if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='forge'))this.spawnBuilding(team,'forge',hq.x+direction*270,hq.y-205,true)
     if(this.era[team]>=2&&ai.length<35)this.train('cannon',team)
-    if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.spawnBuilding(team,'dock',hq.x+direction*55,MAPS[this.mapId].seaY,true)
+    if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='dock')){const dockX=hq.x+direction*55;this.spawnBuilding(team,'dock',dockX,coastlineAt(this.mapId,dockX),true)}
     if(this.era[team]>=2&&ai.filter(u=>u.type==='warship').length<3)this.train('warship',team)
     if(this.era[team]>=3&&!this.buildings.some(b=>b.team===team&&b.type==='airfield'))this.spawnBuilding(team,'airfield',hq.x+direction*315,hq.y-255,true)
     if(this.era[team]>=3)this.train('aircraft',team)
     const target=this.buildings.filter(b=>b.type==='hq'&&!this.isAlly(b.team,team)).sort((a,b)=>D(hq,a)-D(hq,b))[0]
-    if(this.time>55&&target)for(const u of ai.filter(u=>u.type!=='worker'&&!u.targetId&&!u.target))u.target={x:target.x,y:u.type==='warship'?MAPS[this.mapId].seaY+45:target.y}
+    if(this.time>55&&target)for(const u of ai.filter(u=>u.type!=='worker'&&!u.targetId&&!u.target))u.target={x:target.x,y:u.type==='warship'?coastlineAt(this.mapId,target.x)+45:target.y}
   }
 }
