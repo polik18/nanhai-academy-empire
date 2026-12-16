@@ -96,6 +96,15 @@ type GameSnapshot = {
   warnings: string[]
 }
 export type GameCheckpoint = { version: 6; hash: string; state: GameSnapshot }
+type ReplayCommand =
+  | { kind: 'command'; x: number; y: number; team: Team; ids: number[] }
+  | { kind: 'train'; unit: UnitType; team: Team }
+  | { kind: 'advance'; team: Team }
+  | { kind: 'build'; building: BuildingType; x: number; y: number; team: Team; ids: number[] }
+  | { kind: 'research'; tech: TechId; team: Team }
+  | { kind: 'surrender'; team: Team }
+export type ReplayAction = ReplayCommand & { tick: number }
+export type GameReplay = { version: 1; initial: GameCheckpoint; endTick: number; actions: ReplayAction[]; finalHash: string }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -140,6 +149,14 @@ export class RTSGame {
   private aiEnabled: boolean
   private aiTeams: Team[]
   private warnings = new Set<string>()
+  private replayStart: GameCheckpoint | null = null
+  private replayActions: ReplayAction[] = []
+  private replayPlayback: { actions: ReplayAction[]; index: number; endTick: number; finalHash: string } | null = null
+  replayComplete = false
+  replayVerified: boolean | null = null
+  private pendingReplayHash: string | null = null
+  private runningAi = false
+  private suppressReplayRecord = false
 
   constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait') {
     const count = Math.max(2, Math.min(4, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
@@ -174,6 +191,21 @@ export class RTSGame {
       const y = this.mapId === 'isles' ? 115 + baseY * .53 : this.mapId === 'lowland' ? 105 + baseY * .82 : baseY
       this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount })
     }
+    this.replayStart = this.checkpoint()
+  }
+  private recordReplay(action: ReplayCommand) { if (!this.runningAi && !this.suppressReplayRecord) this.replayActions.push({ ...structuredClone(action), tick: this.tick } as ReplayAction) }
+  replayData(): GameReplay | null {
+    if (!this.replayStart || this.replayPlayback) return null
+    return { version: 1, initial: structuredClone(this.replayStart), endTick: this.tick, actions: structuredClone(this.replayActions), finalHash: this.replayHash() }
+  }
+  private replayHash() { const state = this.snapshotState(); state.selected = []; return hashText(stableStringify(state)) }
+  beginReplay(actions: ReplayAction[], endTick: number, finalHash: string) {
+    this.replayActions = []
+    this.replayPlayback = { actions: structuredClone(actions), index: 0, endTick, finalHash }
+    this.suppressReplayRecord = true
+    this.replayComplete = false
+    this.replayVerified = null
+    this.pendingReplayHash = null
   }
   private snapshotState(): GameSnapshot {
     return {
@@ -242,7 +274,17 @@ export class RTSGame {
     this.aiEnabled = state.aiEnabled
     this.aiTeams = [...state.aiTeams]
     this.warnings = new Set(state.warnings)
-    return this.stateHash() === checkpoint.hash
+    const valid = this.stateHash() === checkpoint.hash
+    if (valid) {
+      this.replayStart = structuredClone(checkpoint as GameCheckpoint)
+      this.replayActions = []
+      this.replayPlayback = null
+      this.suppressReplayRecord = false
+      this.replayComplete = false
+      this.replayVerified = null
+      this.pendingReplayHash = null
+    }
+    return valid
   }
   setAiTeams(teams: Team[]) {
     this.aiTeams = [...new Set(teams.filter(team => team > 0 && team < this.factions.length))]
@@ -262,6 +304,7 @@ export class RTSGame {
     this.technologies[team].push(tech)
     if (tech === 'naval') this.upgradeExistingUnits(team, 'warship', 1.2)
     if (tech === 'aviation') this.upgradeExistingUnits(team, 'aircraft', 1.18)
+    this.recordReplay({ kind: 'research', tech, team })
     return true
   }
   private upgradeExistingUnits(team: Team, type: UnitType, multiplier: number) {
@@ -276,6 +319,7 @@ export class RTSGame {
   surrender(team: Team) {
     if (this.winner !== null || !Number.isInteger(team) || team < 0 || team >= this.factions.length) return false
     for (const hq of this.buildings) if (hq.type === 'hq' && this.isAlly(team, hq.team)) hq.hp = 0
+    this.recordReplay({ kind: 'surrender', team })
     return true
   }
   setFaction(team: Team, faction: Faction) {
@@ -310,7 +354,7 @@ export class RTSGame {
   }
   private faction(team: Team) { return FACTIONS[this.factions[team]] }
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
-  drainEvents() { const e = this.events; this.events = []; return e }
+  drainEvents() { const e = this.events; this.events = []; if (this.pendingReplayHash) { this.replayVerified = this.replayHash() === this.pendingReplayHash; this.pendingReplayHash = null } return e }
   private spawnUnit(team: Team, type: UnitType, x: number, y: number) {
     const stat = UNIT[type], hp = stat.hp * this.faction(team).armor * (type === 'warship' && this.hasTech(team, 'naval') ? 1.2 : type === 'aircraft' && this.hasTech(team, 'aviation') ? 1.18 : 1)
     const unit: UnitState = { id: this.id++, type, team, x, y, hp, maxHp: hp, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null }
@@ -333,6 +377,7 @@ export class RTSGame {
     if (!this.pay(team, ERA_COST[next])) { this.alertOnce('era'); return false }
     this.era[team] = next
     this.emit('advance', undefined, undefined, team)
+    this.recordReplay({ kind: 'advance', team })
     return true
   }
   train(type: UnitType, team: Team = 0) {
@@ -341,6 +386,7 @@ export class RTSGame {
     if (!b || this.population(team) + b.queue.reduce((s,q)=>s+UNIT[q.type].pop,0) + UNIT[type].pop > this.populationCap(team)) { this.alertOnce('population'); return false }
     if (!this.pay(team, UNIT[type].cost)) { this.alertOnce('resources'); return false }
     b.queue.push({ type, remaining: type === 'worker' ? 3 : type === 'aircraft' || type === 'warship' ? 9 : 5 })
+    this.recordReplay({ kind: 'train', unit: type, team })
     return true
   }
   build(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
@@ -358,6 +404,7 @@ export class RTSGame {
     this.spawnBuilding(team,type,x,y)
     this.effects.push({ x,y,type:'build',time:1,maxTime:1,color:'#d9c693',size:45 })
     this.emit('build',x,y,team)
+    this.recordReplay({ kind: 'build', building: type, x, y, team, ids: [...workerIds] })
     return true
   }
   select(x: number, y: number, add = false, team: Team = 0) {
@@ -373,11 +420,13 @@ export class RTSGame {
     if(this.winner!==null)return
     const target=this.units.find(u=>!this.isAlly(u.team,team)&&D(u,{x,y})<28)??this.buildings.find(b=>!this.isAlly(b.team,team)&&D(b,{x,y})<BUILDING[b.type].radius+12)
     const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<32)
-    for(const u of this.units){ if(!unitIds.includes(u.id)||u.team!==team)continue
+    const validIds = unitIds.filter(id => this.units.some(unit => unit.id === id && unit.team === team))
+    for(const u of this.units){ if(!validIds.includes(u.id)||u.team!==team)continue
       u.targetId=target?.id??null
       u.harvestId=!target&&node&&u.type==='worker'?node.id:null
       u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(coastlineAt(this.mapId,x)+45,y):UNIT[u.type].domain==='land'?Math.min(coastlineAt(this.mapId,x)-40,y):y}:null
     }
+    if (validIds.length) this.recordReplay({ kind: 'command', x, y, team, ids: validIds })
   }
   private move(u: UnitState,p:Point,dt:number,gap:number) {
     const d=D(u,p); if(d<=gap+.05)return true
@@ -400,7 +449,30 @@ export class RTSGame {
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     this.emit(type==='cannon'||type==='warship'?'blast':'hit',target.x,target.y,team)
   }
+  private applyReplayAction(action: ReplayAction) {
+    switch (action.kind) {
+      case 'command': this.command(action.x, action.y, action.team, action.ids); break
+      case 'train': this.train(action.unit, action.team); break
+      case 'advance': this.advance(action.team); break
+      case 'build': this.build(action.building, action.x, action.y, action.team, action.ids); break
+      case 'research': this.research(action.tech, action.team); break
+      case 'surrender': this.surrender(action.team); break
+    }
+  }
+  private finishReplay() {
+    const replay = this.replayPlayback
+    if (!replay) return
+    while (replay.index < replay.actions.length) this.applyReplayAction(replay.actions[replay.index++])
+    this.replayPlayback = null
+    this.replayComplete = true
+    this.pendingReplayHash = replay.finalHash
+  }
   update(dt:number) {
+    if (this.replayComplete) return
+    if (this.replayPlayback) {
+      while (this.replayPlayback.index < this.replayPlayback.actions.length && this.replayPlayback.actions[this.replayPlayback.index].tick <= this.tick) this.applyReplayAction(this.replayPlayback.actions[this.replayPlayback.index++])
+      if (this.tick >= this.replayPlayback.endTick) { this.finishReplay(); return }
+    }
     if(this.winner!==null)return
     dt=Math.min(dt,.1);this.tick++;this.time+=dt
     for(const b of this.buildings){
@@ -458,11 +530,13 @@ export class RTSGame {
       for(const base of dead.filter(b=>b.type==='hq')){this.units=this.units.filter(u=>u.team!==base.team);this.buildings=this.buildings.filter(b=>b.team!==base.team)}
       const aliveTeams=this.factions.map((_,team)=>team).filter(team=>this.buildings.some(b=>b.team===team&&b.type==='hq'))
       const survivingAlliances=[...new Set(aliveTeams.map(team=>this.alliances[team]))]
-      if(survivingAlliances.length===1){this.winner=aliveTeams[0] as Team;this.emit('win',undefined,undefined,this.winner);return}
+      if(survivingAlliances.length===1){this.winner=aliveTeams[0] as Team;this.emit('win',undefined,undefined,this.winner);if(this.replayPlayback&&this.tick>=this.replayPlayback.endTick)this.finishReplay();return}
     }
     if(this.aiEnabled){this.aiClock+=dt;if(this.aiClock>=4){this.aiClock=0;for(const team of this.aiTeams)this.aiTurn(team)}}
+    if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
   private aiTurn(team:Team){
+    this.runningAi = true
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker')
     for(const u of workers.filter(u=>!u.harvestId)){
       const role=workers.indexOf(u)
@@ -495,5 +569,34 @@ export class RTSGame {
     if(this.era[team]>=3)this.train('aircraft',team)
     const target=this.buildings.filter(b=>b.type==='hq'&&!this.isAlly(b.team,team)).sort((a,b)=>D(hq,a)-D(hq,b))[0]
     if(this.time>55&&target)for(const u of ai.filter(u=>u.type!=='worker'&&!u.targetId&&!u.target))u.target={x:target.x,y:u.type==='warship'?coastlineAt(this.mapId,target.x)+45:target.y}
+    this.runningAi = false
   }
+}
+
+export function loadReplay(value: unknown): RTSGame | null {
+  if (!value || typeof value !== 'object') return null
+  const replay = value as Partial<GameReplay>
+  if (replay.version !== 1 || typeof replay.initial !== 'object' || replay.initial === null || !Number.isInteger(replay.endTick) || typeof replay.finalHash !== 'string' || !Array.isArray(replay.actions)) return null
+  const initial = replay.initial as GameCheckpoint
+  const state = (initial as any)?.state
+  const factions = state?.factions
+  if (!state || !Number.isInteger(state.tick) || !Array.isArray(factions) || factions.length < 2 || factions.length > 4 || (replay.endTick as number) < state.tick) return null
+  const game = new RTSGame('jianguo')
+  if (!game.restoreCheckpoint(initial)) return null
+  let lastTick = (initial as any).state.tick as number
+  const actions: ReplayAction[] = []
+  for (const value of replay.actions) {
+    if (!value || typeof value !== 'object') return null
+    const action = value as ReplayAction
+    if (!Number.isInteger(action.tick) || action.tick < lastTick || action.tick > (replay.endTick as number) || !Number.isInteger(action.team) || action.team < 0 || action.team >= factions.length) return null
+    lastTick = action.tick
+    if (action.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
+    else if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT) actions.push(structuredClone(action))
+    else if (action.kind === 'advance' || action.kind === 'surrender') actions.push(structuredClone(action))
+    else if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
+    else if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) actions.push(structuredClone(action))
+    else return null
+  }
+  game.beginReplay(actions, replay.endTick as number, replay.finalHash)
+  return game
 }

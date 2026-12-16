@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt, loadReplay } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -236,4 +236,35 @@ test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制',
   const baseBefore = base.hp
   g.damage(base, 20, 'cannon', 0)
   assert.equal(base.hp, baseBefore - 36)
+})
+
+test('戰局重播可從初始 checkpoint 重演玩家指令並核對最終狀態雜湊', () => {
+  const source = new RTSGame('guoyu', 'jianguo', false)
+  assert.equal(source.train('infantry', 0), true)
+  assert.equal(source.research('logistics', 0), true)
+  const worker = source.units.find(u => u.team === 0 && u.type === 'worker')
+  const node = source.nodes.find(n => n.type === 'food')
+  source.select(worker.x, worker.y, false, 0)
+  source.command(node.x, node.y, 0, [worker.id])
+  for (let i = 0; i < 120; i++) { source.update(.05); source.drainEvents() }
+  const data = source.replayData()
+  assert.equal(data.actions.length, 3)
+  const playback = loadReplay(JSON.parse(JSON.stringify(data)))
+  assert.ok(playback)
+  for (let i = 0; i < 130 && !playback.replayComplete; i++) { playback.update(.05); playback.drainEvents() }
+  assert.equal(playback.replayComplete, true)
+  assert.equal(playback.replayVerified, true)
+  assert.notEqual(playback.stateHash(), source.stateHash())
+  assert.equal(loadReplay({ ...data, finalHash: '00000000' })?.replayVerified, null)
+  assert.equal(loadReplay({ ...data, actions: [{ kind: 'surrender', team: 9, tick: 0 }] }), null)
+})
+
+test('AI 自動採集、升時代與訓練指令可在重播中重現', () => {
+  const source = new RTSGame('jianguo', 'guoyu', true)
+  for (let i = 0; i < 180; i++) { source.update(.05); source.drainEvents() }
+  const playback = loadReplay(source.replayData())
+  assert.ok(playback)
+  for (let i = 0; i < 190 && !playback.replayComplete; i++) { playback.update(.05); playback.drainEvents() }
+  assert.equal(playback.replayComplete, true)
+  assert.equal(playback.replayVerified, true)
 })

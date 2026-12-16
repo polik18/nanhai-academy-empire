@@ -7,3 +7,5 @@
 @media(max-width:600px){.network-panel{grid-template-columns:1fr}.network-panel small{grid-column:auto}.network-panel label{justify-content:center}.network-panel input{width:125px}}
 
 .surrender-button{margin:9px;border:1px solid #bd7968;background:linear-gradient(120deg,#873c39,#c36e59);color:#fff0db}.surrender-button:hover{filter:brightness(1.15)}
+/* Keep checkpoint and replay actions inside the pause card at every viewport width. */
+.checkpoint-actions{flex-wrap:wrap}
