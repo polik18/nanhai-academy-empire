@@ -12,7 +12,7 @@ app.innerHTML=`<div id="game-root">
   <div id="hint" class="hidden"></div><div id="toast" class="hidden"></div>
   <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><label class="mode-choice">戰場地圖<select id="map-choice"><option value="strait">海峽</option><option value="lowland">大陸</option><option value="isles">南岸</option></select></label><label class="mode-choice">單人戰局<select id="match-size"><option value="2">1v1 對抗 AI</option><option value="4">四方混戰（你＋3 AI）</option></select></label><label class="mode-choice">多人隊伍<select id="team-mode"><option value="ffa">自由混戰</option><option value="2v2">2v2 聯盟</option></select></label><div class="intro-actions"><button id="play" class="gold-button">單人對抗 AI <span>→</span></button></div><div class="network-panel"><button id="create-room" class="gold-button">建立真人房間</button><label>房間代碼<input id="room-code" maxlength="6" autocomplete="off" placeholder="輸入代碼"></label><button id="join-room" class="gold-button">加入房間</button><button id="start-online" class="gold-button hidden">開始多人戰局</button><small id="network-status">真人連線使用瀏覽器直連；房主可等待玩家或讓空席由 AI 接手。</small></div><div class="intro-foot">單人支援四方 AI 混戰；多人可選自由混戰或 2v2 聯盟。</div></div></div>
   <div id="result" class="overlay hidden"><div class="result-card"><span id="result-kicker">戰役結束</span><h2 id="result-title"></h2><p id="result-copy"></p><button id="again" class="gold-button">再戰一局</button></div></div>
-  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button></div><button id="reconnect" class="gold-button hidden">重新連線並還原戰局</button><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
+  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button></div><button id="reconnect" class="gold-button hidden">重新連線並還原戰局</button><button id="surrender" class="gold-button surrender-button">投降</button><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
 </div>`
 
 const canvas=document.querySelector<HTMLCanvasElement>('#world')!
@@ -67,6 +67,7 @@ network.onPacket=(packet,peerId)=>{
       if(a.kind==='command'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids)&&a.ids.length<=200)game.command(Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
       if(a.kind==='train'&&typeof a.unit==='string'&&a.unit in UNIT)game.train(a.unit as UnitType,team)
       if(a.kind==='advance')game.advance(team)
+    if(a.kind==='surrender')game.surrender(team)
       if(a.kind==='build'&&typeof a.building==='string'&&a.building in BUILDING&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids))game.build(a.building as BuildingType,Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
       network.send({type:'snapshot',state:game.checkpointFor(team)},peerId)
     }
@@ -82,6 +83,7 @@ document.getElementById('sound')!.addEventListener('click',()=>{const muted=audi
 document.getElementById('fullscreen')!.addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen();else document.getElementById('game-root')!.requestFullscreen().catch(()=>toast('瀏覽器未允許全螢幕'))})
 document.getElementById('menu-button')!.addEventListener('click',()=>{paused=true;document.getElementById('pause')!.classList.remove('hidden')})
 document.getElementById('resume')!.addEventListener('click',()=>{paused=false;document.getElementById('pause')!.classList.add('hidden')})
+document.getElementById('surrender')!.addEventListener('click',()=>{if(!game)return;if(online&&network.role==='guest')act({kind:'surrender'});else game.surrender(playerTeam);paused=false;document.getElementById('pause')!.classList.add('hidden');toast(online&&teamMode==='2v2'?'已提交聯盟投降':'已提交投降')})
 const CHECKPOINT_KEY='nanhai-v2-checkpoint-v5'
 document.getElementById('save-checkpoint')!.addEventListener('click',()=>{
   if(!game)return

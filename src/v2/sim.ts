@@ -230,6 +230,11 @@ export class RTSGame {
   }
   isAlly(a: Team, b: Team) { return this.alliances[a] === this.alliances[b] }
   didWin(team: Team) { return this.winner !== null && this.isAlly(team, this.winner) }
+  surrender(team: Team) {
+    if (this.winner !== null || !Number.isInteger(team) || team < 0 || team >= this.factions.length) return false
+    for (const hq of this.buildings) if (hq.type === 'hq' && this.isAlly(team, hq.team)) hq.hp = 0
+    return true
+  }
   setFaction(team: Team, faction: Faction) {
     if (this.tick !== 0 || team < 0 || team >= this.factions.length || !(faction in FACTIONS)) return false
     this.factions[team] = faction

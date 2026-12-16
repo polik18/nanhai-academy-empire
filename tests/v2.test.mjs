@@ -152,3 +152,13 @@ test('戰鬥命中建立會同步的傷害數字提示', () => {
   const clientView = g.checkpointFor(0)
   assert.equal(clientView.state.effects.some(effect => effect.type === 'damage' && effect.label === '-22'), true)
 })
+
+test('2v2 任一隊友投降會使整個聯盟失去主城並判定另一隊勝利', () => {
+  const g = new RTSGame('jianguo', 'guoyu', false, 4, [], [0, 1, 1, 0])
+  assert.equal(g.surrender(1), true)
+  g.update(.05)
+  assert.equal(g.didWin(0), true)
+  assert.equal(g.didWin(3), true)
+  assert.equal(g.winner, 0)
+  assert.equal(g.surrender(1), false)
+})
