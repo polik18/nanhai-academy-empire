@@ -1,0 +1,31 @@
+name: Cross-network WSS smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      room_code:
+        description: Temporary authority room code created by the Mac host test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  remote-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Join public authority room from GitHub runner
+        run: node tests/cross-network-authority-guest.mjs "$ROOM_CODE"
+        env:
+          ROOM_CODE: ${{ inputs.room_code }}

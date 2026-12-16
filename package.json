@@ -17,6 +17,7 @@
     "test:authority-worker-e2e": "node tests/authority-worker-e2e.mjs",
     "test:authority-soak": "node tests/authority-soak-e2e.mjs",
     "evaluate:balance": "node tests/balance-matrix.mjs",
+    "test:cross-network-wss": "node tests/cross-network-authority-host.mjs",
     "test:cross-device": "node tests/cross-device-e2e.mjs",
     "test:perf": "node tests/perf-e2e.mjs",
     "authority": "node server/authority.mjs",
