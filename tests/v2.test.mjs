@@ -249,6 +249,7 @@ test('建築工人會走到工地並投入施工，多人施工較快且忙碌�
     const g=new RTSGame('jianguo')
     const ids=g.units.filter(unit=>unit.team===0&&unit.type==='worker').slice(0,workers).map(unit=>unit.id)
     const worker=g.units.find(unit=>unit.id===ids[0])
+    g.selected=new Set(ids)
     assert.equal(g.build('house',480,1200,0,ids),true)
     return {g,ids,building:g.buildings.find(building=>building.type==='house')}
   }
@@ -267,6 +268,7 @@ test('建築工人會走到工地並投入施工，多人施工較快且忙碌�
   for(let i=0;i<220;i++)single.g.update(.05)
   assert.equal(single.building.progress,1,'單人施工也應能獨立完成建築')
   assert.equal(firstWorker.buildingId,undefined,'建築完成後工人應恢復可操作狀態')
+  assert.ok(single.g.selected.has(firstWorker.id),'建築完成後原先選取的拓荒者仍應保持選取')
 })
 
 test('訓練佇列保留可顯示的剩餘時間並回報具體資源短缺',()=>{
