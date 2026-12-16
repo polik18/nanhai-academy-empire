@@ -19,6 +19,12 @@ Date: 2026-12-16
 - Rerun: PASS, local Mac host + GitHub Actions hosted Chrome guest on an independent external network; room `YE72TF`, GitHub Actions run `49800738597`. The guest trained infantry, its food changed to 365 from the host simulation snapshot, and the host received the action over the `game-*` DataChannel. Both ends selected `srflx/srflx` ICE candidates; host measured 158 ms RTT. This verifies one STUN-assisted cross-network path only, not UDP-restricted NAT, TURN relay, packet loss, or long-duration reliability.
 - Impaired-network rerun: PASS, same independent-network topology with `tc netem` applied only to the disposable GitHub guest runner's egress: 80±20 ms delay and 2% packet loss. GitHub Actions run `49804349650`; guest and host both verified the infantry training action and DataChannel traffic. Selected candidates remained `srflx/srflx`; observed RTT was 219 ms on the guest and 212 ms on the host. This is one impairment profile and one route, not a multi-hour or restricted-NAT result.
 
+## Public P2P state synchronization
+
+- The browser-hosted game now sends hash-checked checkpoint deltas to guests, with a full checkpoint at match start and periodically thereafter. If a guest cannot apply a delta, it requests a full checkpoint; the host keeps retrying that recovery while the channel is back-pressured.
+- Local two-browser integration E2E created a real WebRTC room, observed host deltas, deliberately requested resynchronization, and verified that the guest received a full checkpoint. One recorded smoke captured 148 bytes of deltas versus a 2,362-byte initial checkpoint; this is an example match snapshot, not a universal compression ratio. Pages CI runs the same regression.
+- This reduces normal snapshot traffic and verifies application-level recovery. WebRTC's ordered reliable channel still handles packet retransmission; the test does not establish multi-hour stability, severe packet-loss tolerance, or TURN connectivity.
+
 ## Optional server-authoritative experiment (not the public game mode)
 
 - Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`.

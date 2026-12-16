@@ -29,6 +29,13 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Set up Chrome for P2P synchronization E2E
+        id: p2p-chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Verify P2P delta snapshots and resync
+        run: npm run test:v2-p2p-sync-e2e
+        env:
+          CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
       - name: Evaluate faction balance matrix
         run: npm run evaluate:balance
       - name: Test Cloudflare signaling Worker

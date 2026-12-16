@@ -11,6 +11,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:v2-e2e": "node tests/v2-e2e.mjs",
     "test:v2-network-e2e": "node tests/v2-network-e2e.mjs",
+    "test:v2-p2p-sync-e2e": "node tests/v2-p2p-sync-e2e.mjs",
     "test:authority": "node --test tests/authority.test.mjs",
     "test:authority-e2e": "node tests/authority-e2e.mjs",
     "test:signal-worker-e2e": "node tests/signal-worker-e2e.mjs",

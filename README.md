@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 只交換 WebRTC 建連訊息，不接收玩家指令、不運算戰局。雙設備區網、異地網路 P2P，以及訪客出口 2% 丟包／80±20 ms 延遲下的房間、指令同步均已通過單次驗收；TURN／UDP 受限網路、多小時連線、正式素材與真人長局平衡仍待驗收。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。**舊版 `/legacy.html` 保留早期 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 只交換 WebRTC 建連訊息，不接收玩家指令、不運算戰局。訪客透過 hash 驗證的差量快照同步；不同步時會要求房主補送完整快照。雙設備區網、異地網路 P2P，以及訪客出口 2% 丟包／80±20 ms 延遲下的房間、指令同步均已通過單次驗收；TURN／UDP 受限網路、多小時連線、正式素材與真人長局平衡仍待驗收。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。**舊版 `/legacy.html` 保留早期 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
 
 ## 執行
 
@@ -19,7 +19,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 
 雙機驗收需先在遠端 Windows 啟動訊號服務 `npm run signal`、Vite 與 Chrome DevTools，並以 SSH 將遠端 5173、8787、9222 轉送至本機相同埠，再執行 `REMOTE_CHROME_CDP_URL=http://127.0.0.1:9222 CHROME_PATH="/path/to/Chrome" npm run test:cross-device`。這會以 Windows 兩個瀏覽器及本機兩個瀏覽器完成房主端模擬的 WebRTC P2P 2v2；最近一次結果與範圍見 `docs/multiplayer-verification-report.md`。
 
-跨網路 P2P smoke 可在本機 Chrome 執行 `CHROME_PATH="/path/to/Chrome" npm run test:cross-network-p2p`。本機瀏覽器會先在公開 Pages 建立真人房間，再派送 `.github/workflows/cross-network-p2p.yml`，由 GitHub Actions 的異地 Chrome 加入、準備並執行訓練指令；測試核對 DataChannel 封包、雙端遊戲狀態與 ICE candidate pair。這需要本機 `gh` 已登入並有 Actions 派送權限，僅是驗收工具，不是公開遊戲的執行依賴。預設為一般網路；`P2P_NETWORK_PROFILE=lossy` 會在 GitHub 暫時性測試 runner 的出口加入 80±20 ms 延遲與 2% 丟包，測完即移除。需要 TURN 時，在 Vite 建置環境設定 `VITE_ICE_SERVERS='[{"urls":"turn:turn.example.com:3478","username":"...","credential":"..."}]'`。這些值會打包到公開瀏覽器，請只使用限時、可輪替的短期憑證，不能放 TURN 長期共用密鑰。`VITE_ICE_TRANSPORT_POLICY=relay` 會強制只走 TURN，適合驗收中繼；預設 `all` 會由瀏覽器挑選直連或中繼路徑。設定格式錯誤或 relay 模式缺少 TURN 時，遊戲會顯示具體設定錯誤。TURN 服務與短期憑證需由部署者提供；目前尚無 TURN 連線驗收紀錄。
+跨網路 P2P smoke 可在本機 Chrome 執行 `CHROME_PATH="/path/to/Chrome" npm run test:cross-network-p2p`。本機瀏覽器會先在公開 Pages 建立真人房間，再派送 `.github/workflows/cross-network-p2p.yml`，由 GitHub Actions 的異地 Chrome 加入、準備並執行訓練指令；測試核對 DataChannel 封包、雙端遊戲狀態與 ICE candidate pair。這需要本機 `gh` 已登入並有 Actions 派送權限，僅是驗收工具，不是公開遊戲的執行依賴。預設為一般網路；`P2P_NETWORK_PROFILE=lossy` 會在 GitHub 暫時性測試 runner 的出口加入 80±20 ms 延遲與 2% 丟包，測完即移除。`npm run test:v2-p2p-sync-e2e` 會以本機兩個瀏覽器驗證 P2P 差量快照、要求重同步及完整快照恢復。需要 TURN 時，在 Vite 建置環境設定 `VITE_ICE_SERVERS='[{"urls":"turn:turn.example.com:3478","username":"...","credential":"..."}]'`。這些值會打包到公開瀏覽器，請只使用限時、可輪替的短期憑證，不能放 TURN 長期共用密鑰。`VITE_ICE_TRANSPORT_POLICY=relay` 會強制只走 TURN，適合驗收中繼；預設 `all` 會由瀏覽器挑選直連或中繼路徑。設定格式錯誤或 relay 模式缺少 TURN 時，遊戲會顯示具體設定錯誤。TURN 服務與短期憑證需由部署者提供；目前尚無 TURN 連線驗收紀錄。
 
 ## V2 操作
 

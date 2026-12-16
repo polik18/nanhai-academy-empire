@@ -213,7 +213,7 @@ try {
   assert.equal(guestFood, '300', 'guest wallet did not receive the authoritative host snapshot')
   await gamePages[1].locator('#world').click({ position: { x: 8, y: 8 } })
   await gamePages[1].locator('#world').click({ button: 'right', position: { x: 8, y: 8 } })
-  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '請先左鍵選取我方部隊，再右鍵下達命令', 'empty selection did not explain why a right-click command had no effect')
+  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '請先選取己方部隊或生產建築', 'empty selection did not explain why a right-click command had no effect')
   await gamePages[3].close()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), 'disconnected seat was not taken over by AI')
   const rejoinPage = await contexts[3].newPage()
