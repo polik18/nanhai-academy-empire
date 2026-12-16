@@ -105,3 +105,28 @@ test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {
   assert.equal(g.winner, 0)
   assert.equal(g.units.some(u => u.team !== 0), false)
 })
+
+test('四席 2v2 聯盟共享視野、不會攻擊隊友且以存活聯盟判勝', () => {
+  const g = new RTSGame('guoyu', 'shiyou', false, 4, [], [0, 1, 1, 0])
+  assert.equal(g.isAlly(0, 3), true)
+  assert.equal(g.isAlly(1, 2), true)
+  assert.equal(g.isAlly(0, 1), false)
+  const teammate = g.units.find(u => u.team === 3 && u.type === 'infantry')
+  const own = g.units.find(u => u.team === 0 && u.type === 'infantry')
+  teammate.x = 520; teammate.y = 500
+  assert.equal(g.isVisible(0, teammate), true)
+  g.command(teammate.x, teammate.y, 0, [own.id])
+  assert.equal(own.targetId, null)
+
+  const saved = JSON.parse(JSON.stringify(g.checkpoint()))
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(saved), true)
+  assert.deepEqual(restored.alliances, [0, 1, 1, 0])
+
+  for (const hq of g.buildings.filter(b => b.type === 'hq' && (b.team === 1 || b.team === 2))) hq.hp = 0
+  g.update(.05)
+  assert.equal(g.didWin(0), true)
+  assert.equal(g.didWin(3), true)
+  assert.equal(g.didWin(1), false)
+  assert.equal(g.didWin(2), false)
+})

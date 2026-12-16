@@ -86,19 +86,24 @@ try {
   assert.equal(await host.evaluate(() => window.__v2State.messages.find(item => item.packet.type === 'reply').peerId), 'p3')
 
   // Exercise the actual game UI and host-authoritative action/snapshot path.
-  const gamePages = []
-  for (let i = 0; i < 2; i++) { const context = await browser.newContext(); contexts.push(context); const page = await context.newPage(); page.on('pageerror', error => { throw error }); await page.goto('http://127.0.0.1:' + webPort + '/'); gamePages.push(page) }
-  await gamePages[0].locator('#match-size').selectOption('2')
+  const gamePages = pages
+  await Promise.all(gamePages.map(page => page.goto('http://127.0.0.1:' + webPort + '/')))
+  await gamePages[0].locator('#team-mode').selectOption('2v2')
   await gamePages[0].locator('#create-room').click()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'game UI host room was not created')
   const roomCode = (await gamePages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
   assert.ok(roomCode, 'game UI did not show a room code')
-  await gamePages[1].locator('#room-code').fill(roomCode)
-  await gamePages[1].locator('#join-room').click()
-  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人已連線'), 'game UI guest did not connect')
+  for (let i = 1; i < 4; i++) {
+    if (i === 1) await gamePages[i].locator('[data-faction="guoyu"]').click()
+    if (i === 2) await gamePages[i].locator('[data-faction="shiyou"]').click()
+    await gamePages[i].locator('#room-code').fill(roomCode)
+    await gamePages[i].locator('#join-room').click()
+  }
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人已連線 3'), 'three game UI guests did not connect')
   await gamePages[0].locator('#start-online').click()
   await gamePages[0].locator('#top-hud').waitFor({ state: 'visible' })
-  await gamePages[1].locator('#top-hud').waitFor({ state: 'visible' })
+  await Promise.all(gamePages.slice(1).map(page => page.locator('#top-hud').waitFor({ state: 'visible' })))
+  await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()))
   await gamePages[1].locator('[data-tab="train"]').click()
   await gamePages[1].locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await gamePages[0].bringToFront()
@@ -106,8 +111,10 @@ try {
   const [hostFood, guestFood] = await Promise.all([0, 1].map(i => gamePages[i].locator('#resource-hud .food strong').textContent()))
   assert.equal(hostFood, '420', 'guest action changed the host wallet')
   assert.equal(guestFood, '365', 'guest wallet did not receive the authoritative host snapshot')
+  await gamePages[3].close()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), 'disconnected seat was not taken over by AI')
 
-  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 建房、加入、開戰、訪客訓練指令和經濟同步成功')
+  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 四席 2v2 建房、加入、開戰、四真人加入、2v2 聯盟、訪客訓練同步及離席 AI 接手成功')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

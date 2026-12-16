@@ -46,7 +46,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.locator('#match-size').selectOption('4')
   await page.locator('#play').click()
-  await page.locator('#battle-info').filter({ hasText: '敵軍 18' }).waitFor()
+  await page.locator('#battle-info').filter({ hasText: '敵方 18' }).waitFor()
   await mkdir('test-results', { recursive: true })
   await page.screenshot({ path: 'test-results/v2-screen.png', fullPage: true })
   assert.equal(errors.length, 0, `瀏覽器錯誤：${errors.join('; ')}`)
