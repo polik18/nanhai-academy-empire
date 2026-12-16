@@ -168,6 +168,18 @@ try {
   await page.locator('#battle-info').filter({ hasText: '敵方 18' }).waitFor()
   await mkdir('test-results', { recursive: true })
   await page.screenshot({ path: 'test-results/v2-screen.png', fullPage: true })
+  await page.reload()
+  await page.locator('#play').click()
+  await page.locator('#top-hud').waitFor({ state: 'visible' })
+  await page.evaluate(() => {
+    document.querySelector('#result').classList.remove('hidden')
+    document.querySelector('#result-title').textContent = '戰役失利'
+  })
+  await page.locator('#again').click()
+  await page.locator('#result').waitFor({ state: 'hidden' })
+  await page.locator('#intro').waitFor({ state: 'hidden' })
+  await page.locator('#toast').filter({ hasText: '戰場：海峽' }).waitFor()
+  assert.equal(await page.locator('#selection-name').textContent(), '未選取', 'replay should start a fresh solo match instead of returning to the intro screen')
   assert.equal(errors.length, 0, `瀏覽器錯誤：${errors.join('; ')}`)
   console.log('V2 E2E PASS：滿版畫面、建造訓練、checkpoint、重播暫停／倍速／跳轉／雜湊核對與四方 FFA／多地圖成功')
 } catch (error) {
