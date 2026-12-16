@@ -9,6 +9,12 @@ Date: 2026-12-16
 - Eight Chromium game clients then completed the existing V2 4v4 P2P E2E while using the public WSS signaling endpoint: RTC star, lobby readiness, match start, synchronized commands, AI takeover and seat restoration all passed.
 - This verifies public signaling plus same-machine browser clients. It does not verify clients on separate public networks, TURN relay, or a public authoritative simulation server.
 
+## Public authoritative match service
+
+- Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`.
+- Cloudflare Durable Object authority was deployed and checked from the public Pages build. Public browser E2E exercised eight clients in 4v4, authoritative commands and snapshots, isolated per-seat resources, disconnect takeover, seat reclaim, and final-result broadcast.
+- This verifies the deployed authority service and Pages integration. The eight browser clients ran on one machine; it does not establish cross-NAT or TURN relay behavior.
+
 ## Two-device 2v2
 
 - Devices: one Windows machine (Node.js 24.18.0, Chrome 159.0.8154.59) and one macOS machine (Node.js 26.8.2, Chrome Headless 159).
