@@ -33,7 +33,7 @@ try {
   const guest = await context.newPage()
   const errors = []
   for (const page of [host, guest]) page.on('pageerror', e => errors.push(e.message))
-  await Promise.all([host.goto(`http://127.0.0.1:${webPort}/`), guest.goto(`http://127.0.0.1:${webPort}/`)])
+  await Promise.all([host.goto(`http://127.0.0.1:${webPort}/legacy.html`), guest.goto(`http://127.0.0.1:${webPort}/legacy.html`)])
   await host.locator('[data-faction="guoyu"]').click()
   await guest.locator('[data-faction="kindergarten"]').click()
   await host.locator('#create-room').click()
