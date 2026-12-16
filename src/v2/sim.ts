@@ -64,9 +64,10 @@ type GameSnapshot = {
   id: number
   aiClock: number
   aiEnabled: boolean
+  aiTeams: Team[]
   warnings: string[]
 }
-export type GameCheckpoint = { version: 2; hash: string; state: GameSnapshot }
+export type GameCheckpoint = { version: 3; hash: string; state: GameSnapshot }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -106,14 +107,16 @@ export class RTSGame {
   private id = 1
   private aiClock = 0
   private aiEnabled: boolean
+  private aiTeams: Team[]
   private warnings = new Set<string>()
 
-  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2) {
-    const count = Math.max(2, Math.min(4, Math.trunc(playerCount)))
+  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[]) {
+    const count = Math.max(2, Math.min(4, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
     this.era = Array.from({ length: count }, () => 0)
     this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 150, fuel: 0 }))
     this.aiEnabled = aiEnabled
+    this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team > 0 && team < count)
     const starts: Point[] = count === 2
       ? [{ x: 265, y: 730 }, { x: 1935, y: 730 }]
       : [{ x: 265, y: 245 }, { x: 1935, y: 245 }, { x: 265, y: 785 }, { x: 1935, y: 785 }]
@@ -141,21 +144,36 @@ export class RTSGame {
       units: structuredClone(this.units), buildings: structuredClone(this.buildings), nodes: structuredClone(this.nodes),
       effects: structuredClone(this.effects), projectiles: structuredClone(this.projectiles), events: structuredClone(this.events),
       selected: [...this.selected].sort((a, b) => a - b), tick: this.tick, time: this.time, winner: this.winner,
-      id: this.id, aiClock: this.aiClock, aiEnabled: this.aiEnabled, warnings: [...this.warnings].sort()
+      id: this.id, aiClock: this.aiClock, aiEnabled: this.aiEnabled, aiTeams: [...this.aiTeams].sort(), warnings: [...this.warnings].sort()
     }
   }
   checkpoint(): GameCheckpoint {
     const state = this.snapshotState()
-    return { version: 2, hash: hashText(stableStringify(state)), state }
+    return { version: 3, hash: hashText(stableStringify(state)), state }
+  }
+  checkpointFor(team: Team): GameCheckpoint {
+    const state = this.snapshotState()
+    state.units = state.units.filter(unit => unit.team === team || this.isVisible(team, unit))
+    state.buildings = state.buildings.filter(building => building.team === team || this.isVisible(team, building))
+    state.nodes = state.nodes.filter(node => this.isVisible(team, node))
+    state.effects = state.effects.filter(effect => this.isVisible(team, effect))
+    state.projectiles = state.projectiles.filter(projectile => projectile.fromTeam === team || this.isVisible(team, projectile))
+    state.events = state.events.filter(event => event.team === team || (Number.isFinite(event.x) && Number.isFinite(event.y) && this.isVisible(team, { x: event.x!, y: event.y! })))
+    state.wallets = state.wallets.map((wallet, index) => index === team ? wallet : empty())
+    state.era = state.era.map((era, index) => index === team ? era : 0)
+    state.selected = []
+    state.aiEnabled = false
+    state.aiTeams = []
+    return { version: 3, hash: hashText(stableStringify(state)), state }
   }
   restoreCheckpoint(value: unknown): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
-    if (checkpoint.version !== 2 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    if (checkpoint.version !== 3 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
     if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 4 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
-    if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.warnings)) return false
+    if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.aiTeams) || !Array.isArray(state.warnings)) return false
     const resourceKeys: Resource[] = ['food', 'wood', 'stone', 'metal', 'fuel']
     if (state.wallets.some(wallet => !wallet || resourceKeys.some(key => !Number.isFinite(wallet[key]) || wallet[key] < 0))) return false
     if (state.selected.some(id => !Number.isInteger(id) || id < 1) || state.warnings.some(key => typeof key !== 'string')) return false
@@ -178,8 +196,26 @@ export class RTSGame {
     this.id = state.id
     this.aiClock = state.aiClock
     this.aiEnabled = state.aiEnabled
+    this.aiTeams = [...state.aiTeams]
     this.warnings = new Set(state.warnings)
     return this.stateHash() === checkpoint.hash
+  }
+  setAiTeams(teams: Team[]) {
+    this.aiTeams = [...new Set(teams.filter(team => team > 0 && team < this.factions.length))]
+    this.aiEnabled = this.aiTeams.length > 0
+  }
+  setFaction(team: Team, faction: Faction) {
+    if (this.tick !== 0 || team < 0 || team >= this.factions.length || !(faction in FACTIONS)) return false
+    this.factions[team] = faction
+    for (const unit of this.units.filter(item => item.team === team)) {
+      unit.maxHp = UNIT[unit.type].hp * this.faction(team).armor
+      unit.hp = unit.maxHp
+    }
+    for (const building of this.buildings.filter(item => item.team === team)) {
+      building.maxHp = BUILDING[building.type].hp * this.faction(team).armor
+      building.hp = building.maxHp
+    }
+    return true
   }
   /** Stable digest for replay checkpoints and future peer desync diagnostics. */
   stateHash() {
@@ -233,7 +269,7 @@ export class RTSGame {
     b.queue.push({ type, remaining: type === 'worker' ? 3 : type === 'aircraft' || type === 'warship' ? 9 : 5 })
     return true
   }
-  build(type: BuildingType, x: number, y: number, team: Team = 0) {
+  build(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
     if (this.winner !== null || type === 'hq' || this.era[team] < BUILDING[type].era) return false
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return false
     const dock = type === 'dock'
@@ -241,28 +277,28 @@ export class RTSGame {
     if (this.buildings.some(b => D(b,{x,y}) < (b.type === 'hq' ? 105 : 75))) return false
     const owned = this.buildings.some(b => b.team === team && b.progress >= 1 && D(b,{x,y}) < (b.type === 'outpost' ? 320 : b.type === 'hq' ? 420 : 240))
     if (!owned) return false
-    const worker = this.units.find(u => u.team === team && u.type === 'worker' && this.selected.has(u.id))
-    if (!worker && team === 0) { this.alertOnce('worker'); return false }
+    const worker = this.units.find(u => u.team === team && u.type === 'worker' && workerIds.includes(u.id))
+    if (!worker) { this.alertOnce('worker'); return false }
     if (!this.pay(team,BUILDING[type].cost)) { this.alertOnce('resources'); return false }
     this.spawnBuilding(team,type,x,y)
     this.effects.push({ x,y,type:'build',time:1,maxTime:1,color:'#d9c693',size:45 })
     this.emit('build',x,y,team)
     return true
   }
-  select(x: number, y: number, add = false) {
+  select(x: number, y: number, add = false, team: Team = 0) {
     if (!add) this.selected.clear()
-    const u = [...this.units].reverse().find(v => v.team === 0 && D(v,{x,y})<24)
+    const u = [...this.units].reverse().find(v => v.team === team && D(v,{x,y})<24)
     if (u) { this.selected.add(u.id); return }
-    const b = [...this.buildings].reverse().find(v => v.team === 0 && D(v,{x,y})<BUILDING[v.type].radius+9)
+    const b = [...this.buildings].reverse().find(v => v.team === team && D(v,{x,y})<BUILDING[v.type].radius+9)
     if (b) this.selected.add(b.id)
   }
-  selectRect(a: Point,b: Point,add=false) { if(!add)this.selected.clear(); for(const u of this.units) if(u.team===0&&u.x>=Math.min(a.x,b.x)&&u.x<=Math.max(a.x,b.x)&&u.y>=Math.min(a.y,b.y)&&u.y<=Math.max(a.y,b.y))this.selected.add(u.id) }
-  selectAll() { this.selected=new Set(this.units.filter(u=>u.team===0&&u.type!=='worker').map(u=>u.id)) }
-  command(x: number,y: number) {
+  selectRect(a: Point,b: Point,add=false,team:Team=0) { if(!add)this.selected.clear(); for(const u of this.units) if(u.team===team&&u.x>=Math.min(a.x,b.x)&&u.x<=Math.max(a.x,b.x)&&u.y>=Math.min(a.y,b.y)&&u.y<=Math.max(a.y,b.y))this.selected.add(u.id) }
+  selectAll(team:Team=0) { this.selected=new Set(this.units.filter(u=>u.team===team&&u.type!=='worker').map(u=>u.id)) }
+  command(x: number,y: number,team:Team=0,unitIds:number[]=[...this.selected]) {
     if(this.winner!==null)return
-    const target=this.units.find(u=>u.team!==0&&D(u,{x,y})<28)??this.buildings.find(b=>b.team!==0&&D(b,{x,y})<BUILDING[b.type].radius+12)
+    const target=this.units.find(u=>u.team!==team&&D(u,{x,y})<28)??this.buildings.find(b=>b.team!==team&&D(b,{x,y})<BUILDING[b.type].radius+12)
     const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<32)
-    for(const u of this.units){ if(!this.selected.has(u.id)||u.team!==0)continue
+    for(const u of this.units){ if(!unitIds.includes(u.id)||u.team!==team)continue
       u.targetId=target?.id??null
       u.harvestId=!target&&node&&u.type==='worker'?node.id:null
       u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(WORLD.seaY+45,y):UNIT[u.type].domain==='land'?Math.min(WORLD.seaY-40,y):y}:null
@@ -348,7 +384,7 @@ export class RTSGame {
       const aliveTeams=this.factions.map((_,team)=>team).filter(team=>this.buildings.some(b=>b.team===team&&b.type==='hq'))
       if(aliveTeams.length===1){this.winner=aliveTeams[0] as Team;this.emit('win',undefined,undefined,this.winner);return}
     }
-    if(this.aiEnabled){this.aiClock+=dt;if(this.aiClock>=4){this.aiClock=0;for(let team=1;team<this.factions.length;team++)this.aiTurn(team as Team)}}
+    if(this.aiEnabled){this.aiClock+=dt;if(this.aiClock>=4){this.aiClock=0;for(const team of this.aiTeams)this.aiTurn(team)}}
   }
   private aiTurn(team:Team){
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker')

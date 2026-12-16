@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:net'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { WebSocket } from 'ws'
+
+async function freePort() {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address()
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+
+function waitFor(socket, predicate, timeout = 4000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { cleanup(); reject(new Error('signaling message timeout')) }, timeout)
+    const onMessage = data => {
+      let message
+      try { message = JSON.parse(data.toString()) } catch { return }
+      if (!predicate(message)) return
+      cleanup()
+      resolve(message)
+    }
+    const cleanup = () => { clearTimeout(timer); socket.off('message', onMessage) }
+    socket.on('message', onMessage)
+  })
+}
+
+async function openClient(port, message) {
+  const socket = new WebSocket('ws://127.0.0.1:' + port)
+  await once(socket, 'open')
+  socket.send(JSON.stringify(message))
+  return socket
+}
+
+test('signaling 支援四席 RTC 房間、peer 路由與離席補位，且滿房會拒絕', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/signaling.mjs'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' },
+    stdio: 'ignore'
+  })
+  const sockets = []
+  t.after(async () => {
+    for (const socket of sockets) socket.close()
+    child.kill()
+    await once(child, 'exit').catch(() => {})
+  })
+
+  let healthy = false
+  for (let i = 0; i < 50; i++) {
+    try { healthy = (await fetch('http://127.0.0.1:' + port + '/health')).ok; if (healthy) break } catch {}
+    await new Promise(resolve => setTimeout(resolve, 80))
+  }
+  assert.equal(healthy, true, 'signaling server should become healthy')
+
+  const host = new WebSocket('ws://127.0.0.1:' + port)
+  sockets.push(host)
+  await once(host, 'open')
+  const createdWait = waitFor(host, msg => msg.type === 'created')
+  host.send(JSON.stringify({ type: 'create', capacity: 4 }))
+  const created = await createdWait
+  assert.equal(created.capacity, 4)
+
+  const peers = []
+  for (let seat = 1; seat <= 3; seat++) {
+    const peerJoined = waitFor(host, msg => msg.type === 'peer-joined' && msg.team === seat)
+    const guest = await openClient(port, { type: 'join', code: created.code })
+    sockets.push(guest)
+    const joined = await waitFor(guest, msg => msg.type === 'joined')
+    assert.equal(joined.peerId, 'p' + seat)
+    assert.equal(joined.capacity, 4)
+    assert.equal((await peerJoined).peerId, 'p' + seat)
+    peers.push(guest)
+  }
+
+  const rejected = await openClient(port, { type: 'join', code: created.code })
+  sockets.push(rejected)
+  assert.match((await waitFor(rejected, msg => msg.type === 'error')).message, /已滿/)
+
+  const offerToSecond = waitFor(peers[1], msg => msg.type === 'offer')
+  host.send(JSON.stringify({ type: 'offer', peerId: 'p2', data: { type: 'offer', sdp: 'p2-only' } }))
+  assert.equal((await offerToSecond).data.sdp, 'p2-only')
+
+  const hostCandidate = waitFor(host, msg => msg.type === 'candidate' && msg.peerId === 'p3')
+  peers[2].send(JSON.stringify({ type: 'candidate', data: { candidate: 'candidate-p3' } }))
+  assert.equal((await hostCandidate).data.candidate, 'candidate-p3')
+
+  const left = waitFor(host, msg => msg.type === 'peer-left' && msg.peerId === 'p2')
+  peers[1].close()
+  await left
+  const replacementNotice = waitFor(host, msg => msg.type === 'peer-joined' && msg.team === 2)
+  const replacement = await openClient(port, { type: 'join', code: created.code })
+  sockets.push(replacement)
+  assert.equal((await waitFor(replacement, msg => msg.type === 'joined')).peerId, 'p2')
+  await replacementNotice
+
+  const hostLeft = waitFor(replacement, msg => msg.type === 'peer-left' && msg.peerId === 'p2')
+  host.close()
+  await hostLeft
+})

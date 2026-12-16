@@ -26,11 +26,19 @@ function closeRoom(ws) {
   const state = clients.get(ws)
   if (!state) return
   const room = rooms.get(state.code)
-  if (!room) return
-  const peer = state.role === 'host' ? room.guest : room.host
-  send(peer, { type: 'peer-left' })
-  rooms.delete(state.code)
-  if (peer) clients.delete(peer)
+  if (!room) { clients.delete(ws); return }
+  if (state.role === 'host') {
+    rooms.delete(state.code)
+    for (const [peerId, guest] of room.guests) {
+      send(guest, { type: 'peer-left', peerId })
+      clients.delete(guest)
+      room.guests.delete(peerId)
+      guest.close()
+    }
+  } else {
+    room.guests.delete(state.peerId)
+    send(room.host, { type: 'peer-left', peerId: state.peerId })
+  }
   clients.delete(ws)
 }
 wss.on('connection', ws => {
@@ -45,27 +53,35 @@ wss.on('connection', ws => {
       if (msg.type === 'create') {
         if (clients.has(ws)) return
         const code = roomCode()
-        rooms.set(code, { host: ws, guest: null, created: now })
+        const capacity = msg.capacity === 4 ? 4 : 2
+        rooms.set(code, { host: ws, guests: new Map(), capacity, created: now })
         clients.set(ws, { code, role: 'host' })
-        send(ws, { type: 'created', code })
+        send(ws, { type: 'created', code, capacity })
       } else if (msg.type === 'join') {
         if (clients.has(ws)) return
         const code = typeof msg.code === 'string' ? msg.code.toUpperCase().trim() : ''
         const room = rooms.get(code)
-        if (!room || room.guest || room.host.readyState !== WebSocket.OPEN) { send(ws, { type: 'error', message: '房間不存在或已滿' }); return }
-        room.guest = ws
-        clients.set(ws, { code, role: 'guest' })
-        send(ws, { type: 'joined', code })
-        send(room.host, { type: 'peer-joined' })
+        if (!room || room.guests.size >= room.capacity - 1 || room.host.readyState !== WebSocket.OPEN) { send(ws, { type: 'error', message: '房間不存在或已滿' }); return }
+        let seat = 1
+        while (room.guests.has(`p${seat}`)) seat++
+        const peerId = `p${seat}`
+        room.guests.set(peerId, ws)
+        clients.set(ws, { code, role: 'guest', peerId })
+        send(ws, { type: 'joined', code, peerId, capacity: room.capacity })
+        send(room.host, { type: 'peer-joined', peerId, team: seat })
       } else if (['offer', 'answer', 'candidate'].includes(msg.type)) {
         const state = clients.get(ws)
         if (!state || !msg.data || JSON.stringify(msg.data).length > 24 * 1024) return
         const room = rooms.get(state.code)
         if (!room) return
-        const peer = state.role === 'host' ? room.guest : room.host
+        let peerId = typeof msg.peerId === 'string' ? msg.peerId : state.peerId
+        if (!peerId && state.role === 'host' && room.guests.size === 1) peerId = room.guests.keys().next().value
+        if (!peerId) return
+        const peer = state.role === 'host' ? room.guests.get(peerId) : room.host
         if (msg.type === 'offer' && state.role !== 'host') return
         if (msg.type === 'answer' && state.role !== 'guest') return
-        send(peer, { type: msg.type, data: msg.data })
+        if (state.role === 'guest' && peerId !== state.peerId) return
+        send(peer, { type: msg.type, data: msg.data, peerId })
       }
     } catch { send(ws, { type: 'error', message: '訊息格式錯誤' }) }
   })
@@ -76,8 +92,11 @@ wss.on('connection', ws => {
 setInterval(() => {
   const now = Date.now()
   for (const [code, room] of rooms) if (now - room.created > 2 * 60 * 60 * 1000) {
-    send(room.host, { type: 'error', message: '房間逾時' }); send(room.guest, { type: 'error', message: '房間逾時' })
-    room.host.close(); room.guest?.close(); rooms.delete(code)
+    send(room.host, { type: 'error', message: '房間逾時' })
+    for (const guest of room.guests.values()) send(guest, { type: 'error', message: '房間逾時' })
+    room.host.close()
+    for (const guest of room.guests.values()) guest.close()
+    rooms.delete(code)
   }
 }, 60_000).unref()
 

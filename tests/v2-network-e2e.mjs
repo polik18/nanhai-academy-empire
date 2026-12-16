@@ -1,0 +1,119 @@
+import { spawn } from 'node:child_process'
+import { strict as assert } from 'node:assert'
+import { createServer } from 'node:net'
+import { chromium } from 'playwright-core'
+
+async function freePort() {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await new Promise(resolve => server.once('listening', resolve))
+  const port = server.address().port
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+async function waitForUrl(url) {
+  for (let i = 0; i < 80; i++) {
+    try { if ((await fetch(url)).ok) return } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  throw new Error('service did not become ready: ' + url)
+}
+async function waitFor(page, expression, message) {
+  await page.waitForFunction(expression, undefined, { timeout: 15000 }).catch(() => { throw new Error(message) })
+}
+
+const signalPort = await freePort()
+const webPort = await freePort()
+const signal = spawn(process.execPath, ['server/signaling.mjs'], {
+  cwd: process.cwd(), env: { ...process.env, HOST: '127.0.0.1', PORT: String(signalPort) }, stdio: 'ignore'
+})
+const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
+  cwd: process.cwd(),
+  env: { ...process.env, VITE_SIGNAL_URL: 'ws://127.0.0.1:' + signalPort },
+  stdio: 'ignore'
+})
+let browser
+const contexts = []
+
+try {
+  await Promise.all([waitForUrl('http://127.0.0.1:' + signalPort + '/health'), waitForUrl('http://127.0.0.1:' + webPort + '/')])
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    headless: true,
+    args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']
+  })
+  const pages = []
+    for (let i = 0; i < 4; i++) {
+    const context = await browser.newContext()
+    contexts.push(context)
+    const page = await context.newPage()
+    page.on('pageerror', error => { throw error })
+    await page.goto('http://127.0.0.1:' + webPort + '/')
+    await page.evaluate(async () => {
+      const { V2Multiplayer } = await import('/src/v2/network.ts')
+      const state = { ready: [], joined: [], left: [], messages: [] }
+      const network = new V2Multiplayer()
+      network.onReady = peerId => state.ready.push(peerId)
+      network.onPeerJoined = (peerId, team) => state.joined.push({ peerId, team })
+      network.onPeerLeft = peerId => state.left.push(peerId)
+      network.onPacket = (packet, peerId) => state.messages.push({ packet, peerId })
+      window.__v2State = state
+      window.__v2Network = network
+    })
+    pages.push(page)
+  }
+
+  const host = pages[0]
+  await host.evaluate(() => window.__v2Network.create(4))
+  await waitFor(host, () => window.__v2Network.code.length === 6, 'host did not create room')
+  const code = await host.evaluate(() => window.__v2Network.code)
+
+  for (let i = 1; i <= 3; i++) await pages[i].evaluate(code => window.__v2Network.join(code), code)
+  for (const page of pages) {
+    await waitFor(page, () => window.__v2Network.connectedCount === (window.__v2Network.role === 'host' ? 3 : 1), 'RTC peer mesh did not open')
+  }
+  assert.equal(await pages[1].evaluate(() => window.__v2Network.team), 1)
+  assert.equal(await pages[2].evaluate(() => window.__v2Network.team), 2)
+  assert.equal(await pages[3].evaluate(() => window.__v2Network.team), 3)
+
+  await host.evaluate(() => window.__v2Network.send({ type: 'probe', target: 'p2' }, 'p2'))
+  await waitFor(pages[2], () => window.__v2State.messages.length === 1, 'peer-targeted packet was not delivered')
+  assert.equal(await pages[1].evaluate(() => window.__v2State.messages.length), 0)
+  assert.equal(await pages[3].evaluate(() => window.__v2State.messages.length), 0)
+
+  await pages[3].evaluate(() => window.__v2Network.send({ type: 'reply', value: 3 }))
+  await waitFor(host, () => window.__v2State.messages.some(item => item.packet.type === 'reply'), 'guest packet did not reach host')
+  assert.equal(await host.evaluate(() => window.__v2State.messages.find(item => item.packet.type === 'reply').peerId), 'p3')
+
+  // Exercise the actual game UI and host-authoritative action/snapshot path.
+  const gamePages = []
+  for (let i = 0; i < 2; i++) { const context = await browser.newContext(); contexts.push(context); const page = await context.newPage(); page.on('pageerror', error => { throw error }); await page.goto('http://127.0.0.1:' + webPort + '/'); gamePages.push(page) }
+  await gamePages[0].locator('#match-size').selectOption('2')
+  await gamePages[0].locator('#create-room').click()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'game UI host room was not created')
+  const roomCode = (await gamePages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
+  assert.ok(roomCode, 'game UI did not show a room code')
+  await gamePages[1].locator('#room-code').fill(roomCode)
+  await gamePages[1].locator('#join-room').click()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人已連線'), 'game UI guest did not connect')
+  await gamePages[0].locator('#start-online').click()
+  await gamePages[0].locator('#top-hud').waitFor({ state: 'visible' })
+  await gamePages[1].locator('#top-hud').waitFor({ state: 'visible' })
+  await gamePages[1].locator('[data-tab="train"]').click()
+  await gamePages[1].locator('#command-grid button').filter({ hasText: '步兵' }).click()
+  await gamePages[0].bringToFront()
+  await waitFor(gamePages[1], () => Number(document.querySelector('#resource-hud .food strong')?.textContent) < 420, 'guest unit training action did not reach and refresh from the host simulation')
+  const [hostFood, guestFood] = await Promise.all([0, 1].map(i => gamePages[i].locator('#resource-hud .food strong').textContent()))
+  assert.equal(hostFood, '420', 'guest action changed the host wallet')
+  assert.equal(guestFood, '365', 'guest wallet did not receive the authoritative host snapshot')
+
+  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 建房、加入、開戰、訪客訓練指令和經濟同步成功')
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  for (const context of contexts) await context.close().catch(() => {})
+  await browser?.close()
+  signal.kill()
+  web.kill()
+}
