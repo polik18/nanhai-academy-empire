@@ -15,6 +15,11 @@ on:
         options:
           - normal
           - lossy
+      soak_minutes:
+        description: Keep the public RTCDataChannel open and verify ongoing snapshots (0–8 minutes)
+        required: true
+        default: 0
+        type: number
 
 permissions:
   contents: read
@@ -41,4 +46,5 @@ jobs:
         env:
           ROOM_CODE: ${{ inputs.room_code }}
           P2P_NETWORK_PROFILE: ${{ inputs.network_profile }}
+          P2P_SOAK_MINUTES: ${{ inputs.soak_minutes }}
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}

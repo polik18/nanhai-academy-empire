@@ -7,7 +7,9 @@ const repository = 'polik18/nanhai-academy-empire'
 const workflow = 'cross-network-p2p.yml'
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
 assert.ok(['normal', 'lossy'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal or lossy')
+assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 8, 'P2P_SOAK_MINUTES must be an integer from 0 to 8')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
@@ -61,7 +63,7 @@ try {
   const code = (await page.locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
   assert.ok(code, 'host UI did not expose the temporary six-character room code')
 
-  execFileSync('gh', ['workflow', 'run', workflow, '--repo', repository, '--ref', 'main', '-f', `room_code=${code}`, '-f', `network_profile=${networkProfile}`], { stdio: 'inherit' })
+  execFileSync('gh', ['workflow', 'run', workflow, '--repo', repository, '--ref', 'main', '-f', `room_code=${code}`, '-f', `network_profile=${networkProfile}`, '-f', `soak_minutes=${soakMinutes}`], { stdio: 'inherit' })
   await waitFor(page, () => document.querySelector('#network-status')?.textContent?.includes('真人 2/2'), 'remote guest did not join through the public signaling service', 360_000)
   await page.locator('#ready-online').click()
   await waitFor(page, () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'host could not start after the remote player was ready')
@@ -98,7 +100,7 @@ try {
     await delay(5000)
   }
   assert.ok(runId, 'external P2P workflow was not created')
-  const completionDeadline = Date.now() + 480_000
+  const completionDeadline = Date.now() + 660_000
   let finalRun
   while (Date.now() < completionDeadline) {
     finalRun = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))
@@ -107,7 +109,7 @@ try {
   }
   assert.equal(finalRun?.status, 'completed', 'external guest browser workflow did not complete')
   assert.equal(finalRun.conclusion, 'success', `external guest P2P workflow failed: ${runId}`)
-  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
+  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
 } finally {
   await context.close().catch(() => {})
   await browser.close().catch(() => {})

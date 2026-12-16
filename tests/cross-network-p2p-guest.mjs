@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 
 const code = String(process.argv[2] || process.env.ROOM_CODE || '').trim().toUpperCase()
 assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'room code must be a six-character P2P room')
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
 assert.ok(['normal', 'lossy'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal or lossy')
+assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 8, 'P2P_SOAK_MINUTES must be an integer from 0 to 8')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   headless: true,
@@ -22,10 +25,13 @@ try {
     const NativePeerConnection = window.RTCPeerConnection
     window.__p2pSmoke = { peers: [], channels: [] }
     const capture = channel => {
-      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0 }
+      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, snapshots: 0 }
       window.__p2pSmoke.channels.push(record)
       channel.addEventListener('open', () => { record.state = 'open' })
-      channel.addEventListener('message', () => { record.received++ })
+      channel.addEventListener('message', event => {
+        record.received++
+        if (typeof event.data === 'string') { try { if (['snapshot', 'snapshot-delta'].includes(JSON.parse(event.data).type)) record.snapshots++ } catch {} }
+      })
       const send = channel.send.bind(channel)
       channel.send = data => { record.sent++; return send(data) }
     }
@@ -90,7 +96,25 @@ try {
   })
   assert.ok(route, 'no nominated ICE candidate pair carried gameplay data')
   assert.equal(route.connectionState, 'connected')
-  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; direct game DataChannel action applied; ICE ${JSON.stringify(route)}`)
+  const soakSamples = []
+  const end = Date.now() + soakMinutes * 60_000
+  let priorReceived = channels.find(channel => channel.label.startsWith('game-'))?.received ?? 0
+  while (Date.now() < end) {
+    await delay(Math.min(15_000, end - Date.now()))
+    const state = await page.evaluate(() => ({
+      peer: window.__p2pSmoke.peers[0]?.connectionState,
+      ice: window.__p2pSmoke.peers[0]?.iceConnectionState,
+      channel: window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))?.state,
+      snapshots: window.__p2pSmoke.channels.find(item => item.label.startsWith('game-'))?.snapshots ?? 0
+    }))
+    assert.equal(state.peer, 'connected', `peer disconnected during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
+    assert.ok(state.ice === 'connected' || state.ice === 'completed', `ICE disconnected during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
+    assert.equal(state.channel, 'open', `game DataChannel closed during ${soakMinutes}-minute soak: ${JSON.stringify(state)}`)
+    assert.ok(state.snapshots > priorReceived, `no host snapshots arrived during 15-second soak interval: ${JSON.stringify(state)}`)
+    priorReceived = state.snapshots
+    soakSamples.push(state.snapshots)
+  }
+  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} stable intervals); direct game DataChannel action applied; ICE ${JSON.stringify(route)}`)
   await context.close()
 } finally {
   if (netemDevice) execFileSync('sudo', ['tc', 'qdisc', 'del', 'dev', netemDevice, 'root'], { stdio: 'ignore' })
