@@ -22,20 +22,27 @@ async function makePage(browser) {
   await page.addInitScript(() => {
     const NativePeerConnection = window.RTCPeerConnection
     window.__nanhaiCrossDeviceChannels = []
-    window.__nanhaiAuthorityPeers = []
+    window.__nanhaiRtcPeers = []
+    const recordedChannels = new WeakSet()
+    const recordChannel = channel => {
+      if (recordedChannels.has(channel)) return
+      recordedChannels.add(channel)
+      const record = { label: channel.label, opened: channel.readyState === 'open', sent: 0, received: 0 }
+      window.__nanhaiCrossDeviceChannels.push(record)
+      channel.addEventListener('open', () => { record.opened = true })
+      channel.addEventListener('message', () => { record.received++ })
+      const send = channel.send.bind(channel)
+      channel.send = data => { record.sent++; return send(data) }
+    }
     window.RTCPeerConnection = new Proxy(NativePeerConnection, {
       construct(Target, args) {
         const peer = new Target(...args)
-        window.__nanhaiAuthorityPeers.push(peer)
+        window.__nanhaiRtcPeers.push(peer)
+        peer.addEventListener('datachannel', event => recordChannel(event.channel))
         const createDataChannel = peer.createDataChannel.bind(peer)
         peer.createDataChannel = (label, options) => {
           const channel = createDataChannel(label, options)
-          const record = { label, opened: false, sent: 0, received: 0 }
-          window.__nanhaiCrossDeviceChannels.push(record)
-          channel.addEventListener('open', () => { record.opened = true })
-          channel.addEventListener('message', () => { record.received++ })
-          const send = channel.send.bind(channel)
-          channel.send = data => { record.sent++; return send(data) }
+          recordChannel(channel)
           return channel
         }
         return peer
@@ -82,12 +89,12 @@ try {
 
   for (const page of pages) {
     const channels = await page.evaluate(() => window.__nanhaiCrossDeviceChannels)
-    assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), 'a cross-device player did not exchange authoritative DataChannel packets')
+    assert.ok(channels.some(channel => channel.label.startsWith('game-') && channel.opened && channel.sent > 0 && channel.received > 0), 'a cross-device player did not exchange peer-to-peer game DataChannel packets')
   }
   const routeReports = []
   for (const page of pages) {
     const route = await page.evaluate(async () => {
-      const peer = window.__nanhaiAuthorityPeers[0]
+      const peer = window.__nanhaiRtcPeers[0]
       if (!peer) return null
       const stats = await peer.getStats()
       const pair = [...stats.values()].filter(item => item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated && item.bytesSent > 0 && item.bytesReceived > 0).sort((a, b) => (b.bytesSent + b.bytesReceived) - (a.bytesSent + a.bytesReceived))[0]
@@ -103,7 +110,7 @@ try {
     assert.ok(route?.selectedPair, 'cross-device browser has no nominated ICE pair carrying DataChannel traffic')
     routeReports.push(route)
   }
-  console.log('CROSS-DEVICE E2E PASS：Windows + macOS 兩台設備完成權威 DataChannel 2v2、指令同步及陣營資源隔離；ICE 路徑 ' + JSON.stringify(routeReports))
+  console.log('CROSS-DEVICE E2E PASS：Windows + macOS 兩台設備完成 WebRTC P2P 2v2、房主端模擬、指令同步及陣營資源隔離；ICE 路徑 ' + JSON.stringify(routeReports))
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
   await remoteBrowser.close().catch(() => {})

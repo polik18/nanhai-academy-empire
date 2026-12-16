@@ -39,10 +39,8 @@ jobs:
         run: npm run build
         env:
           VITE_SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
-          VITE_AUTH_SERVER_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority
-          VITE_AUTH_TRANSPORT: websocket
       - name: Verify search metadata artifacts
-        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.png && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev/authority' dist/assets
+        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.png && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

@@ -7,13 +7,17 @@ export class GameAudio {
   private musicTimer: ReturnType<typeof setInterval> | null = null
   private musicStep = 0
   private musicNext = 0
+  private combatMix = 0
+  private soundVariation = 0
   private last: Record<string, number> = {}
-  private musicVolume = this.savedVolume('nanhai-v2-music-volume', .36)
-  private sfxVolume = this.savedVolume('nanhai-v2-sfx-volume', 1)
+  private musicVolume = this.savedVolume('nanhai-v2-music-volume', .46)
+  private sfxVolume = this.savedVolume('nanhai-v2-sfx-volume', .82)
   muted = false
   private savedVolume(key: string, fallback: number) {
     try {
-      const value = Number(localStorage.getItem(key))
+      const stored = localStorage.getItem(key)
+      if (stored === null || stored.trim() === '') return fallback
+      const value = Number(stored)
       return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback
     } catch { return fallback }
   }
@@ -49,22 +53,41 @@ export class GameAudio {
   }
   private scheduleMusic() {
     if (!this.ctx || !this.musicOutput || this.ctx.state !== 'running') return
-    const beat = 60 / 76
+    const beat = 60 / 82
     const stepDuration = beat / 4
-    const roots = [50, 46, 48, 43]
-    const chords = [[62, 65, 69], [58, 62, 65], [60, 64, 67], [55, 59, 62]]
-    const melody = [74, -1, 77, -1, 81, -1, 77, -1, 74, -1, 72, -1, 69, 72, 74, -1]
+    const roots = [50, 48, 53, 46]
+    const chords = [[62, 65, 69], [60, 64, 67], [65, 69, 72], [58, 62, 65]]
+    const phrases = [
+      [74, -1, 77, -1, 81, -1, 77, -1, 74, -1, 72, -1, 69, 72, 74, -1],
+      [72, -1, 76, 79, -1, 76, -1, 79, 81, -1, 79, -1, 76, 72, -1, -1],
+      [77, -1, 81, -1, 84, 81, -1, 79, 77, -1, 74, -1, 72, -1, 74, -1],
+      [70, -1, 74, -1, 77, -1, 74, 72, 70, -1, 67, -1, 69, 70, -1, -1]
+    ]
     const horizon = this.ctx.currentTime + .22
     while (this.musicNext < horizon) {
-      const step = this.musicStep % 64
+      const step = this.musicStep % 128
       const bar = Math.floor(step / 16)
       const withinBar = step % 16
+      const cycle = Math.floor(this.musicStep / 128)
       const at = Math.max(this.musicNext, this.ctx.currentTime + .005)
       if (withinBar === 0) {
-        this.note(roots[bar], at, beat * 3.6, .018, 'sine', 420)
-        for (const pitch of chords[bar]) this.note(pitch, at, beat * 3.4, .009, 'triangle', 950)
+        const chord = bar % roots.length
+        this.note(roots[chord] - 12, at, beat * 3.5, .025, 'sine', 330)
+        for (const pitch of chords[chord]) this.note(pitch, at, beat * 3.2, .012, 'triangle', 1100)
       }
-      if (melody[withinBar] >= 0) this.note(melody[withinBar], at, stepDuration * 3.4, .022, 'sine', 1700)
+      const phrase = phrases[(bar + cycle) % phrases.length]
+      if (phrase[withinBar] >= 0) this.note(phrase[withinBar], at, stepDuration * 3.2, .023, 'sine', 1900)
+      if (withinBar === 6 || withinBar === 14) {
+        const chord = chords[bar % roots.length]
+        const pitch = chord[(Math.floor(withinBar / 4) + cycle) % chord.length] + 12
+        this.note(pitch, at, stepDuration * 1.7, .006, 'triangle', 2400)
+      }
+      if (withinBar % 4 === 0) {
+        const kick = withinBar === 0 || withinBar === 8
+        this.note(kick ? 36 : 45, at, kick ? .14 : .09, kick ? .014 + this.combatMix * .014 : .004 + this.combatMix * .008, kick ? 'sine' : 'triangle', kick ? 150 : 650)
+      } else if (withinBar % 4 === 2 && this.combatMix > .12) {
+        this.note(82, at, .035, .0015 + this.combatMix * .0025, 'square', 4200)
+      }
       this.musicNext += stepDuration
       this.musicStep++
     }
@@ -95,13 +118,14 @@ export class GameAudio {
     const minGap = event === 'hit' ? 65 : event === 'blast' ? 110 : 150
     if (now - (this.last[event] ?? 0) < minGap) return
     this.last[event] = now
-    if (event === 'hit') { this.tone(220,.09,'triangle',.13,0,.4); this.tone(480,.045,'square',.04) }
-    else if (event === 'blast') { this.tone(130,.36,'sawtooth',.19,0,.38); this.tone(65,.46,'triangle',.13,.02,.65) }
-    else if (event === 'build') { this.tone(260,.12,'triangle',.1,0,1.35); this.tone(390,.14,'sine',.06,.09,1.15) }
-    else if (event === 'train') { this.tone(480,.08,'triangle',.06); this.tone(660,.13,'triangle',.05,.08) }
+    const variation = this.soundVariation++ % 4
+    if (event === 'hit') { this.tone([196,220,247,294][variation],.09,'triangle',.13,0,.4); this.tone([392,440,480,523][variation],.045,'square',.04) }
+    else if (event === 'blast') { this.tone([110,123,130,146][variation],.36,'sawtooth',.19,0,.38); this.tone([55,62,65,73][variation],.46,'triangle',.13,.02,.65) }
+    else if (event === 'build') { this.tone([247,260,294,330][variation],.12,'triangle',.1,0,1.35); this.tone([370,390,440,494][variation],.14,'sine',.06,.09,1.15) }
+    else if (event === 'train') { this.tone([440,480,523,587][variation],.08,'triangle',.06); this.tone([587,660,698,784][variation],.13,'triangle',.05,.08) }
     else if (event === 'advance') { [220,277,330,440].forEach((f,i)=>this.tone(f,.55,'sine',.06,i*.13,1.01)) }
     else if (event === 'warning') this.tone(180,.25,'square',.07,0,.7)
     else if (event === 'win') [330,415,495,660].forEach((f,i)=>this.tone(f,.8,'sine',.07,i*.17,1.02))
   }
-  update(_dt: number, _combat: boolean) { /* BGM 使用使用者提供的音樂檔，音效仍由 Web Audio 即時合成。 */ }
+  update(dt: number, combat: boolean) { this.combatMix += ((combat ? 1 : 0) - this.combatMix) * Math.min(1, Math.max(0, dt) * 1.4) }
 }

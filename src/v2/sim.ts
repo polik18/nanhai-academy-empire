@@ -305,7 +305,7 @@ export class RTSGame {
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
     this.era = Array.from({ length: count }, () => 0)
-    this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 150, fuel: 0 }))
+    this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 200, fuel: 0 }))
     this.technologies = Array.from({ length: count }, () => [])
     this.aiEnabled = aiEnabled
     this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team >= 0 && team < count)
@@ -323,13 +323,13 @@ export class RTSGame {
       ['food',360,440,850],['food',860,670,800],['food',1340,670,800],['food',1840,440,850],['food',1100,400,700],
       ['wood',470,320,1100],['wood',770,880,1000],['wood',1430,880,1000],['wood',1730,320,1100],['wood',1100,800,900],
       ['stone',630,520,900],['stone',1570,520,900],['stone',1100,620,1000],
-      ['metal',700,250,700],['metal',1500,250,700],['metal',1100,950,800],
-      ['fuel',630,940,650],['fuel',1570,940,650],['fuel',1100,905,600]
+      ['metal',700,250,850],['metal',1500,250,850],['metal',1100,950,950],
+      ['fuel',630,940,800],['fuel',1570,940,800],['fuel',1100,905,750]
     ]
     const islesResources: Array<[Resource,number,number,number]> = MAPS.isles.islands.flatMap((island,index)=>(['food','wood','stone','metal','fuel'] as Resource[]).map((type,resourceIndex):[Resource,number,number,number]=>{
       const baseAngle=[-2.5,-1.1,.25,1.55,2.75][resourceIndex]
       const angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.48
-      const amount=type==='food'?2100:type==='wood'?1600:type==='stone'?1100:type==='metal'?1000:650
+      const amount=type==='food'?2100:type==='wood'?1600:type==='stone'?1100:type==='metal'?1200:800
       return [type,island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,amount]
     }))
     const mapResources=this.mapId==='isles'?islesResources:resourceData
@@ -795,7 +795,8 @@ export class RTSGame {
       if(node){if(u.type==='worker'&&this.move(u,node,dt,31)){
         u.carryResource=node.type
         const strategicGather=(node.type==='metal'||node.type==='fuel')?this.faction(u.team).strategicGather:1
-        const amount=Math.min(node.amount,17*dt*this.faction(u.team).gather*strategicGather*(this.hasTech(u.team,'logistics')?1.2:1),50-u.carrying)
+        const baseGatherRate=node.type==='metal'||node.type==='fuel'?20:17
+        const amount=Math.min(node.amount,baseGatherRate*dt*this.faction(u.team).gather*strategicGather*(this.hasTech(u.team,'logistics')?1.2:1),50-u.carrying)
         node.amount-=amount;u.carrying+=amount
       }continue}
       if(u.type==='worker'&&u.carrying>0){

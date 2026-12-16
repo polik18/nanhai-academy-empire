@@ -119,7 +119,8 @@ export class V2Multiplayer {
         let message: Record<string, unknown>
         try { message = JSON.parse(data) } catch { return }
         if (message.type === 'error') {
-          fail(new Error(String(message.message || '連線錯誤')))
+          if (settled && message.requestId) this.onPacket(message, 'authority')
+          else fail(new Error(String(message.message || '連線錯誤')))
           return
         }
         if (message.type === 'created' || message.type === 'joined') {
@@ -144,6 +145,8 @@ export class V2Multiplayer {
           this.onPeerLeft(message.peerId)
         } else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) {
           this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        } else if (message.type === 'action-accepted') {
+          this.onPacket(message, 'authority')
         } else if (message.type === 'hello-accepted') {
           this.onReady('authority')
         }
@@ -264,7 +267,7 @@ export class V2Multiplayer {
         if (typeof event.data !== 'string') return
         let message: Record<string, unknown>
         try { message = JSON.parse(event.data) } catch { return }
-        if (message.type === 'error') { fail(new Error(String(message.message || '連線錯誤'))); return }
+        if (message.type === 'error') { if(settled&&message.requestId)this.onPacket(message,'authority');else fail(new Error(String(message.message||'連線錯誤')));return }
         if (message.type === 'created' || message.type === 'joined') {
           this.code = String(message.code || '')
           this.capacity = Number(message.capacity) || 2
@@ -283,6 +286,7 @@ export class V2Multiplayer {
         } else if (message.type === 'peer-joined' && typeof message.peerId === 'string') this.onPeerJoined(message.peerId, Number(message.team) || 0)
         else if (message.type === 'peer-left' && typeof message.peerId === 'string') this.onPeerLeft(message.peerId)
         else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        else if (message.type === 'action-accepted') this.onPacket(message, 'authority')
         else if (message.type === 'hello-accepted') this.onReady('authority')
       }
     })

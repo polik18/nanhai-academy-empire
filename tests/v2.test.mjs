@@ -156,6 +156,16 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   }
 })
 
+test('金屬與燃料有較充足的起始存量、礦點儲量與每趟產出',()=>{
+  const mainland=new RTSGame('jianguo','guoyu',false,2,[],undefined,'strait')
+  assert.equal(mainland.wallets[0].metal,200)
+  assert.equal(mainland.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),2650)
+  assert.equal(mainland.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),2350)
+  const islands=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  assert.equal(islands.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),4800)
+  assert.equal(islands.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),3200)
+})
+
 test('國語實幼海空加成涵蓋截擊機、轟炸機與戰艦',()=>{
   const damage=(faction,type)=>{
     const g=new RTSGame(faction,'jianguo',false)
@@ -313,8 +323,8 @@ test('國語實幼的金屬採集加成提高海空科技資源收入',()=>{
   const workerFor=(game)=>{const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'),node=game.nodes.find(resource=>resource.type==='metal');worker.x=node.x;worker.y=node.y;worker.harvestId=node.id;return worker}
   const shiyouWorker=workerFor(shiyou),jianguoWorker=workerFor(jianguo)
   shiyou.update(.05);jianguo.update(.05)
-  assert.equal(Number(shiyouWorker.carrying.toFixed(2)),1.37)
-  assert.equal(Number(jianguoWorker.carrying.toFixed(2)),.85)
+  assert.equal(Number(shiyouWorker.carrying.toFixed(2)),1.61)
+  assert.equal(Number(jianguoWorker.carrying.toFixed(2)),1)
 })
 
 test('AI 會將敵方主城設為攻擊目標並終結無操作對手',()=>{
@@ -414,14 +424,14 @@ test('採集物必須運回主城才入帳，火器紀前不可採集燃料', ()
   g.command(630, 940)
   for (let i = 0; i < 500; i++) g.update(.05)
   assert.equal(g.wallets[0].fuel, 0)
-  assert.equal(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount, 650)
+  assert.equal(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount, 800)
 
   g.era[0] = 2
   g.selected = new Set([worker.id])
   g.command(630, 940)
   for (let i = 0; i < 600; i++) g.update(.05)
   assert.ok(g.wallets[0].fuel > 0)
-  assert.ok(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount < 650)
+  assert.ok(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount < 800)
 })
 
 test('領土建造與主城殲滅勝利，不存在旗台計時勝利', () => {

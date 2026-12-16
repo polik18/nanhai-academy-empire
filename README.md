@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node、Cloudflare Worker 的 8 席權威對戰、兩台實體設備的區網 2v2，以及本機 Mac 與 GitHub Actions 外部網路的 WSS 權威對戰均有 E2E 驗收；本機與公開 Cloudflare Worker 的 5 分鐘 20 次斷線重連 soak 均通過。公開 GitHub Pages 已連接以 WSS 傳輸的 Cloudflare 權威對戰服務；舊版 P2P 的跨 NAT／TURN、多小時公網壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 只交換 WebRTC 建連訊息，不接收玩家指令、不運算戰局。兩台實體設備區網 2v2 已通過驗收；跨網路 P2P／TURN、多小時連線、正式素材與真人長局平衡仍待驗收。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。**舊版 `/legacy.html` 保留早期 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
 
 ## 執行
 
@@ -9,21 +9,21 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Worker 的 Durable Object 訊號服務與權威對戰服務；玩家指令和裁切視野快照透過 WSS 傳輸，不需 WebRTC 或 TURN。公開權威端點為 `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`。本機 Node 權威伺服器可另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 VITE_AUTH_TRANSPORT=websocket npm run dev` 啟動前端。需在其他代管環境部署時，將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 WSS 網址；Node 主機設定 `AUTHORITY_HOST=0.0.0.0`。若使用 WebRTC DataChannel 權威傳輸，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 才需設定相同的 STUN/TURN 清單（JSON 陣列）；前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。多人戰局由 WebRTC DataChannel 在玩家之間直接傳送；房主瀏覽器負責遊戲模擬。公開版的 Cloudflare Worker 只提供房間訊號與交換 WebRTC offer／ICE 資訊，不處理遊戲狀態或玩家指令；STUN 協助玩家穿越一般 NAT，受限網路可能需要 TURN 中繼。區網測試可在本機啟動 `npm run signal`；GitHub Pages 透過 `VITE_SIGNAL_URL` 連到公開訊號 Worker。Node／Cloudflare 權威伺服器模式是保留的實驗模式，設定 `VITE_AUTH_SERVER_URL` 才會啟用，不屬於公開版預設玩法。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
-Cloudflare 訊號與權威服務共用 Worker，但各由獨立 SQLite Durable Object 處理。以 `npm run signal:worker:dev` 在本機啟動；`npm run test:signal-worker-e2e` 驗收訊號轉接，`npm run test:authority-worker-e2e` 驗收 Cloudflare 權威對戰，登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。公開權威模式透過 WSS 傳輸，不需 TURN；Worker 不提供 TURN 中繼。若使用舊版 WebRTC DataChannel 傳輸，受限 NAT 可能需要另部署 TURN。
+Cloudflare Worker 同時包含公開版使用的訊號轉接與非預設的權威模式，兩者使用獨立 Durable Object。以 `npm run signal:worker:dev` 啟動本機 Worker；`npm run test:signal-worker-e2e` 驗收 WebRTC 訊號交換。`npm run test:authority-worker-e2e` 僅驗收實驗用權威模式。登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。Worker 不提供 TURN 中繼。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `dist/`。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 
 執行 `CHROME_PATH="/path/to/Chrome" npm run test:perf` 可在 1920×1080 瀏覽器量測 400 單位的普通戰場與 8 席 4v4 高壓交戰，並將當次設備與 FPS／模擬／繪製時間寫入 `docs/performance-report.md`。效能報告只代表報告內記載的設備；發版前應在目標一般桌面重跑。
 
-雙機驗收需先在遠端 Windows 開啟權威服務、Vite 與 Chrome DevTools，並以 SSH 將遠端 5173、8788、9222 轉送至本機相同埠，再執行 `REMOTE_CHROME_CDP_URL=http://127.0.0.1:9222 CHROME_PATH="/path/to/Chrome" npm run test:cross-device`。這會以 Windows 兩個瀏覽器及本機兩個瀏覽器完成 2v2；最近一次結果與範圍見 `docs/multiplayer-verification-report.md`。
+雙機驗收需先在遠端 Windows 啟動訊號服務 `npm run signal`、Vite 與 Chrome DevTools，並以 SSH 將遠端 5173、8787、9222 轉送至本機相同埠，再執行 `REMOTE_CHROME_CDP_URL=http://127.0.0.1:9222 CHROME_PATH="/path/to/Chrome" npm run test:cross-device`。這會以 Windows 兩個瀏覽器及本機兩個瀏覽器完成房主端模擬的 WebRTC P2P 2v2；最近一次結果與範圍見 `docs/multiplayer-verification-report.md`。
 
 ## V2 操作
 
 - 首頁的「實戰教學」會進入無 AI 練習戰場；依序實際選取拓荒者、下達採集指令、建造民居及訓練步兵。每一步完成前不會解鎖下一步，隨時可以結束教學並繼續練習。
 - 左鍵選單位／拖曳框選，右鍵移動、採集或攻擊；按住 Shift 再右鍵可下達攻擊移動命令，部隊沿途攻擊可見敵軍並繼續前進；選取部隊後按 P 再右鍵可在目前位置與點選位置間巡邏；按 G 再右鍵可守住指定位置並反擊守區敵軍；先選拓荒者，再從「建造」面板選建築並點選地點。拓荒者每趟最多運送 50 單位，須運回主城或前哨才會入帳。
-- 農田可再生食物，讓長局經濟持續運作；群島上的每座島都配置五類資源，拓荒者只會尋找所在島上的資源。AI 會在出生島資源耗盡後以運輸船登陸、建立外島前哨並繼續開採。
+- 農田可再生食物，讓長局經濟持續運作；金屬與燃料礦點比一般資源採集快，起始金屬及礦點儲量也已提高。拓荒者每趟最多運送 50 單位，須運回主城或前哨才會入帳；金屬用於進階兵種、建築與研發，燃料需進入火器紀後才能開採。群島上的每座島都配置五類資源，拓荒者只會尋找所在島上的資源。AI 會在出生島資源耗盡後以運輸船登陸、建立外島前哨並繼續開採。
 - 「訓練」面板生產兵種；「時代」面板升級後開放騎兵、武裝帆船、炮兵、戰艦及空軍。偵察機視野較遠，截擊機克制轟炸機，轟炸機擅長打擊主城與艦艇，防禦塔可反制空軍；「研究」面板可研發補給網、鍛刃工藝、堡壘結構、船體加固與升力翼型，需符合時代、建築和資源條件。
 - 三勢力被動：健國中學單位與建築護甲 +2%；國語時小部隊移速 +2%；國語實幼採集 +15%，金屬與燃料總採集效率 +61%，海軍及空軍傷害 +25%。這組數值由 18 場固定 AI 對戰矩陣初步篩檢，仍需真人長局持續調整；完整記錄見 [`docs/balance-report.md`](docs/balance-report.md)。
 - 港口可訓練運輸船。運輸船靠岸後，選擇陸軍並右鍵點船即可登船，每艘最多載四名；選擇運輸船後右鍵點岸上地點卸載。運輸船沉沒時乘員也會損失。
@@ -46,7 +46,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 
 權威 Worker 長時間斷線／重連壓測執行 `npm run test:authority-soak`，預設持續 5 分鐘並反覆重連 8 席對局中的原席；可用 `AUTHORITY_SOAK_MS` 調整時長，或設定 `AUTHORITY_WORKER_URL` 對公開 Worker 測試。此測試不涵蓋跨 NAT、TURN 中繼或封包遺失。
 
-跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、訓練單位並驗證權威資源快照。需要已登入且可派送此 repo Actions 的 GitHub CLI。此測試不驗證舊版 WebRTC P2P 或 TURN。
+跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、訓練單位並驗證權威資源快照。這只驗收非預設實驗模式，不代表公開版 P2P 已通過外網測試；需要已登入且可派送此 repo Actions 的 GitHub CLI。
 
 ## 舊版連線原型（`/legacy.html`）
 
@@ -65,7 +65,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] P2P／權威房間全員準備狀態與未準備拒絕開戰
 - [x] 訪客離線後由 AI 接手，玩家可重回原房間還原權威快照（四遊戲頁 E2E 通過）
 - [x] 8 席權威伺服器、指令驗證、AI 補位與席位重連；八瀏覽器 4v4 E2E 通過
-- [x] Cloudflare Durable Object 公開權威伺服器部署、GitHub Pages 串接與 8 席 4v4 E2E
+- [x] GitHub Pages 公開版採 WebRTC RTCDataChannel 玩家直連；Cloudflare Worker 僅提供建連訊號
 - [x] 兩台實體設備區網 2v2、ICE 連線與 DataChannel 封包驗收
 - [x] Mac 與 GitHub Actions 外部網路 WSS 權威對戰；遠端玩家收到權威勝負快照
 - [ ] 舊版 WebRTC P2P 跨 NAT／TURN 中繼驗收
@@ -77,4 +77,4 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] 單人重播暫停、0.5×／1×／2×／4×播放、時間軸跳轉與結尾雜湊驗證
 - [ ] 擴充並完成海空軍單位線、正式素材與真人長局平衡
 
-V2 目前仍是持續開發中的可玩版本，不宣稱最終規模已完成：公開權威伺服器、區網雙設備、跨網路 WSS 與本機／公網各 5 分鐘重連 soak 已驗收；多小時公網穩定度仍待實測；舊版 P2P 跨 NAT／TURN 驗收、真人長局平衡、正式素材與完整海空軍單位線也待完成。所有圖形目前由程式繪製，未使用任何正式校徽或建築照片。
+V2 目前仍是持續開發中的可玩版本，不宣稱最終規模已完成：區網雙設備 P2P 已驗收；公開版跨網路 P2P／TURN、多小時穩定度、封包遺失、真人長局平衡、正式素材與完整海空軍單位線仍待完成。權威伺服器和跨網路 WSS 留作非預設實驗模式，不是公開遊戲依賴。所有圖形目前由程式繪製，未使用任何正式校徽或建築照片。

@@ -9,18 +9,19 @@ Date: 2026-12-16
 - Eight Chromium game clients then completed the existing V2 4v4 P2P E2E while using the public WSS signaling endpoint: RTC star, lobby readiness, match start, synchronized commands, AI takeover and seat restoration all passed.
 - This verifies public signaling plus same-machine browser clients. It does not verify clients on separate public networks, TURN relay, or a public authoritative simulation server.
 
-## Public authoritative match service
+## Optional server-authoritative experiment (not the public game mode)
 
 - Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`.
-- Cloudflare Durable Object authority was deployed and checked from the public Pages build. Public browser E2E exercised eight clients in 4v4, authoritative commands and snapshots, isolated per-seat resources, disconnect takeover, seat reclaim, and final-result broadcast.
-- This verifies the deployed authority service and Pages integration. The eight browser clients ran on one machine; it does not establish cross-NAT or TURN relay behavior.
+- Cloudflare Durable Object authority remains available as an experiment. The GitHub Pages build configuration now omits `VITE_AUTH_SERVER_URL`; the public game sends no gameplay commands or simulation state to this endpoint.
+- A recent Worker deployment received a new version ID, but the first public E2E ran before the existing Durable Object adopted that code and timed out on an expected error response. Do not treat that run as verification of the latest authority code.
+- Local authority E2E remains covered by the Pages workflow. Neither it nor the older cross-network WSS smoke verifies public WebRTC P2P or TURN relay behavior.
 
 ## Two-device 2v2
 
 - Devices: one Windows machine (Node.js 24.18.0, Chrome 159.0.8154.59) and one macOS machine (Node.js 26.8.2, Chrome Headless 159).
-- Setup: Node authority server and Vite app ran on Windows; the Mac reached their loopback ports through an SSH forward. One Windows host, one Windows guest, and two Mac guests completed a 2v2 match.
-- Transport: the test inspected each browser's `RTCPeerConnection.getStats()`. All four peers reached `connected`, exchanged DataChannel packets, and had a nominated, successful ICE candidate pair carrying traffic. The latest rerun after trickle ICE candidate buffering selected `host` / `host` pairs; sampled round-trip times were 1–7 ms (the earlier run measured 1–4 ms).
-- Gameplay: a Mac player trained infantry. Its food wallet changed from 420 to 365; the other three players remained at 420, including its ally on the Windows device.
+- Setup for the recorded run: Node authority server and Vite app ran on Windows; the Mac reached their loopback ports through an SSH forward. One Windows host, one Windows guest, and two Mac guests completed a 2v2 match.
+- Transport in the recorded run: the test inspected each browser's `RTCPeerConnection.getStats()`. All four peers reached `connected`, exchanged DataChannel packets with the authority host, and had a nominated, successful ICE candidate pair carrying traffic. The latest rerun after trickle ICE candidate buffering selected `host` / `host` pairs; sampled round-trip times were 1–7 ms (the earlier run measured 1–4 ms).
+- Gameplay: a Mac player trained infantry. Its food wallet changed from 420 to 365; the other three players remained at 420, including its ally on the Windows device. The Windows Node authority server ran the simulation and sent snapshots over RTCDataChannels.
 - Result: `CROSS-DEVICE E2E PASS`.
 - Reproduce with the remote Chrome debugging endpoint forwarded to local port 9222:
 
@@ -30,7 +31,7 @@ Date: 2026-12-16
     npm run test:cross-device
   ```
 
-This verifies two physical devices and direct host-candidate transport on the tested LAN. It does not verify cross-NAT public internet, TURN relay, packet loss, or long-duration reconnect behavior. Those remain release gates.
+That recorded run verifies two physical devices using server-authoritative DataChannel. The cross-device script has now been changed to use the public-default host-simulated WebRTC P2P mode; its next Windows/macOS run is pending. Neither run verifies cross-NAT public internet, TURN relay, packet loss, or long-duration reconnect behavior.
 
 ## Authority reconnect soak
 
