@@ -76,10 +76,13 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   const notReady = packet(host, p => p.type === 'error' && p.message.includes('準備'))
   host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
   await notReady
+  const starts = players.map((socket, team) => packet(socket, p => p.type === 'start' || p.type === 'error', 120_000).then(message => {
+    assert.equal(message.type, 'start', `席位 ${team} 無法開戰：${message.message || '伺服器未回報錯誤原因'}`)
+    return message
+  }))
   const allReady = packet(host, p => p.type === 'room-status' && p.players?.length === 8 && p.players.every(player => player.connected && player.ready))
   for (const socket of players) socket.send(JSON.stringify({ type: 'ready', ready: true }))
   await allReady
-  const starts = players.map(socket => packet(socket, p => p.type === 'start'))
   host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
   const checkpoints = await Promise.all(starts)
   assert.deepEqual(checkpoints.map((p, team) => p.state.state.factions.length === 8 ? team : -1), [0, 1, 2, 3, 4, 5, 6, 7])

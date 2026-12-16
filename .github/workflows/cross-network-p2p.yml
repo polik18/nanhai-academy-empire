@@ -17,7 +17,7 @@ on:
           - lossy
           - udp-blocked
       soak_minutes:
-        description: Keep the public RTCDataChannel open and verify ongoing snapshots (0–8 minutes)
+        description: Keep the public RTCDataChannel open and verify ongoing snapshots (0–120 minutes)
         required: true
         default: 0
         type: number
@@ -28,7 +28,7 @@ permissions:
 jobs:
   remote-player:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 130
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

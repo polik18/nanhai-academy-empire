@@ -9,7 +9,7 @@ const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanha
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
 assert.ok(['normal', 'lossy', 'udp-blocked'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal, lossy, or udp-blocked')
-assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 8, 'P2P_SOAK_MINUTES must be an integer from 0 to 8')
+assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 120, 'P2P_SOAK_MINUTES must be an integer from 0 to 120')
 if (networkProfile === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -37,7 +37,7 @@ async function waitForRemoteRun() {
 }
 
 async function waitForRemoteCompletion(runId) {
-  const deadline = Date.now() + 660_000
+  const deadline = Date.now() + Math.max(660_000,soakMinutes*60_000+240_000)
   let result
   while (Date.now() < deadline) {
     result = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))

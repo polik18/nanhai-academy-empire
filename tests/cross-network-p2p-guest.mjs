@@ -9,7 +9,7 @@ const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanha
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
 assert.ok(['normal', 'lossy', 'udp-blocked'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal, lossy, or udp-blocked')
-assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 8, 'P2P_SOAK_MINUTES must be an integer from 0 to 8')
+assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 120, 'P2P_SOAK_MINUTES must be an integer from 0 to 120')
 if (networkProfile === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
@@ -161,7 +161,8 @@ try {
     soakSamples.push(state)
   }
   assert.equal(disconnectedSince, null, `P2P had not recovered from a transient disconnect when the ${soakMinutes}-minute soak ended`)
-  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} intervals; ${recoveredDisconnects} recovered ICE disconnects); snapshots remained live; direct game DataChannel action applied; ICE ${JSON.stringify(route)}; samples ${JSON.stringify(soakSamples)}`)
+  const sampleSummary={count:soakSamples.length,first:soakSamples.slice(0,2),last:soakSamples.slice(-2),maxSnapshotAgeMs:Math.max(0,...soakSamples.map(sample=>sample.snapshotAgeMs??0)),finalBytesSent:soakSamples.at(-1)?.bytesSent??0,finalBytesReceived:soakSamples.at(-1)?.bytesReceived??0}
+  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min (${soakSamples.length} intervals; ${recoveredDisconnects} recovered ICE disconnects); snapshots remained live; direct game DataChannel action applied; ICE ${JSON.stringify(route)}; samples ${JSON.stringify(sampleSummary)}`)
   }
   await context.close()
 } finally {
