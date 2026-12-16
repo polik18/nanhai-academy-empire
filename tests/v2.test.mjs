@@ -162,3 +162,34 @@ test('2v2 任一隊友投降會使整個聯盟失去主城並判定另一隊勝�
   assert.equal(g.winner, 0)
   assert.equal(g.surrender(1), false)
 })
+
+test('研發需符合時代、建築與資源，效果和 checkpoint 會同步', () => {
+  const g = new RTSGame('jianguo', 'guoyu', false)
+  assert.equal(g.research('logistics', 0), true)
+  assert.equal(g.hasTech(0, 'logistics'), true)
+  assert.equal(g.research('logistics', 0), false)
+  assert.equal(g.research('weapons', 0), false)
+  g.era[0] = 1
+  g.buildings.push({ id: 9000, type: 'barracks', team: 0, x: 600, y: 700, hp: 430, maxHp: 430, progress: 1, queue: [] })
+  assert.equal(g.research('weapons', 0), true)
+  const victim = g.units.find(u => u.team === 1 && u.type === 'infantry')
+  const before = victim.hp
+  g.damage(victim, 20, 'infantry', 0)
+  assert.equal(victim.hp, before - 23)
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(JSON.parse(JSON.stringify(g.checkpoint()))), true)
+  assert.deepEqual(restored.technologies[0], ['logistics', 'weapons'])
+  assert.equal(restored.stateHash(), g.stateHash())
+})
+
+test('堡壘科技降低建築承傷且科技不可隔著多人視野洩漏', () => {
+  const g = new RTSGame('jianguo', 'guoyu', false, 2)
+  g.era[1] = 1
+  g.buildings.push({ id: 9001, type: 'hq', team: 1, x: 1900, y: 730, hp: 1200, maxHp: 1200, progress: 1, queue: [] })
+  assert.equal(g.research('fortress', 1), true)
+  const hq = g.buildings.find(b => b.id === 9001)
+  g.damage(hq, 100, 'infantry', 0)
+  assert.equal(hq.hp, 1115)
+  assert.deepEqual(g.checkpointFor(0).state.technologies[1], [])
+  assert.deepEqual(g.checkpointFor(1).state.technologies[1], ['fortress'])
+})

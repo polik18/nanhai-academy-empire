@@ -1,4 +1,4 @@
-import { BUILDING, BUILDING_NAMES, ERAS, ERA_COST, FACTIONS, MAPS, RESOURCE_NAMES, RTSGame, UNIT, UNIT_NAMES, WORLD, type BuildingType, type Faction, type MapId, type Point, type Resource, type UnitType, type Team } from './sim'
+import { BUILDING, BUILDING_NAMES, ERAS, ERA_COST, FACTIONS, MAPS, RESOURCE_NAMES, RTSGame, TECHNOLOGIES, UNIT, UNIT_NAMES, WORLD, type BuildingType, type Faction, type MapId, type Point, type Resource, type UnitType, type Team, type TechId } from './sim'
 import { Renderer } from './render'
 import { GameAudio } from './audio'
 import { V2Multiplayer } from './network'
@@ -8,7 +8,7 @@ const app=document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML=`<div id="game-root">
   <canvas id="world" aria-label="南海爭霸戰場"></canvas>
   <div id="top-hud" class="hud hidden"><div class="mark">◆ <b>南海爭霸</b><small>V2 戰爭試玩</small></div><div id="resource-hud"></div><div class="top-actions"><span id="population">0 / 20</span><button id="sound" title="音效開關">♪</button><button id="fullscreen" title="全螢幕">⛶</button><button id="menu-button" title="選單">☰</button></div></div>
-  <div id="bottom-hud" class="hud hidden"><div class="selection-panel"><div class="label">目前選取</div><strong id="selection-name">未選取</strong><small id="selection-detail">左鍵選取 · 右鍵下令</small><div id="selection-bars"></div></div><div class="command-panel"><div class="command-tabs"><button class="tab active" data-tab="build">建造</button><button class="tab" data-tab="train">訓練</button><button class="tab" data-tab="era">時代</button></div><div id="command-grid"></div></div><div class="info-panel"><span class="label">戰況</span><strong id="era-label">開拓紀</strong><small id="time-label">00:00</small><div id="battle-info">建立經濟，發展軍隊，摧毀對手主城。</div></div></div>
+  <div id="bottom-hud" class="hud hidden"><div class="selection-panel"><div class="label">目前選取</div><strong id="selection-name">未選取</strong><small id="selection-detail">左鍵選取 · 右鍵下令</small><div id="selection-bars"></div></div><div class="command-panel"><div class="command-tabs"><button class="tab active" data-tab="build">建造</button><button class="tab" data-tab="train">訓練</button><button class="tab" data-tab="era">時代</button><button class="tab" data-tab="research">研究</button></div><div id="command-grid"></div></div><div class="info-panel"><span class="label">戰況</span><strong id="era-label">開拓紀</strong><small id="time-label">00:00</small><div id="battle-info">建立經濟，發展軍隊，摧毀對手主城。</div></div></div>
   <div id="hint" class="hidden"></div><div id="toast" class="hidden"></div>
   <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><label class="mode-choice">戰場地圖<select id="map-choice"><option value="strait">海峽</option><option value="lowland">大陸</option><option value="isles">南岸</option></select></label><label class="mode-choice">單人戰局<select id="match-size"><option value="2">1v1 對抗 AI</option><option value="4">四方混戰（你＋3 AI）</option></select></label><label class="mode-choice">多人隊伍<select id="team-mode"><option value="ffa">自由混戰</option><option value="2v2">2v2 聯盟</option></select></label><div class="intro-actions"><button id="play" class="gold-button">單人對抗 AI <span>→</span></button></div><div class="network-panel"><button id="create-room" class="gold-button">建立真人房間</button><label>房間代碼<input id="room-code" maxlength="6" autocomplete="off" placeholder="輸入代碼"></label><button id="join-room" class="gold-button">加入房間</button><button id="start-online" class="gold-button hidden">開始多人戰局</button><small id="network-status">真人連線使用瀏覽器直連；房主可等待玩家或讓空席由 AI 接手。</small></div><div class="intro-foot">單人支援四方 AI 混戰；多人可選自由混戰或 2v2 聯盟。</div></div></div>
   <div id="result" class="overlay hidden"><div class="result-card"><span id="result-kicker">戰役結束</span><h2 id="result-title"></h2><p id="result-copy"></p><button id="again" class="gold-button">再戰一局</button></div></div>
@@ -27,7 +27,7 @@ let chosenMap:MapId='strait'
 const network=new V2Multiplayer()
 let online=false,started=false,playerTeam:Team=0,hostHumans=new Map<string,Team>(),peerFactions=new Map<string,Faction>(),lastSync=0
 let buildMode:BuildingType|null=null
-let tab:'build'|'train'|'era'='build'
+let tab:'build'|'train'|'era'|'research'='build'
 let dragging:Point|null=null
 let lastTime=0,accumulator=0,lastHud=0
 let paused=false
@@ -67,6 +67,7 @@ network.onPacket=(packet,peerId)=>{
       if(a.kind==='command'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids)&&a.ids.length<=200)game.command(Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
       if(a.kind==='train'&&typeof a.unit==='string'&&a.unit in UNIT)game.train(a.unit as UnitType,team)
       if(a.kind==='advance')game.advance(team)
+      if(a.kind==='research'&&typeof a.tech==='string'&&a.tech in TECHNOLOGIES)game.research(a.tech as TechId,team)
     if(a.kind==='surrender')game.surrender(team)
       if(a.kind==='build'&&typeof a.building==='string'&&a.building in BUILDING&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&Array.isArray(a.ids))game.build(a.building as BuildingType,Number(a.x),Number(a.y),team,a.ids.filter(Number.isInteger) as number[])
       network.send({type:'snapshot',state:game.checkpointFor(team)},peerId)
@@ -84,7 +85,7 @@ document.getElementById('fullscreen')!.addEventListener('click',()=>{if(document
 document.getElementById('menu-button')!.addEventListener('click',()=>{paused=true;document.getElementById('pause')!.classList.remove('hidden')})
 document.getElementById('resume')!.addEventListener('click',()=>{paused=false;document.getElementById('pause')!.classList.add('hidden')})
 document.getElementById('surrender')!.addEventListener('click',()=>{if(!game)return;if(online&&network.role==='guest')act({kind:'surrender'});else game.surrender(playerTeam);paused=false;document.getElementById('pause')!.classList.add('hidden');toast(online&&teamMode==='2v2'?'已提交聯盟投降':'已提交投降')})
-const CHECKPOINT_KEY='nanhai-v2-checkpoint-v5'
+const CHECKPOINT_KEY='nanhai-v2-checkpoint-v6'
 document.getElementById('save-checkpoint')!.addEventListener('click',()=>{
   if(!game)return
   try{localStorage.setItem(CHECKPOINT_KEY,JSON.stringify(game.checkpoint()));toast('戰局已儲存在此裝置')}
@@ -105,7 +106,8 @@ function actionButton(name:string,glyph:string,cost:string,locked:boolean,handle
 function renderCommands(){const grid=document.getElementById('command-grid')!;grid.replaceChildren();if(!game)return
   if(tab==='build'){for(const type of ['house','barracks','range','outpost','tower','stable','forge','dock','airfield'] as BuildingType[]){const s=BUILDING[type];grid.append(actionButton(BUILDING_NAMES[type],icon(type),game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:costText(s.cost),game.era[playerTeam]<s.era,()=>{buildMode=type;renderer.buildGhost=type;toast(`選擇地點建造${BUILDING_NAMES[type]}，右鍵取消`)}))}}
   else if(tab==='train'){for(const type of ['worker','infantry','archer','cavalry','cannon','warship','aircraft'] as UnitType[]){const s=UNIT[type];grid.append(actionButton(UNIT_NAMES[type],icon(type),game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:costText(s.cost),game.era[playerTeam]<s.era,()=>{if(online&&network.role==='guest'){act({kind:'train',unit:type});toast(`${UNIT_NAMES[type]}訓練命令已送出`);return}if(game?.train(type,playerTeam))toast(`${UNIT_NAMES[type]}已加入訓練佇列`);else toast('資源、人口或對應建築不足')}))}}
-  else{const next=game.era[playerTeam]+1;if(next<=3)grid.append(actionButton(`進入${ERAS[next]}`,'✦',costText(ERA_COST[next]),false,()=>{if(online&&network.role==='guest'){act({kind:'advance'});return}if(game?.advance(playerTeam)){toast(`時代進化：${ERAS[game.era[playerTeam]]}`);renderCommands()}else toast('升級資源不足')}));else grid.append(actionButton('已達最高時代','✦','蒼穹紀',true,()=>{}));const help=document.createElement('p');help.className='era-help';help.textContent='時代升級解鎖新建築與兵種。食物、木材、石材、金屬先行；燃料在後期開採。';grid.append(help)}
+  else if(tab==='era'){const next=game.era[playerTeam]+1;if(next<=3)grid.append(actionButton(`進入${ERAS[next]}`,'✦',costText(ERA_COST[next]),false,()=>{if(online&&network.role==='guest'){act({kind:'advance'});return}if(game?.advance(playerTeam)){toast(`時代進化：${ERAS[game.era[playerTeam]]}`);renderCommands()}else toast('升級資源不足')}));else grid.append(actionButton('已達最高時代','✦','蒼穹紀',true,()=>{}));const help=document.createElement('p');help.className='era-help';help.textContent='時代升級解鎖新建築與兵種。食物、木材、石材、金屬先行；燃料在後期開採。';grid.append(help)}
+  else{for(const [tech,s] of Object.entries(TECHNOLOGIES) as Array<[TechId,typeof TECHNOLOGIES[TechId]]>){const ready=game.era[playerTeam]>=s.era&&game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)&&game.canAfford(playerTeam,s.cost)&&!game.hasTech(playerTeam,tech);const hint=game.hasTech(playerTeam,tech)?'已研發':game.era[playerTeam]<s.era?`${ERAS[s.era]}解鎖`:!game.buildings.some(b=>b.team===playerTeam&&b.type===s.building&&b.progress>=1)?`需要${BUILDING_NAMES[s.building]}`:costText(s.cost);grid.append(actionButton(s.name,'✦',`${s.description} · ${hint}`,!ready,()=>{if(online&&network.role==='guest'){act({kind:'research',tech});toast(`研發命令已送出：${s.name}`);return}if(game?.research(tech,playerTeam)){toast(`已研發：${s.name}`);renderCommands()}else toast('研發條件未滿足')}))}}
 }
 function updateHud(){if(!game)return
   const r=document.getElementById('resource-hud')!;r.replaceChildren();for(const key of Object.keys(RESOURCE_NAMES) as Resource[]){const el=document.createElement('div');el.className='resource-chip '+key;el.innerHTML=`<span>${key==='food'?'✿':key==='wood'?'♣':key==='stone'?'◆':key==='metal'?'▣':'◉'}</span><small>${RESOURCE_NAMES[key]}</small><strong>${Math.floor(game.wallets[playerTeam][key])}</strong>`;r.append(el)}

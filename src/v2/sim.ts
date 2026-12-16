@@ -7,6 +7,7 @@ export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' |
 export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'outpost' | 'tower'
 export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
+export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation'
 export const MAPS: Record<MapId, { name: string; seaY: number; starts2: Point[]; starts4: Point[] }> = {
   strait: { name: '海峽', seaY: 1010, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
   lowland: { name: '大陸', seaY: 1245, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
@@ -47,6 +48,13 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 }
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 })]
+export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string }> = {
+  logistics: { name: '補給網', era: 0, building: 'hq', cost: cost({ food: 65, wood: 45 }), description: '拓荒者採集效率 +20%' },
+  weapons: { name: '鍛刃工藝', era: 1, building: 'barracks', cost: cost({ food: 100, metal: 70 }), description: '陸軍傷害 +15%' },
+  fortress: { name: '堡壘結構', era: 1, building: 'hq', cost: cost({ stone: 150, wood: 70 }), description: '建築承傷降低 15%' },
+  naval: { name: '船體加固', era: 2, building: 'dock', cost: cost({ wood: 100, metal: 90 }), description: '戰艦生命與航速 +20%' },
+  aviation: { name: '升力翼型', era: 3, building: 'airfield', cost: cost({ metal: 120, fuel: 65 }), description: '飛行器生命與傷害 +18%' }
+}
 export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }> }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number }
@@ -57,6 +65,7 @@ type GameSnapshot = {
   factions: Faction[]
   alliances: number[]
   mapId: MapId
+  technologies: TechId[][]
   era: number[]
   wallets: Wallet[]
   units: UnitState[]
@@ -75,7 +84,7 @@ type GameSnapshot = {
   aiTeams: Team[]
   warnings: string[]
 }
-export type GameCheckpoint = { version: 5; hash: string; state: GameSnapshot }
+export type GameCheckpoint = { version: 6; hash: string; state: GameSnapshot }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -102,6 +111,7 @@ export class RTSGame {
   factions: Faction[]
   alliances: number[]
   mapId: MapId
+  technologies: TechId[][]
   era: number[]
   wallets: Wallet[]
   units: UnitState[] = []
@@ -127,6 +137,7 @@ export class RTSGame {
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
     this.era = Array.from({ length: count }, () => 0)
     this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 150, fuel: 0 }))
+    this.technologies = Array.from({ length: count }, () => [])
     this.aiEnabled = aiEnabled
     this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team > 0 && team < count)
     const starts = count === 2 ? MAPS[this.mapId].starts2 : MAPS[this.mapId].starts4
@@ -155,7 +166,7 @@ export class RTSGame {
   }
   private snapshotState(): GameSnapshot {
     return {
-      factions: [...this.factions], alliances: [...this.alliances], mapId: this.mapId, era: [...this.era], wallets: structuredClone(this.wallets),
+      factions: [...this.factions], alliances: [...this.alliances], mapId: this.mapId, technologies: structuredClone(this.technologies), era: [...this.era], wallets: structuredClone(this.wallets),
       units: structuredClone(this.units), buildings: structuredClone(this.buildings), nodes: structuredClone(this.nodes),
       effects: structuredClone(this.effects), projectiles: structuredClone(this.projectiles), events: structuredClone(this.events),
       selected: [...this.selected].sort((a, b) => a - b), tick: this.tick, time: this.time, winner: this.winner,
@@ -164,7 +175,7 @@ export class RTSGame {
   }
   checkpoint(): GameCheckpoint {
     const state = this.snapshotState()
-    return { version: 5, hash: hashText(stableStringify(state)), state }
+    return { version: 6, hash: hashText(stableStringify(state)), state }
   }
   checkpointFor(team: Team): GameCheckpoint {
     const state = this.snapshotState()
@@ -176,19 +187,21 @@ export class RTSGame {
     state.events = state.events.filter(event => event.team === team || (Number.isFinite(event.x) && Number.isFinite(event.y) && this.isVisible(team, { x: event.x!, y: event.y! })))
     state.wallets = state.wallets.map((wallet, index) => index === team ? wallet : empty())
     state.era = state.era.map((era, index) => index === team ? era : 0)
+    state.technologies = state.technologies.map((techs, index) => index === team ? techs : [])
     state.selected = []
     state.aiEnabled = false
     state.aiTeams = []
-    return { version: 5, hash: hashText(stableStringify(state)), state }
+    return { version: 6, hash: hashText(stableStringify(state)), state }
   }
   restoreCheckpoint(value: unknown): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
-    if (checkpoint.version !== 5 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    if (checkpoint.version !== 6 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
     if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 4 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
     if (typeof state.mapId !== 'string' || !(state.mapId in MAPS)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
+    if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !(tech in TECHNOLOGIES)))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
     if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.aiTeams) || !Array.isArray(state.warnings)) return false
     const resourceKeys: Resource[] = ['food', 'wood', 'stone', 'metal', 'fuel']
@@ -200,6 +213,7 @@ export class RTSGame {
     this.factions = [...state.factions]
     this.alliances = [...state.alliances]
     this.mapId = state.mapId
+    this.technologies = structuredClone(state.technologies)
     this.era = [...state.era]
     this.wallets = structuredClone(state.wallets)
     this.units = structuredClone(state.units)
@@ -227,6 +241,24 @@ export class RTSGame {
     if (this.tick !== 0 || alliances.length !== this.factions.length || alliances.some(value => !Number.isInteger(value) || value < 0 || value >= this.factions.length)) return false
     this.alliances = [...alliances]
     return true
+  }
+  hasTech(team: Team, tech: TechId) { return this.technologies[team]?.includes(tech) ?? false }
+  research(tech: TechId, team: Team = 0) {
+    const spec = TECHNOLOGIES[tech]
+    if (!spec || this.winner !== null || this.era[team] < spec.era || this.hasTech(team, tech)) return false
+    if (!this.buildings.some(building => building.team === team && building.type === spec.building && building.progress >= 1)) return false
+    if (!this.pay(team, spec.cost)) { this.alertOnce('research-resources', '研發資源不足'); return false }
+    this.technologies[team].push(tech)
+    if (tech === 'naval') this.upgradeExistingUnits(team, 'warship', 1.2)
+    if (tech === 'aviation') this.upgradeExistingUnits(team, 'aircraft', 1.18)
+    return true
+  }
+  private upgradeExistingUnits(team: Team, type: UnitType, multiplier: number) {
+    for (const unit of this.units.filter(item => item.team === team && item.type === type)) {
+      const extra = unit.maxHp * (multiplier - 1)
+      unit.maxHp += extra
+      unit.hp += extra
+    }
   }
   isAlly(a: Team, b: Team) { return this.alliances[a] === this.alliances[b] }
   didWin(team: Team) { return this.winner !== null && this.isAlly(team, this.winner) }
@@ -269,7 +301,7 @@ export class RTSGame {
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
   drainEvents() { const e = this.events; this.events = []; return e }
   private spawnUnit(team: Team, type: UnitType, x: number, y: number) {
-    const stat = UNIT[type], hp = stat.hp * this.faction(team).armor
+    const stat = UNIT[type], hp = stat.hp * this.faction(team).armor * (type === 'warship' && this.hasTech(team, 'naval') ? 1.2 : type === 'aircraft' && this.hasTech(team, 'aviation') ? 1.18 : 1)
     const unit: UnitState = { id: this.id++, type, team, x, y, hp, maxHp: hp, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null }
     this.units.push(unit); return unit
   }
@@ -337,7 +369,7 @@ export class RTSGame {
   }
   private move(u: UnitState,p:Point,dt:number,gap:number) {
     const d=D(u,p); if(d<=gap+.05)return true
-    const stat=UNIT[u.type], speed=stat.speed*this.faction(u.team).mobility
+    const stat=UNIT[u.type], speed=stat.speed*this.faction(u.team).mobility*(u.type==='warship'&&this.hasTech(u.team,'naval')?1.2:1)
     const step=Math.min(speed*dt,d-gap)
     u.x+=(p.x-u.x)/d*step; u.y+=(p.y-u.y)/d*step
     if(stat.domain==='land')u.y=Math.min(u.y,MAPS[this.mapId].seaY-37)
@@ -352,8 +384,10 @@ export class RTSGame {
     if(type==='infantry'&&'type'in target&&target.type==='cavalry')bonus=1.25
     if(type==='aircraft'&&'type'in target&&target.type==='tower')bonus=.45
     if((type==='warship'||type==='aircraft')&&this.factions[team]==='shiyou')bonus*=this.faction(team).naval
-    target.hp-=amount*bonus
-    const dealt=Math.round(amount*bonus)
+    const techBonus = type === 'aircraft' && this.hasTech(team, 'aviation') ? 1.18 : type !== 'tower' && type !== 'aircraft' && this.hasTech(team, 'weapons') ? 1.15 : 1
+    const defense = 'queue' in target && this.hasTech(target.team, 'fortress') ? .85 : 1
+    const dealt=Math.max(1,Math.round(amount*bonus*techBonus*defense))
+    target.hp-=dealt
     this.effects.push({x:target.x,y:target.y,type:type==='cannon'||type==='warship'?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'?42:19})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     this.emit(type==='cannon'||type==='warship'?'blast':'hit',target.x,target.y,team)
@@ -382,7 +416,7 @@ export class RTSGame {
       }
       if(node){if(u.type==='worker'&&this.move(u,node,dt,31)){
         u.carryResource=node.type
-        const amount=Math.min(node.amount,17*dt*this.faction(u.team).gather,50-u.carrying)
+        const amount=Math.min(node.amount,17*dt*this.faction(u.team).gather*(this.hasTech(u.team,'logistics')?1.2:1),50-u.carrying)
         node.amount-=amount;u.carrying+=amount
       }continue}
       if(u.type==='worker'&&u.carrying>0){
@@ -429,6 +463,7 @@ export class RTSGame {
       const candidates=preferredNodes.length?preferredNodes:this.nodes.filter(n=>n.amount>0&&(n.type!=='fuel'||this.era[team]>=2))
       const node=candidates.sort((a,b)=>D(u,a)-D(u,b))[0];if(node)u.harvestId=node.id
     }
+    for(const tech of ['logistics','weapons','fortress','naval','aviation'] as TechId[]){const spec=TECHNOLOGIES[tech];if(this.era[team]>=spec.era&&!this.hasTech(team,tech)&&this.buildings.some(b=>b.team===team&&b.type===spec.building&&b.progress>=1)&&this.canAfford(team,spec.cost))this.research(tech,team)}
     if(this.time>65&&this.era[team]<1)this.advance(team)
     if(this.time>150&&this.era[team]<2)this.advance(team)
     if(this.time>270&&this.era[team]<3)this.advance(team)
