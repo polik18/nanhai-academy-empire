@@ -54,10 +54,9 @@ try {
   socket.send(JSON.stringify({ type: 'start', map: 'strait', mode: 'ffa' }))
   await started
 
+  const remoteWinner = packet('snapshot', snapshot => snapshot.state?.state?.winner === 0)
+  await remoteWinner
   await packet('room-status', status => status.connected === 1)
-  const ended = packet('action-accepted')
-  socket.send(JSON.stringify({ type: 'action', action: { kind: 'surrender' } }))
-  await ended
 
   let runId = null
   const runDeadline = Date.now() + 180_000

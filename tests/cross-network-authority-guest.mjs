@@ -49,14 +49,14 @@ try {
   const started = packet('start')
   socket.send(JSON.stringify({ type: 'ready', ready: true }))
   const actionAccepted = packet('action-accepted')
-  const trained = packet('snapshot', snapshot => snapshot.state?.state?.wallets?.[1]?.food === 365)
+  const finalResult = packet('snapshot', snapshot => snapshot.state?.state?.winner === 0)
   await started
-  socket.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
+  socket.send(JSON.stringify({ type: 'action', action: { kind: 'surrender' } }))
   await actionAccepted
-  socket.send(JSON.stringify({ type: 'resync' }))
-  const snapshot = await trained
-  assert.equal(snapshot.state.state.wallets[0].food, 0, 'remote guest must not receive host private resources')
-  console.log(`CROSS-NETWORK WSS GUEST PASS：joined room ${code}, trained remotely, authoritative snapshot received`)
+  const result = await finalResult
+  assert.equal(result.state.state.winner, 0, 'remote surrender must resolve to the other seat as winner')
+  assert.equal(result.state.state.wallets[0].food, 0, 'remote guest must not receive host private resources')
+  console.log(`CROSS-NETWORK WSS GUEST PASS：joined room ${code}, surrendered remotely, authoritative result received`)
 } finally {
   socket.close()
 }
