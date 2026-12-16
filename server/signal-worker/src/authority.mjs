@@ -216,14 +216,16 @@ export class AuthorityLobby extends DurableObject {
   applyAction(room, team, value) {
     const game = room.game
     if (!game || !value || typeof value !== 'object' || typeof value.kind !== 'string') return false
-    if (value.kind === 'command' && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) game.command(value.x, value.y, team, value.ids.filter(Number.isInteger), value.mode === 'attack-move' ? 'attack-move' : value.mode === 'patrol' ? 'patrol' : value.mode === 'guard' ? 'guard' : 'move')
-    else if (value.kind === 'train' && typeof value.unit === 'string' && value.unit in UNIT) game.train(value.unit, team)
-    else if (value.kind === 'advance') game.advance(team)
-    else if (value.kind === 'research' && typeof value.tech === 'string' && value.tech in TECHNOLOGIES) game.research(value.tech, team)
-    else if (value.kind === 'build' && typeof value.building === 'string' && value.building in BUILDING && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) game.build(value.building, value.x, value.y, team, value.ids.filter(Number.isInteger))
-    else if (value.kind === 'surrender') game.surrender(team)
-    else return false
-    return true
+    if (value.kind === 'command' && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) {
+      game.command(value.x, value.y, team, value.ids.filter(Number.isInteger), value.mode === 'attack-move' ? 'attack-move' : value.mode === 'patrol' ? 'patrol' : value.mode === 'guard' ? 'guard' : 'move')
+      return true
+    }
+    if (value.kind === 'train' && typeof value.unit === 'string' && value.unit in UNIT) return game.train(value.unit, team)
+    if (value.kind === 'advance') return game.advance(team)
+    if (value.kind === 'research' && typeof value.tech === 'string' && value.tech in TECHNOLOGIES) return game.research(value.tech, team)
+    if (value.kind === 'build' && typeof value.building === 'string' && value.building in BUILDING && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) return game.build(value.building, value.x, value.y, team, value.ids.filter(Number.isInteger))
+    if (value.kind === 'surrender') return game.surrender(team)
+    return false
   }
 
   async onMessage(socket, raw) {
@@ -254,9 +256,11 @@ export class AuthorityLobby extends DurableObject {
         this.broadcastLobby(room)
       } else if (packet.type === 'start') this.startRoom(socket, room, packet)
       else if (packet.type === 'resync' && room.started && room.game) this.snapshot(room, seat, true)
-      else if (packet.type === 'action' && room.started && this.applyAction(room, seat.team, packet.action)) {
-        send(socket, { type: 'action-accepted' })
-        this.snapshot(room, seat, true)
+      else if (packet.type === 'action' && room.started) {
+        if (this.applyAction(room, seat.team, packet.action)) {
+          send(socket, { type: 'action-accepted' })
+          this.snapshot(room, seat, true)
+        } else send(socket, { type: 'error', message: '操作未成功：請確認資源、時代、建築與人口條件' })
       } else if (packet.type === 'ping') send(socket, { type: 'pong', nonce: packet.nonce, time: now })
       else if (packet.type === 'latency-report' && Number.isFinite(packet.milliseconds)) {
         seat.latency = Math.max(0, Math.min(60_000, Math.round(packet.milliseconds)))

@@ -104,15 +104,26 @@ try {
     assert.equal(start.state.state.wallets.filter((_, index) => index !== team).every(wallet => wallet.food === 0), true, `seat ${team} checkpoint must hide opponent resources`)
   }
 
+  const rejectedTraining = players[1].packet('error', message => message.message?.includes('操作未成功'))
+  players[1].socket.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))
+  await rejectedTraining
+
   const tickSnapshot = hostPacket('snapshot', snapshot => snapshot.state?.state?.tick > 0)
   const ticking = await tickSnapshot
   assert.ok(ticking.state.state.tick > 0, 'authoritative simulation must advance while a match is active')
 
-  const hostSnapshot = hostPacket('snapshot', snapshot => snapshot.state?.state?.units?.some(unit => unit.team === 0 && unit.type === 'infantry'))
+  const hostSnapshot = hostPacket('snapshot', snapshot => snapshot.state?.state?.wallets?.[0]?.food === 365)
   host.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
   await hostPacket('action-accepted')
   const trained = await hostSnapshot
+  assert.equal(trained.state.state.wallets[0].food, 365, 'authority host train action must spend the correct seat resources')
   assert.ok(trained.state.state.units.some(unit => unit.team === 0 && unit.type === 'infantry'))
+
+  const guestTrain = players[1].packet('snapshot', snapshot => snapshot.state?.state?.wallets?.[1]?.food === 365)
+  players[1].socket.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
+  await players[1].packet('action-accepted')
+  const guestTrained = await guestTrain
+  assert.equal(guestTrained.state.state.wallets[1].food, 365, 'authority guest train action must spend the correct seat resources')
 
   const disconnected = hostPacket('room-status', status => status.connected === 7)
   players[7].socket.close()

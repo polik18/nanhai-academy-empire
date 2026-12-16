@@ -230,14 +230,16 @@ function applyAction(room, team, value) {
   const game = room.game
   if (!game || !value || typeof value !== 'object' || typeof value.kind !== 'string') return false
   const action = value
-  if (action.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) game.command(action.x, action.y, team, action.ids.filter(Number.isInteger), action.mode === 'attack-move' ? 'attack-move' : action.mode === 'patrol' ? 'patrol' : action.mode === 'guard' ? 'guard' : 'move')
-  else if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT) game.train(action.unit, team)
-  else if (action.kind === 'advance') game.advance(team)
-  else if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) game.research(action.tech, team)
-  else if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) game.build(action.building, action.x, action.y, team, action.ids.filter(Number.isInteger))
-  else if (action.kind === 'surrender') game.surrender(team)
-  else return false
-  return true
+  if (action.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) {
+    game.command(action.x, action.y, team, action.ids.filter(Number.isInteger), action.mode === 'attack-move' ? 'attack-move' : action.mode === 'patrol' ? 'patrol' : action.mode === 'guard' ? 'guard' : 'move')
+    return true
+  }
+  if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT) return game.train(action.unit, team)
+  if (action.kind === 'advance') return game.advance(team)
+  if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) return game.research(action.tech, team)
+  if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) return game.build(action.building, action.x, action.y, team, action.ids.filter(Number.isInteger))
+  if (action.kind === 'surrender') return game.surrender(team)
+  return false
 }
 
 function handleTransportMessage(socket, raw) {
@@ -269,9 +271,11 @@ function handleTransportMessage(socket, raw) {
       broadcastLobby(room)
     } else if (packet.type === 'start') startRoom(socket, room, packet)
     else if (packet.type === 'resync' && room.started && room.game) sendSnapshot(room, seat, true)
-    else if (packet.type === 'action' && room.started && applyAction(room, seat.team, packet.action)) {
-      send(socket, { type: 'action-accepted' })
-      sendSnapshot(room, seat, true)
+    else if (packet.type === 'action' && room.started) {
+      if (applyAction(room, seat.team, packet.action)) {
+        send(socket, { type: 'action-accepted' })
+        sendSnapshot(room, seat, true)
+      } else send(socket, { type: 'error', message: '操作未成功：請確認資源、時代、建築與人口條件' })
     } else if (packet.type === 'ping') send(socket, { type: 'pong', nonce: packet.nonce, time: Date.now() })
     else if (packet.type === 'latency-report' && Number.isFinite(packet.milliseconds)) {
       seat.latency = Math.max(0, Math.min(60_000, Math.round(packet.milliseconds)))

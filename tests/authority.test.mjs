@@ -85,6 +85,10 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   assert.deepEqual(checkpoints.map((p, team) => p.state.state.factions.length === 8 ? team : -1), [0, 1, 2, 3, 4, 5, 6, 7])
   assert.deepEqual(checkpoints[0].state.state.alliances, [0, 0, 0, 0, 1, 1, 1, 1])
 
+  const rejectedTraining = packet(players[7], p => p.type === 'error' && p.message.includes('操作未成功'))
+  players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))
+  await rejectedTraining
+
   const trainedSeat = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.team === 7 && unit.type === 'infantry'))
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
   const trainedCheckpoint = await trainedSeat
