@@ -66,11 +66,10 @@ try {
   const initial = await started
   assert.equal(initial.state.state.wallets[1].food, 420, 'remote player must receive its own initial wallet')
   const actionResultPromise = actionResult()
-  const trained = packet('snapshot', snapshot => snapshot.state?.state?.wallets?.[1]?.food === 365)
   socket.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
   const outcome = await actionResultPromise
   assert.equal(outcome.type, 'action-accepted', outcome.message || 'remote training action was rejected')
-  const snapshot = await trained
+  const snapshot = await packet('snapshot', value => value.state?.state?.wallets?.[1]?.food === 365)
   assert.equal(snapshot.state.state.wallets[0].food, 0, 'remote guest must not receive host private resources')
   console.log(`CROSS-NETWORK WSS GUEST PASS：joined room ${code}, trained remotely, verified authoritative wallet update`)
 } finally {
