@@ -106,6 +106,11 @@ export class SignalLobby extends DurableObject {
     try { msg = JSON.parse(text) } catch { send(socket, { type: 'error', message: '訊息格式錯誤' }); return }
     if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return
 
+    if (msg.type === 'ping') {
+      if (Number.isFinite(msg.nonce)) send(socket, { type: 'pong', nonce: msg.nonce })
+      return
+    }
+
     if (msg.type === 'create') {
       if (state.code) return
       let code = roomCode()

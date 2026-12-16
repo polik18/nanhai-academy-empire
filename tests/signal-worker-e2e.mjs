@@ -60,6 +60,10 @@ try {
   assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/)
   assert.equal(capacity, 4)
 
+  const pong = packet(host, 'pong')
+  host.send(JSON.stringify({ type: 'ping', nonce: 1700000000 }))
+  assert.deepEqual(await pong, { type: 'pong', nonce: 1700000000 }, 'signal keepalive should receive an acknowledgment')
+
   const guest = await connect(origin.replace('http:', 'ws:')); sockets.push(guest)
   const peerJoined = packet(host, 'peer-joined')
   const joined = packet(guest, 'joined')

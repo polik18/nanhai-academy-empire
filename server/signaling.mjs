@@ -50,7 +50,9 @@ wss.on('connection', ws => {
       if (++count > 40) { send(ws, { type: 'error', message: '訊息過於頻繁' }); return }
       const msg = JSON.parse(raw.toString())
       if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return
-      if (msg.type === 'create') {
+      if (msg.type === 'ping') {
+        if (Number.isFinite(msg.nonce)) send(ws, { type: 'pong', nonce: msg.nonce })
+      } else if (msg.type === 'create') {
         if (clients.has(ws)) return
         const code = roomCode()
         const capacity = [2, 4, 6, 8].includes(msg.capacity) ? msg.capacity : 2

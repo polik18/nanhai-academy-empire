@@ -64,12 +64,14 @@ try {
           missingTurnCredentials: collectError(() => resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478"}]'))
         }
       }
-      const state = { ready: [], joined: [], left: [], messages: [] }
+      const state = { ready: [], joined: [], left: [], messages: [], statuses: [], disconnects: 0 }
       const network = new V2Multiplayer()
       network.onReady = peerId => state.ready.push(peerId)
       network.onPeerJoined = (peerId, team) => state.joined.push({ peerId, team })
       network.onPeerLeft = peerId => state.left.push(peerId)
       network.onPacket = (packet, peerId) => state.messages.push({ packet, peerId })
+      network.onStatus = message => state.statuses.push(message)
+      network.onDisconnect = () => state.disconnects++
       window.__v2State = state
       window.__v2Network = network
     }, i === 0)
@@ -106,6 +108,15 @@ try {
   await waitFor(host, () => window.__v2State.messages.some(item => item.packet.type === 'reply'), 'guest packet did not reach host')
   assert.equal(await host.evaluate(() => window.__v2State.messages.find(item => item.packet.type === 'reply').peerId), 'p3')
 
+  await host.evaluate(() => window.__v2Network.socket.close())
+  await waitFor(host, () => window.__v2State.statuses.some(message => message.includes('訊號服務中斷；玩家直連仍可繼續')), 'host did not distinguish signaling loss from direct peer connectivity')
+  await waitFor(pages[1], () => window.__v2State.statuses.some(message => message.includes('訊號服務中斷；玩家直連仍可繼續')), 'guest did not distinguish signaling loss from direct peer connectivity')
+  assert.equal(await host.evaluate(() => window.__v2State.disconnects), 0, 'signaling loss must not be reported as a direct peer disconnect')
+  assert.equal(await pages[1].evaluate(() => window.__v2State.disconnects), 0, 'guest signaling loss must not mark the active direct peer offline')
+  await host.evaluate(() => window.__v2Network.send({ type: 'after-signal-close' }, 'p1'))
+  await waitFor(pages[1], () => window.__v2State.messages.some(item => item.packet.type === 'after-signal-close'), 'RTCDataChannel stopped carrying gameplay after signaling disconnected')
+  assert.equal(await host.evaluate(() => window.__v2State.left.length), 0, 'a signaling peer-left event must not close a still-live RTCDataChannel')
+
   const eightPages=[...pages]
   for(let i=0;i<4;i++){
     const context=await browser.newContext();contexts.push(context)
@@ -122,7 +133,7 @@ try {
   assert.equal(await eightPages[7].evaluate(()=>window.__v2Network.team),7,'eighth player should receive seat seven')
   await eightPages[0].evaluate(()=>window.__v2Network.send({type:'eight-seat-probe'},'p7'))
   await waitFor(eightPages[7],()=>window.__v2State.messages.some(item=>item.packet.type==='eight-seat-probe'),'host packet did not reach eighth guest')
-  assert.equal(await eightPages[1].evaluate(()=>window.__v2State.messages.length),0,'targeted eighth-seat packet must stay private')
+  assert.equal(await eightPages[1].evaluate(()=>window.__v2State.messages.some(item=>item.packet.type==='eight-seat-probe')),false,'targeted eighth-seat packet must stay private')
   await Promise.all(eightPages.map(page=>page.evaluate(()=>window.__v2Network.close())))
 
   await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/')))
@@ -141,7 +152,10 @@ try {
   await waitFor(eightPages[0],()=>{const button=document.querySelector('#start-online');return button&&!button.disabled},'eight-seat host should start after all humans are ready')
   await eightPages[0].locator('#start-online').click()
   await Promise.all(eightPages.map(page=>page.locator('#top-hud').waitFor({state:'visible'})))
-  await Promise.all(eightPages.map(page=>page.locator('#battle-info').filter({hasText:'我方 24'}).waitFor()))
+  await Promise.all(eightPages.map(async(page,index)=>{
+    try { await page.locator('#battle-info').filter({hasText:'我方 24'}).waitFor({timeout:30_000}) }
+    catch (error) { throw new Error(`eight-seat HUD did not synchronize on seat ${index}: info=${await page.locator('#battle-info').textContent().catch(()=>'<missing>')}; status=${await page.locator('#network-status').textContent().catch(()=>'<missing>')}; cause=${error.message}`) }
+  }))
   await eightPages[0].keyboard.press('a')
   const worldBox=await eightPages[0].locator('#world').boundingBox()
   await eightPages[0].keyboard.down('Shift')
@@ -217,7 +231,7 @@ try {
   await gamePages[1].locator('#world').click({ button: 'right', position: { x: 8, y: 8 } })
   await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '請先選取己方部隊或生產建築', 'empty selection did not explain why a right-click command had no effect')
   await gamePages[3].close()
-  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), 'disconnected seat was not taken over by AI')
+  await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), undefined, { timeout: 30_000 }).catch(async error => { throw new Error(`disconnected seat was not taken over by AI; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
   const rejoinPage = await contexts[3].newPage()
   rejoinPage.on('pageerror', error => { throw error })
   await rejoinPage.goto('http://127.0.0.1:' + webPort + '/')

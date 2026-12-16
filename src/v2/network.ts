@@ -1,8 +1,9 @@
 export type V2NetworkRole = 'host' | 'guest'
-export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'error'
-export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number }
+export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'ping' | 'pong' | 'error'
+export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
 export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; latency?: number | null }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
+const PEER_DISCONNECT_GRACE_MS = 20_000
 
 type Peer = { connection: RTCPeerConnection; channel: RTCDataChannel | null; candidates: RTCIceCandidateInit[]; closing: boolean }
 
@@ -65,10 +66,13 @@ export class V2Multiplayer {
   onDisconnect: (peerId?: string) => void = () => {}
   onLatency: (peerId: string, milliseconds: number) => void = () => {}
   private socket: WebSocket | null = null
+  private signalHeartbeat: ReturnType<typeof setInterval> | null = null
   private authorityChannel: RTCDataChannel | null = null
   private authoritySocketTransport = false
   private authorityPeerConnection: RTCPeerConnection | null = null
   private peers = new Map<string, Peer>()
+  private peerDisconnectTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private peerLeaveProbes = new Map<string, { nonce: string; timer: ReturnType<typeof setTimeout> }>()
   private intentionalClose = false
   authoritative = false
   private authorityConnected = 0
@@ -350,6 +354,9 @@ export class V2Multiplayer {
       socket.onopen = () => {
         const request = role === 'host' ? { type: 'create', capacity: this.capacity } : { type: 'join', code: this.code }
         socket.send(JSON.stringify(request))
+        this.signalHeartbeat = setInterval(() => {
+          if (this.socket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', nonce: Date.now() }))
+        }, 20_000)
       }
       socket.onerror = () => {
         if (settled) return
@@ -359,8 +366,16 @@ export class V2Multiplayer {
       }
       socket.onclose = () => {
         if (!this.intentionalClose) {
-          this.onStatus('訊號服務中斷')
-          this.onDisconnect()
+          if (this.socket === socket) {
+            if (this.signalHeartbeat) clearInterval(this.signalHeartbeat)
+            this.signalHeartbeat = null
+          }
+          const directPeerActive = [...this.peers.values()].some(peer => peer.connection.connectionState === 'connected' && peer.channel?.readyState === 'open')
+          if (directPeerActive) this.onStatus('訊號服務中斷；玩家直連仍可繼續')
+          else {
+            this.onStatus('訊號服務中斷')
+            this.onDisconnect()
+          }
         }
       }
       socket.onmessage = event => {
@@ -416,6 +431,24 @@ export class V2Multiplayer {
         if (peer.connection.remoteDescription) await peer.connection.addIceCandidate(candidate)
         else peer.candidates.push(candidate)
       } else if (message.type === 'peer-left' && message.peerId) {
+        const peer = this.peers.get(message.peerId)
+        if (peer?.connection.connectionState === 'connected' && peer.channel?.readyState === 'open') {
+          const pending = this.peerLeaveProbes.get(message.peerId)
+          if (pending) clearTimeout(pending.timer)
+          const nonce = `${Date.now()}-${Math.random()}`
+          const timer = setTimeout(() => {
+            this.peerLeaveProbes.delete(message.peerId!)
+            const current = this.peers.get(message.peerId!)
+            if (current !== peer || current.channel?.readyState !== 'open') return
+            this.closePeer(message.peerId!)
+            if (!this.intentionalClose) {
+              this.onPeerLeft(message.peerId!)
+            }
+          }, 3_000)
+          this.peerLeaveProbes.set(message.peerId, { nonce, timer })
+          peer.channel.send(JSON.stringify({ type: 'peer-presence-probe', nonce }))
+          return
+        }
         this.closePeer(message.peerId)
         this.onPeerLeft(message.peerId)
       } else if (message.type === 'error') {
@@ -444,10 +477,38 @@ export class V2Multiplayer {
       if (event.candidate) this.signal('candidate', peerId, event.candidate.toJSON())
     }
     connection.onconnectionstatechange = () => {
-      if (!peer.closing && (connection.connectionState === 'failed' || connection.connectionState === 'closed')) {
-        const failed = connection.connectionState === 'failed'
+      const state = connection.connectionState
+      const pending = this.peerDisconnectTimers.get(peerId)
+      if (state === 'connected') {
+        if (pending) clearTimeout(pending)
+        this.peerDisconnectTimers.delete(peerId)
+        return
+      }
+      if (!peer.closing && state === 'disconnected') {
+        if (!pending) {
+          const timer = setTimeout(() => {
+            this.peerDisconnectTimers.delete(peerId)
+            if (this.peers.get(peerId) !== peer || connection.connectionState !== 'disconnected') return
+            this.closePeer(peerId)
+            if (!this.intentionalClose) {
+              this.onPeerLeft(peerId)
+              this.onDisconnect(peerId)
+              this.onStatus(`玩家 ${peerId} 連線中斷；空席交由 AI 接手`)
+            }
+          }, PEER_DISCONNECT_GRACE_MS)
+          this.peerDisconnectTimers.set(peerId, timer)
+        }
+        return
+      }
+      if (!peer.closing && (state === 'failed' || state === 'closed')) {
+        const failed = state === 'failed'
+        if (pending) clearTimeout(pending)
+        this.peerDisconnectTimers.delete(peerId)
         this.closePeer(peerId)
-        if (!this.intentionalClose) this.onDisconnect(peerId)
+        if (!this.intentionalClose) {
+          this.onPeerLeft(peerId)
+          this.onDisconnect(peerId)
+        }
         this.onStatus(failed
           ? `玩家 ${peerId} 無法建立 WebRTC 直連：目前網路可能限制 UDP/NAT 穿透；請換網路重試。此版本未設定 TURN 中繼。`
           : `玩家 ${peerId} 已關閉 RTC 連線`)
@@ -478,6 +539,19 @@ export class V2Multiplayer {
       if (typeof event.data !== 'string' || event.data.length > 256_000) return
       try {
         const packet = JSON.parse(event.data)
+        if (packet?.type === 'peer-presence-probe' && typeof packet.nonce === 'string') {
+          this.send({ type: 'peer-presence-pong', nonce: packet.nonce }, peerId)
+          return
+        }
+        if (packet?.type === 'peer-presence-pong' && typeof packet.nonce === 'string') {
+          const pending = this.peerLeaveProbes.get(peerId)
+          if (pending && pending.nonce === packet.nonce) {
+            clearTimeout(pending.timer)
+            this.peerLeaveProbes.delete(peerId)
+            this.onStatus(`訊號服務回報 ${peerId} 離線；RTC 玩家直連仍在運作`)
+          }
+          return
+        }
         if (packet?.type === 'latency-ping' && Number.isFinite(packet.sentAt)) { this.send({ type: 'latency-pong', sentAt: packet.sentAt }, peerId); return }
         if (packet?.type === 'latency-pong' && Number.isFinite(packet.sentAt)) { this.onLatency(peerId, Math.max(0, performance.now() - packet.sentAt)); return }
         this.onPacket(packet, peerId)
@@ -526,6 +600,12 @@ export class V2Multiplayer {
   }
 
   private closePeer(peerId: string) {
+    const timer = this.peerDisconnectTimers.get(peerId)
+    if (timer) clearTimeout(timer)
+    this.peerDisconnectTimers.delete(peerId)
+    const probe = this.peerLeaveProbes.get(peerId)
+    if (probe) clearTimeout(probe.timer)
+    this.peerLeaveProbes.delete(peerId)
     const peer = this.peers.get(peerId)
     if (!peer) return
     this.peers.delete(peerId)
@@ -536,6 +616,12 @@ export class V2Multiplayer {
 
   close() {
     this.intentionalClose = true
+    for (const timer of this.peerDisconnectTimers.values()) clearTimeout(timer)
+    this.peerDisconnectTimers.clear()
+    for (const probe of this.peerLeaveProbes.values()) clearTimeout(probe.timer)
+    this.peerLeaveProbes.clear()
+    if (this.signalHeartbeat) clearInterval(this.signalHeartbeat)
+    this.signalHeartbeat = null
     if (this.authorityHeartbeat) clearInterval(this.authorityHeartbeat)
     this.authorityHeartbeat = null
     if (this.latencyInterval) clearInterval(this.latencyInterval)
