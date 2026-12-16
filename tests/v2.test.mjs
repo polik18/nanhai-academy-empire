@@ -91,3 +91,17 @@ test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {
   g.units.find(u => u.team === 0 && u.type === 'worker').y = 730
   assert.equal(g.isVisible(0, { x: 1935, y: 730 }), true)
 })
+
+test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {
+  const g = new RTSGame('guoyu', 'shiyou', false, 4)
+  assert.equal(g.factions.length, 4)
+  assert.equal(g.wallets.length, 4)
+  assert.equal(g.buildings.filter(b => b.type === 'hq').length, 4)
+  const resumed = new RTSGame('jianguo')
+  assert.equal(resumed.restoreCheckpoint(JSON.parse(JSON.stringify(g.checkpoint()))), true)
+  assert.equal(resumed.factions.length, 4)
+  for (const b of g.buildings.filter(b => b.type === 'hq' && b.team !== 0)) b.hp = 0
+  g.update(.05)
+  assert.equal(g.winner, 0)
+  assert.equal(g.units.some(u => u.team !== 0), false)
+})

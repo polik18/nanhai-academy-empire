@@ -9,7 +9,7 @@ app.innerHTML=`<div id="game-root">
   <div id="top-hud" class="hud hidden"><div class="mark">◆ <b>南海爭霸</b><small>V2 戰爭試玩</small></div><div id="resource-hud"></div><div class="top-actions"><span id="population">0 / 20</span><button id="sound" title="音效開關">♪</button><button id="fullscreen" title="全螢幕">⛶</button><button id="menu-button" title="選單">☰</button></div></div>
   <div id="bottom-hud" class="hud hidden"><div class="selection-panel"><div class="label">目前選取</div><strong id="selection-name">未選取</strong><small id="selection-detail">左鍵選取 · 右鍵下令</small><div id="selection-bars"></div></div><div class="command-panel"><div class="command-tabs"><button class="tab active" data-tab="build">建造</button><button class="tab" data-tab="train">訓練</button><button class="tab" data-tab="era">時代</button></div><div id="command-grid"></div></div><div class="info-panel"><span class="label">戰況</span><strong id="era-label">開拓紀</strong><small id="time-label">00:00</small><div id="battle-info">建立經濟，發展軍隊，摧毀對手主城。</div></div></div>
   <div id="hint" class="hidden"></div><div id="toast" class="hidden"></div>
-  <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><div class="intro-actions"><button id="play" class="gold-button">開始戰役 <span>→</span></button><a href="/legacy.html" class="legacy-link">舊版 WebRTC 1v1 原型</a></div><div class="intro-foot">目前 V2 為單機戰役切片；多人 V2 正在重構。三種族皆可發展陸、海、空軍。</div></div></div>
+  <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><label class="mode-choice">對戰模式<select id="match-size"><option value="2">標準 1v1</option><option value="4">四方混戰（你＋3 AI）</option></select></label><div class="intro-actions"><button id="play" class="gold-button">開始戰役 <span>→</span></button><a href="/legacy.html" class="legacy-link">舊版 WebRTC 1v1 原型</a></div><div class="intro-foot">V2 提供 1v1 與四方 AI 混戰；真人多人連線仍在開發。三種族皆可發展陸、海、空軍。</div></div></div>
   <div id="result" class="overlay hidden"><div class="result-card"><span id="result-kicker">戰役結束</span><h2 id="result-title"></h2><p id="result-copy"></p><button id="again" class="gold-button">再戰一局</button></div></div>
   <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button></div><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
 </div>`
@@ -19,6 +19,7 @@ const renderer=new Renderer(canvas)
 const audio=new GameAudio()
 let game:RTSGame|null=null
 let chosen:Faction='jianguo'
+let matchSize=2
 let buildMode:BuildingType|null=null
 let tab:'build'|'train'|'era'='build'
 let dragging:Point|null=null
@@ -36,8 +37,9 @@ function icon(type:string){return ({worker:'◆',infantry:'⚔',archer:'➶',cav
 const options=document.getElementById('faction-options')!
 for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className='faction-choice';b.dataset.faction=id;b.innerHTML=`<span class="faction-sigil" style="--faction:${f.color}">${id==='jianguo'?'盾':id==='guoyu'?'翼':'潮'}</span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;b.addEventListener('click',()=>{chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id))});options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
+document.getElementById('match-size')!.addEventListener('change',e=>{matchSize=Number((e.target as HTMLSelectElement).value)})
 
-function start(){game=new RTSGame(chosen);paused=false;buildMode=null;renderer.buildGhost=null;renderer.center(610,700);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast('工人採集後須運回主城或前哨；發展軍隊並摧毀敵方主城！');updateHud()}
+function start(){game=new RTSGame(chosen,'jianguo',true,matchSize);paused=false;buildMode=null;renderer.buildGhost=null;renderer.center(610,700);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast('工人採集後須運回主城或前哨；發展軍隊並摧毀敵方主城！');updateHud()}
 document.getElementById('play')!.addEventListener('click',start)
 document.getElementById('again')!.addEventListener('click',()=>{document.getElementById('intro')!.classList.remove('hidden');document.getElementById('result')!.classList.add('hidden')})
 document.getElementById('sound')!.addEventListener('click',()=>{const muted=audio.toggleMute();document.getElementById('sound')!.textContent=muted?'♪̸':'♪';toast(muted?'聲音已關閉':'聲音已開啟')})
@@ -76,7 +78,7 @@ function updateHud(){if(!game)return
   document.getElementById('selection-name')!.textContent=selected.length===0?'未選取':selected.length>1?`已選取 ${selected.length} 個單位`:('queue'in selected[0]?BUILDING_NAMES[selected[0].type as BuildingType]:UNIT_NAMES[selected[0].type as UnitType])
   document.getElementById('selection-detail')!.textContent=selected.length===1?`耐久 ${Math.ceil(selected[0].hp)} / ${Math.ceil(selected[0].maxHp)}${'carrying'in selected[0]&&selected[0].carrying>0?` · 運送${RESOURCE_NAMES[selected[0].carryResource!] } ${Math.floor(selected[0].carrying)}`:''}`:selected.length>1?'右鍵移動／攻擊 · Ctrl+數字設定編隊':'左鍵選取 · 右鍵下令'
   document.getElementById('selection-bars')!.innerHTML=selected.length===1?`<span style="width:${Math.max(0,selected[0].hp/selected[0].maxHp*100)}%"></span>`:''
-  document.getElementById('battle-info')!.textContent=game.winner===0?'勝利！敵方主城已倒下。':game.winner===1?'戰敗。重整軍隊再戰。':`我軍 ${game.units.filter(u=>u.team===0).length} · 敵軍 ${game.units.filter(u=>u.team===1).length} · 敵方時代 ${ERAS[game.era[1]]}`
+  document.getElementById('battle-info')!.textContent=game.winner===0?'勝利！敵方主城已倒下。':game.winner===1?'戰敗。重整軍隊再戰。':`我軍 ${game.units.filter(u=>u.team===0).length} · 敵軍 ${game.units.filter(u=>u.team!==0).length} · 敵方時代 ${[...new Set(game.era.slice(1))].map(era=>ERAS[era]).join('／')}`
   renderCommands()
 }
 
