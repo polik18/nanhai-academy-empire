@@ -9,7 +9,9 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。預設多人採瀏覽器直連，訊號服務另開終端執行 `npm run signal`。若要使用專用權威伺服器，另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 npm run dev` 啟動前端。WebSocket 負責權威房間訊號及 SDP 協商，對戰封包使用 WebRTC DataChannel。部署時必須將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 `wss://` 網址，Node 主機設定 `AUTHORITY_HOST=0.0.0.0`；需要 NAT 穿透時，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 都要設定相同的 STUN/TURN 清單（JSON 陣列）。前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證；GitHub Pages 只負責靜態網頁，不能代跑權威伺服器。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Workers Durable Object 訊號服務（`wss://nanhai-conquest-signal.vote-platform-api.workers.dev`），對戰資料由瀏覽器間 WebRTC DataChannel 傳送；局勢模擬仍由房主執行。若要使用專用權威伺服器，另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 npm run dev` 啟動前端。部署時必須將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 `wss://` 網址，Node 主機設定 `AUTHORITY_HOST=0.0.0.0`；需要 NAT 穿透時，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 都要設定相同的 STUN/TURN 清單（JSON 陣列）。前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證；GitHub Pages 只負責靜態網頁，不能代跑權威伺服器。`npm run build` 會進行 TypeScript 檢查與正式打包。
+
+Cloudflare 訊號服務以免費方案可用的 SQLite Durable Object 與 WebSocket hibernation 執行；本機可用 `npm run signal:worker:dev` 啟動並以 `npm run test:signal-worker-e2e` 驗收，已登入 Cloudflare 時可執行 `npm run signal:worker:deploy` 發布。瀏覽器使用預設 Google STUN，受限 NAT 仍可能需要另外部署 TURN；目前不提供 TURN 中繼或公開權威模擬伺服器。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `dist/`。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 

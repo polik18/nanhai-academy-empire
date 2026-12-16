@@ -13,10 +13,13 @@
     "test:v2-network-e2e": "node tests/v2-network-e2e.mjs",
     "test:authority": "node --test tests/authority.test.mjs",
     "test:authority-e2e": "node tests/authority-e2e.mjs",
+    "test:signal-worker-e2e": "node tests/signal-worker-e2e.mjs",
     "test:cross-device": "node tests/cross-device-e2e.mjs",
     "test:perf": "node tests/perf-e2e.mjs",
     "authority": "node server/authority.mjs",
-    "signal": "node server/signaling.mjs"
+    "signal": "node server/signaling.mjs",
+    "signal:worker:dev": "wrangler dev --config server/signal-worker/wrangler.toml --ip 127.0.0.1 --port 8790",
+    "signal:worker:deploy": "wrangler deploy --config server/signal-worker/wrangler.toml"
   },
   "dependencies": {
     "werift": "^0.29.4",
@@ -25,6 +28,7 @@
   "devDependencies": {
     "playwright-core": "^1.66.0",
     "typescript": "^5.9.3",
-    "vite": "^7.3.0"
+    "vite": "^7.3.0",
+    "wrangler": "^4.174.0"
   }
 }

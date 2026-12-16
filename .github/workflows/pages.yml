@@ -29,10 +29,14 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Test Cloudflare signaling Worker
+        run: npm run test:signal-worker-e2e
       - name: Build website
         run: npm run build
+        env:
+          VITE_SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
       - name: Verify search metadata artifacts
-        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.png && grep -q '免費即時戰略遊戲' dist/index.html
+        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.png && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

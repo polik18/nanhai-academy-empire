@@ -24,19 +24,21 @@ async function waitFor(page, expression, message) {
 
 const signalPort = await freePort()
 const webPort = await freePort()
-const signal = spawn(process.execPath, ['server/signaling.mjs'], {
+const signalUrl = process.env.VITE_SIGNAL_URL || 'ws://127.0.0.1:' + signalPort
+const signalHealthUrl = signalUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:') + '/health'
+const signal = process.env.VITE_SIGNAL_URL ? null : spawn(process.execPath, ['server/signaling.mjs'], {
   cwd: process.cwd(), env: { ...process.env, HOST: '127.0.0.1', PORT: String(signalPort) }, stdio: 'ignore'
 })
 const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
   cwd: process.cwd(),
-  env: { ...process.env, VITE_SIGNAL_URL: 'ws://127.0.0.1:' + signalPort },
+  env: { ...process.env, VITE_SIGNAL_URL: signalUrl },
   stdio: 'ignore'
 })
 let browser
 const contexts = []
 
 try {
-  await Promise.all([waitForUrl('http://127.0.0.1:' + signalPort + '/health'), waitForUrl('http://127.0.0.1:' + webPort + '/')])
+  await Promise.all([waitForUrl(signalHealthUrl), waitForUrl('http://127.0.0.1:' + webPort + '/')])
   browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     headless: true,
@@ -210,6 +212,6 @@ try {
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
   await browser?.close()
-  signal.kill()
+  signal?.kill()
   web.kill()
 }

@@ -1,0 +1,15 @@
+name = "nanhai-conquest-signal"
+main = "src/index.mjs"
+compatibility_date = "2026-10-08"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://polik18.github.io"
+
+[[durable_objects.bindings]]
+name = "SIGNAL_LOBBY"
+class_name = "SignalLobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalLobby"]

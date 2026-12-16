@@ -2,6 +2,13 @@
 
 Date: 2026-12-16
 
+## Public signaling service
+
+- Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev`; `/health` returned HTTP 200.
+- Live public smoke connected a host and guest from the public GitHub Pages origin, created and joined a room, routed WebRTC offer/answer, and delivered the guest departure notification.
+- Eight Chromium game clients then completed the existing V2 4v4 P2P E2E while using the public WSS signaling endpoint: RTC star, lobby readiness, match start, synchronized commands, AI takeover and seat restoration all passed.
+- This verifies public signaling plus same-machine browser clients. It does not verify clients on separate public networks, TURN relay, or a public authoritative simulation server.
+
 ## Two-device 2v2
 
 - Devices: one Windows machine (Node.js 24.18.0, Chrome 159.0.8154.59) and one macOS machine (Node.js 26.8.2, Chrome Headless 159).
