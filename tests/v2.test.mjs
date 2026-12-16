@@ -92,12 +92,12 @@ test('群島的每座島都有完整資源，農田可再生食物且拆除後�
   assert.equal(g.nodes.some(node=>node.sourceBuildingId===farm.id),false,'農田拆除後其食物節點應移除')
 })
 
-test('各地圖的 AI 長局能靠農田維持經濟並推進時代',()=>{
+test('各地圖的 AI 長局能靠農田維持經濟並推進至火器紀',()=>{
   for(const map of ['strait','lowland','isles']){
     const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,map)
     for(let i=0;i<9000&&g.winner===null;i++)g.update(.1)
     assert.ok(g.buildings.some(b=>b.team===1&&b.type==='farm'),`${map}: AI 未建農田`)
-    assert.ok(g.era[1]>=1,`${map}: AI 長局仍未進入城塞紀`)
+    assert.ok(g.era[1]>=2,`${map}: AI 長局仍未進入火器紀`)
     assert.ok(g.wallets[1].food>0,`${map}: AI 長局食物歸零`)
   }
 })

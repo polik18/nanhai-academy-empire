@@ -635,7 +635,7 @@ export class RTSGame {
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker')
     for(const u of workers.filter(u=>!u.harvestId)){
       const role=workers.indexOf(u)
-      const preferred:Resource=this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':'metal'
+      const preferred:Resource=this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':role===3?'stone':'metal'
       const region=landRegionAt(this.mapId,u.x,u.y)
       const localNodes=this.nodes.filter(n=>n.amount>0&&landRegionAt(this.mapId,n.x,n.y)===region)
       const preferredNodes=localNodes.filter(n=>n.type===preferred)
@@ -648,6 +648,8 @@ export class RTSGame {
     if(this.time>270&&this.era[team]<3)this.advance(team)
     const ai=this.units.filter(u=>u.team===team),hq=this.buildings.find(b=>b.team===team&&b.type==='hq')
     if(!hq)return
+    const queuedWorkers=this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='worker').length,0)
+    if(ai.filter(u=>u.type==='worker').length+queuedWorkers<6)this.train('worker',team)
     const direction=hq.x<WORLD.width/2?1:-1
     const farms=this.buildings.filter(b=>b.team===team&&b.type==='farm').length
     if(farms<2){const site=this.landSite({x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55},BUILDING.farm.radius+24);this.spawnBuilding(team,'farm',site.x,site.y,true)}
