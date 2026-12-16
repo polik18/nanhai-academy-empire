@@ -281,6 +281,23 @@ test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {
   assert.equal(g.units.some(u => u.team !== 0), false)
 })
 
+test('V2 可建立八席並驗證跨地圖起點、checkpoint 與 4v4 勝負',()=>{
+  for(const map of ['strait','lowland','isles']){
+    const g=new RTSGame('jianguo','guoyu',false,8,[],undefined,map)
+    assert.equal(g.factions.length,8)
+    const hqs=g.buildings.filter(building=>building.type==='hq')
+    assert.equal(hqs.length,8)
+    assert.ok(hqs.every(building=>isLandAt(map,building.x,building.y)),`${map}: 八席主城都要落在陸地`)
+    const copy=new RTSGame('jianguo','guoyu',false,8,[],undefined,map)
+    assert.equal(copy.restoreCheckpoint(g.checkpointFor(7)),true,`${map}: 第八席 checkpoint 應可還原`)
+    assert.equal(copy.factions.length,8)
+  }
+  const g=new RTSGame('jianguo','guoyu',false,8,[],[0,0,0,0,1,1,1,1],'isles')
+  for(const hq of g.buildings.filter(building=>building.type==='hq'&&building.team>=4))hq.hp=0
+  g.update(.05)
+  assert.equal(g.winner,0,'4v4 中一方四座主城全毀後由另一聯盟獲勝')
+})
+
 test('四席 2v2 聯盟共享視野、不會攻擊隊友且以存活聯盟判勝', () => {
   const g = new RTSGame('guoyu', 'shiyou', false, 4, [], [0, 1, 1, 0])
   assert.equal(g.isAlly(0, 3), true)

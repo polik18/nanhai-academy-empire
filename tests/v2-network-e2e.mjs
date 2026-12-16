@@ -85,10 +85,52 @@ try {
   await waitFor(host, () => window.__v2State.messages.some(item => item.packet.type === 'reply'), 'guest packet did not reach host')
   assert.equal(await host.evaluate(() => window.__v2State.messages.find(item => item.packet.type === 'reply').peerId), 'p3')
 
+  const eightPages=[...pages]
+  for(let i=0;i<4;i++){
+    const context=await browser.newContext();contexts.push(context)
+    const page=await context.newPage();page.on('pageerror',error=>{throw error});await page.goto('http://127.0.0.1:'+webPort+'/')
+    await page.evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts');const state={ready:[],joined:[],left:[],messages:[]};const network=new V2Multiplayer();network.onReady=peerId=>state.ready.push(peerId);network.onPeerJoined=(peerId,team)=>state.joined.push({peerId,team});network.onPeerLeft=peerId=>state.left.push(peerId);network.onPacket=(packet,peerId)=>state.messages.push({packet,peerId});window.__v2State=state;window.__v2Network=network})
+    eightPages.push(page)
+  }
+  await Promise.all(eightPages.map(page=>page.evaluate(()=>window.__v2Network.close())))
+  await eightPages[0].evaluate(()=>window.__v2Network.create(8))
+  await waitFor(eightPages[0],()=>window.__v2Network.code.length===6,'eight-seat host did not create room')
+  const eightCode=await eightPages[0].evaluate(()=>window.__v2Network.code)
+  for(let i=1;i<8;i++)await eightPages[i].evaluate(code=>window.__v2Network.join(code),eightCode)
+  await Promise.all(eightPages.map(page=>waitFor(page,()=>window.__v2Network.connectedCount===(window.__v2Network.role==='host'?7:1),'eight-seat RTC star did not open')))
+  assert.equal(await eightPages[7].evaluate(()=>window.__v2Network.team),7,'eighth player should receive seat seven')
+  await eightPages[0].evaluate(()=>window.__v2Network.send({type:'eight-seat-probe'},'p7'))
+  await waitFor(eightPages[7],()=>window.__v2State.messages.some(item=>item.packet.type==='eight-seat-probe'),'host packet did not reach eighth guest')
+  assert.equal(await eightPages[1].evaluate(()=>window.__v2State.messages.length),0,'targeted eighth-seat packet must stay private')
+  await Promise.all(eightPages.map(page=>page.evaluate(()=>window.__v2Network.close())))
+
+  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/')))
+  await eightPages[0].locator('#team-mode').selectOption('4v4')
+  await eightPages[0].locator('#map-choice').selectOption('lowland')
+  await eightPages[0].locator('#create-room').click()
+  await waitFor(eightPages[0],()=>document.querySelector('#network-status')?.textContent?.includes('房間代碼：'),'eight-seat game room was not created')
+  const eightRoom=(await eightPages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
+  assert.ok(eightRoom,'eight-seat UI did not show a room code')
+  for(let i=1;i<8;i++){await eightPages[i].locator('#room-code').fill(eightRoom);await eightPages[i].locator('#join-room').click()}
+  await waitFor(eightPages[0],()=>document.querySelector('#network-status')?.textContent?.includes('真人已連線 7'),'seven game guests did not connect')
+  await eightPages[0].locator('#start-online').click()
+  await Promise.all(eightPages.map(page=>page.locator('#top-hud').waitFor({state:'visible'})))
+  await Promise.all(eightPages.map(page=>page.locator('#battle-info').filter({hasText:'我方 24'}).waitFor()))
+  await eightPages[7].locator('[data-tab="train"]').click()
+  await eightPages[7].locator('#command-grid button').filter({hasText:'步兵'}).click()
+  await waitFor(eightPages[7],()=>Number(document.querySelector('#resource-hud .food strong')?.textContent)<420,'eighth-seat training order did not reach the host simulation')
+  assert.equal(await eightPages[7].locator('#resource-hud .food strong').textContent(),'365','eighth seat resource change was not reflected')
+  assert.equal(await eightPages[0].locator('#resource-hud .food strong').textContent(),'420','eighth seat action changed the host wallet')
+  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/')))
+
   // Exercise the actual game UI and host-authoritative action/snapshot path.
   const gamePages = pages
   await Promise.all(gamePages.map(page => page.goto('http://127.0.0.1:' + webPort + '/')))
+  await gamePages[0].locator('#team-mode').selectOption('4v4')
+  assert.equal(await gamePages[0].locator('#room-size').inputValue(),'8','4v4 setup should select eight seats')
+  assert.equal(await gamePages[0].locator('#room-size').isDisabled(),true,'4v4 setup should lock the room at eight seats')
   await gamePages[0].locator('#team-mode').selectOption('2v2')
+  assert.equal(await gamePages[0].locator('#room-size').inputValue(),'4','2v2 setup should select four seats')
   await gamePages[0].locator('#map-choice').selectOption('lowland')
   await gamePages[0].locator('#create-room').click()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'game UI host room was not created')
@@ -132,7 +174,7 @@ try {
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
   await waitFor(rejoinPage, () => document.querySelector('#network-status')?.textContent?.includes('席位 4'), 'returning player did not receive the current game snapshot')
 
-  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由、2v2 建房開戰、訪客研發／訓練同步、地圖同步、離席 AI 接手及回房還原成功')
+  console.log('V2 MULTI-RTC E2E PASS：八席 RTC 星狀連線、四席 2v2 開戰／指令同步／離席 AI 接手與回房還原成功')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

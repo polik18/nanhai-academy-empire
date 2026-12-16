@@ -53,7 +53,7 @@ wss.on('connection', ws => {
       if (msg.type === 'create') {
         if (clients.has(ws)) return
         const code = roomCode()
-        const capacity = msg.capacity === 4 ? 4 : 2
+        const capacity = [2, 4, 8].includes(msg.capacity) ? msg.capacity : 2
         rooms.set(code, { host: ws, guests: new Map(), capacity, created: now })
         clients.set(ws, { code, role: 'host' })
         send(ws, { type: 'created', code, capacity })

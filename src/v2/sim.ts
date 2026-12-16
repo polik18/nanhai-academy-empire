@@ -1,5 +1,5 @@
 export type Faction = 'jianguo' | 'guoyu' | 'shiyou'
-export type Team = 0 | 1 | 2 | 3
+export type Team = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
@@ -9,10 +9,10 @@ export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
 export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation'
 export type Landmass = { x: number; y: number; rx: number; ry: number }
-export const MAPS: Record<MapId, { name: string; seaY: number; coastWave: [number, number, number, number]; starts2: Point[]; starts4: Point[]; islands: Landmass[] }> = {
-  strait: { name: '海峽', seaY: 1010, coastWave: [80, .003, 24, .013], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}], islands: [] },
-  lowland: { name: '大陸', seaY: 1245, coastWave: [42, .002, 18, .009], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}], islands: [] },
-  isles: { name: '群島', seaY: 690, coastWave: [72, .004, 30, .013], starts2: [{x:320,y:315},{x:1880,y:315}], starts4: [{x:320,y:315},{x:1880,y:315},{x:320,y:1030},{x:1880,y:1030}], islands: [{x:350,y:330,rx:290,ry:255},{x:1850,y:330,rx:290,ry:255},{x:350,y:1050,rx:290,ry:255},{x:1850,y:1050,rx:290,ry:255}] }
+export const MAPS: Record<MapId, { name: string; seaY: number; coastWave: [number, number, number, number]; starts2: Point[]; starts4: Point[]; starts8: Point[]; islands: Landmass[] }> = {
+  strait: { name: '海峽', seaY: 1010, coastWave: [80, .003, 24, .013], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}], starts8: [{x:230,y:190},{x:1970,y:190},{x:230,y:410},{x:1970,y:410},{x:230,y:630},{x:1970,y:630},{x:230,y:850},{x:1970,y:850}], islands: [] },
+  lowland: { name: '大陸', seaY: 1245, coastWave: [42, .002, 18, .009], starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}], starts8: [{x:230,y:190},{x:1970,y:190},{x:230,y:410},{x:1970,y:410},{x:230,y:630},{x:1970,y:630},{x:230,y:850},{x:1970,y:850}], islands: [] },
+  isles: { name: '群島', seaY: 690, coastWave: [72, .004, 30, .013], starts2: [{x:320,y:315},{x:1880,y:315}], starts4: [{x:320,y:315},{x:1880,y:315},{x:320,y:1030},{x:1880,y:1030}], starts8: [{x:250,y:250},{x:450,y:430},{x:1750,y:250},{x:1950,y:430},{x:250,y:970},{x:450,y:1130},{x:1750,y:970},{x:1950,y:1130}], islands: [{x:350,y:330,rx:290,ry:255},{x:1850,y:330,rx:290,ry:255},{x:350,y:1050,rx:290,ry:255},{x:1850,y:1050,rx:290,ry:255}] }
 }
 export function coastlineAt(mapId: MapId, x: number) { const [a, f, b, g] = MAPS[mapId].coastWave; return MAPS[mapId].seaY + Math.sin(x * f) * a + Math.sin(x * g) * b }
 export function isLandAt(mapId: MapId, x: number, y: number) {
@@ -135,7 +135,7 @@ type GameSnapshot = {
   aiTeams: Team[]
   warnings: string[]
 }
-export type GameCheckpoint = { version: 8; hash: string; state: GameSnapshot }
+export type GameCheckpoint = { version: 9; hash: string; state: GameSnapshot }
 type ReplayCommand =
   | { kind: 'command'; x: number; y: number; team: Team; ids: number[] }
   | { kind: 'train'; unit: UnitType; team: Team }
@@ -199,7 +199,7 @@ export class RTSGame {
   private suppressReplayRecord = false
 
   constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait') {
-    const count = Math.max(2, Math.min(4, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
+    const count = Math.max(2, Math.min(8, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.mapId = mapId in MAPS ? mapId : 'strait'
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
@@ -208,7 +208,7 @@ export class RTSGame {
     this.technologies = Array.from({ length: count }, () => [])
     this.aiEnabled = aiEnabled
     this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team > 0 && team < count)
-    const starts = count === 2 ? MAPS[this.mapId].starts2 : MAPS[this.mapId].starts4
+    const starts = count === 2 ? MAPS[this.mapId].starts2 : count <= 4 ? MAPS[this.mapId].starts4 : MAPS[this.mapId].starts8
     for (let team = 0; team < count; team++) {
       const start = starts[team], direction = start.x < WORLD.width / 2 ? 1 : -1
       this.spawnBuilding(team as Team, 'hq', start.x, start.y, true)
@@ -263,7 +263,7 @@ export class RTSGame {
   }
   checkpoint(): GameCheckpoint {
     const state = this.snapshotState()
-    return { version: 8, hash: hashText(stableStringify(state)), state }
+    return { version: 9, hash: hashText(stableStringify(state)), state }
   }
   checkpointFor(team: Team): GameCheckpoint {
     const state = this.snapshotState()
@@ -279,14 +279,14 @@ export class RTSGame {
     state.selected = []
     state.aiEnabled = false
     state.aiTeams = []
-    return { version: 8, hash: hashText(stableStringify(state)), state }
+    return { version: 9, hash: hashText(stableStringify(state)), state }
   }
   restoreCheckpoint(value: unknown): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
-    if (checkpoint.version !== 8 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    if (checkpoint.version !== 9 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
-    if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 4 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
+    if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 8 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
     if (typeof state.mapId !== 'string' || !(state.mapId in MAPS)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
     if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !(tech in TECHNOLOGIES)))) return false
@@ -747,7 +747,7 @@ export function loadReplay(value: unknown): RTSGame | null {
   const initial = replay.initial as GameCheckpoint
   const state = (initial as any)?.state
   const factions = state?.factions
-  if (!state || !Number.isInteger(state.tick) || !Array.isArray(factions) || factions.length < 2 || factions.length > 4 || (replay.endTick as number) < state.tick) return null
+  if (!state || !Number.isInteger(state.tick) || !Array.isArray(factions) || factions.length < 2 || factions.length > 8 || (replay.endTick as number) < state.tick) return null
   const game = new RTSGame('jianguo')
   if (!game.restoreCheckpoint(initial)) return null
   let lastTick = (initial as any).state.tick as number

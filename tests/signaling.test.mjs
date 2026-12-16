@@ -102,3 +102,31 @@ test('signaling 支援四席 RTC 房間、peer 路由與離席補位，且滿房
   host.close()
   await hostLeft
 })
+
+test('signaling 支援八席房間、p7 訊息路由與離席席位重用', async t => {
+  const port=await freePort()
+  const child=spawn(process.execPath,['server/signaling.mjs'],{cwd:process.cwd(),env:{...process.env,PORT:String(port),HOST:'127.0.0.1'},stdio:'ignore'})
+  const sockets=[]
+  t.after(async()=>{for(const socket of sockets)socket.close();child.kill();await once(child,'exit').catch(()=>{})})
+  let healthy=false
+  for(let i=0;i<50;i++){try{healthy=(await fetch('http://127.0.0.1:'+port+'/health')).ok;if(healthy)break}catch{}await new Promise(resolve=>setTimeout(resolve,80))}
+  assert.equal(healthy,true,'signaling server should become healthy')
+  const host=new WebSocket('ws://127.0.0.1:'+port);sockets.push(host);await once(host,'open')
+  const createdWait=waitFor(host,msg=>msg.type==='created');host.send(JSON.stringify({type:'create',capacity:8}));const created=await createdWait
+  assert.equal(created.capacity,8)
+  const guests=[]
+  for(let seat=1;seat<=7;seat++){
+    const joinedAtHost=waitFor(host,msg=>msg.type==='peer-joined'&&msg.team===seat)
+    const guest=await openClient(port,{type:'join',code:created.code});sockets.push(guest)
+    const joined=await waitFor(guest,msg=>msg.type==='joined')
+    assert.equal(joined.peerId,'p'+seat);assert.equal(joined.capacity,8);assert.equal((await joinedAtHost).peerId,'p'+seat);guests.push(guest)
+  }
+  const rejected=await openClient(port,{type:'join',code:created.code});sockets.push(rejected)
+  assert.match((await waitFor(rejected,msg=>msg.type==='error')).message,/已滿/)
+  const offer=waitFor(guests[6],msg=>msg.type==='offer')
+  host.send(JSON.stringify({type:'offer',peerId:'p7',data:{type:'offer',sdp:'eight-seat'}}))
+  assert.equal((await offer).data.sdp,'eight-seat')
+  const left=waitFor(host,msg=>msg.type==='peer-left'&&msg.peerId==='p4');guests[3].close();await left
+  const rejoined=await openClient(port,{type:'join',code:created.code});sockets.push(rejoined)
+  assert.equal((await waitFor(rejoined,msg=>msg.type==='joined')).peerId,'p4')
+})

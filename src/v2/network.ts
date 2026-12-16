@@ -37,7 +37,7 @@ export class V2Multiplayer {
     return [...this.peers.values()].filter(peer => peer.channel?.readyState === 'open').length
   }
 
-  async create(capacity: 2 | 4 = 2) {
+  async create(capacity: 2 | 4 | 8 = 2) {
     await this.openSignal('host', '', capacity)
   }
 
@@ -106,7 +106,7 @@ export class V2Multiplayer {
         this.code = message.code || this.code
         this.capacity = message.capacity || this.capacity
         if (role === 'guest') {
-          const match = /^p([1-3])$/.exec(message.peerId || '')
+          const match = /^p([1-7])$/.exec(message.peerId || '')
           if (!match) throw new Error('訊號服務回傳了無效席位')
           this.team = Number(match[1])
         }

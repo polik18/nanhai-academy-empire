@@ -21,8 +21,8 @@ const audio=new GameAudio()
 let game:RTSGame|null=null
 let chosen:Faction='jianguo'
 let matchSize=2
-let teamMode:'ffa'|'2v2'='ffa'
-let roomCapacity:2|4=2
+let teamMode:'ffa'|'2v2'|'4v4'='ffa'
+let roomCapacity:2|4|8=2
 let chosenMap:MapId='strait'
 const network=new V2Multiplayer()
 let online=false,started=false,playerTeam:Team=0,hostHumans=new Map<string,Team>(),peerFactions=new Map<string,Faction>(),lastSync=0
@@ -45,10 +45,29 @@ const options=document.getElementById('faction-options')!
 for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className='faction-choice';b.dataset.faction=id;b.innerHTML=`<span class="faction-sigil" style="--faction:${f.color}">${id==='jianguo'?'盾':id==='guoyu'?'翼':'潮'}</span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;b.addEventListener('click',()=>{chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id))});options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
 document.getElementById('match-size')!.addEventListener('change',e=>{matchSize=Number((e.target as HTMLSelectElement).value)})
-document.getElementById('team-mode')!.addEventListener('change',e=>{teamMode=(e.target as HTMLSelectElement).value as 'ffa'|'2v2'})
+const teamModeSelect=document.getElementById('team-mode') as HTMLSelectElement
+teamModeSelect.append(new Option('4v4 聯盟','4v4'))
+const roomSizeSelect=document.createElement('select')
+roomSizeSelect.id='room-size'
+for(const count of [2,4,8] as const)roomSizeSelect.add(new Option(`${count} 席`,String(count)))
+const roomSizeLabel=document.createElement('label')
+roomSizeLabel.append('真人房間席位',roomSizeSelect)
+document.querySelector('.network-panel')!.prepend(roomSizeLabel)
+roomSizeSelect.addEventListener('change',()=>{roomCapacity=Number(roomSizeSelect.value) as 2|4|8})
+teamModeSelect.addEventListener('change',()=>{
+  teamMode=teamModeSelect.value as 'ffa'|'2v2'|'4v4'
+  if(teamMode==='2v2'||teamMode==='4v4'){
+    roomCapacity=teamMode==='2v2'?4:8
+    roomSizeSelect.value=String(roomCapacity)
+    roomSizeSelect.disabled=true
+  }else{
+    roomCapacity=Number(roomSizeSelect.value) as 2|4|8
+    roomSizeSelect.disabled=false
+  }
+})
 document.getElementById('map-choice')!.addEventListener('change',e=>{chosenMap=(e.target as HTMLSelectElement).value as MapId})
 
-function beginMatch(count:number,aiTeams:Team[]){const alliances=online&&teamMode==='2v2'&&count===4?[0,1,1,0]:Array.from({length:count},(_,team)=>team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap);started=true;paused=false;buildMode=null;renderer.buildGhost=null;const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀敵方主城取得勝利！`);updateHud()}
+function beginMatch(count:number,aiTeams:Team[]){const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap);started=true;paused=false;buildMode=null;renderer.buildGhost=null;const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);audio.unlock().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
 function start(){network.close();hostHumans.clear();peerFactions.clear();online=false;started=false;playerTeam=0;document.getElementById('start-online')!.classList.add('hidden');beginMatch(matchSize,Array.from({length:matchSize-1},(_,i)=>i+1) as Team[])}
 function status(message:string){const el=document.getElementById('network-status');if(el)el.textContent=message}
 function act(action:Record<string,unknown>){if(!game)return;if(online&&network.role==='guest')network.send({type:'action',action});else if(online&&network.role==='host')return;else if(action.kind==='command')game.command(Number(action.x),Number(action.y),playerTeam,action.ids as number[]);else if(action.kind==='train')game.train(action.unit as UnitType,playerTeam);else if(action.kind==='advance')game.advance(playerTeam);else if(action.kind==='build')game.build(action.building as BuildingType,Number(action.x),Number(action.y),playerTeam,action.ids as number[])}
@@ -77,7 +96,7 @@ network.onPacket=(packet,peerId)=>{
   else if(p.type==='snapshot'&&p.state&&game){const selected=[...game.selected];game.restoreCheckpoint(p.state);game.selected=new Set(selected.filter(id=>game!.units.some(u=>u.id===id)||game!.buildings.some(b=>b.id===id)));updateHud()}
 }
 document.getElementById('play')!.addEventListener('click',start)
-document.getElementById('create-room')!.addEventListener('click',async()=>{try{online=true;playerTeam=0;roomCapacity=(teamMode==='2v2'?4:matchSize) as 2|4;await network.create(roomCapacity);status(`房間代碼：${network.code} · 分享代碼給朋友`);const button=document.getElementById('start-online')!;button.classList.remove('hidden');button.onclick=()=>{if(started)return;const aiTeams=Array.from({length:roomCapacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team));beginMatch(roomCapacity,aiTeams as Team[]);hostHumans.forEach((team,peerId)=>{game!.setFaction(team,peerFactions.get(peerId)??chosen);network.send({type:'start',state:game!.checkpointFor(team)},peerId)});status('戰局開始；房主負責模擬與同步');document.getElementById('intro')!.classList.add('hidden')}}catch(error){online=false;status(String(error))}})
+document.getElementById('create-room')!.addEventListener('click',async()=>{try{online=true;playerTeam=0;await network.create(roomCapacity);status(`房間代碼：${network.code} · 分享代碼給朋友`);const button=document.getElementById('start-online')!;button.classList.remove('hidden');button.onclick=()=>{if(started)return;const aiTeams=Array.from({length:roomCapacity-1},(_,i)=>i+1).filter(t=>![...hostHumans.values()].includes(t as Team));beginMatch(roomCapacity,aiTeams as Team[]);hostHumans.forEach((team,peerId)=>{game!.setFaction(team,peerFactions.get(peerId)??chosen);network.send({type:'start',state:game!.checkpointFor(team)},peerId)});status('戰局開始；房主負責模擬與同步');document.getElementById('intro')!.classList.add('hidden')}}catch(error){online=false;status(String(error))}})
 document.getElementById('join-room')!.addEventListener('click',async()=>{const code=(document.getElementById('room-code') as HTMLInputElement).value;try{online=true;await network.join(code);playerTeam=network.team as Team;status(`已加入房間 ${network.code}，席位 ${playerTeam+1}；等待房主開戰`)}catch(error){online=false;status(String(error))}})
 document.getElementById('reconnect')!.addEventListener('click',async()=>{const code=network.code;if(!code){status('找不到房間代碼，請回到主畫面重新加入');return}const button=document.getElementById('reconnect') as HTMLButtonElement;button.disabled=true;status('正在重新連線並取得最新戰局…');try{await network.join(code);playerTeam=network.team as Team;online=true;status(`已重新連線至房間 ${network.code}，正在還原席位 ${playerTeam+1}`)}catch(error){status('重新連線失敗：'+String(error));button.classList.remove('hidden')}finally{button.disabled=false}})
 document.getElementById('again')!.addEventListener('click',()=>{network.close();hostHumans.clear();peerFactions.clear();online=false;started=false;document.getElementById('start-online')!.classList.add('hidden');document.getElementById('intro')!.classList.remove('hidden');document.getElementById('result')!.classList.add('hidden')})
@@ -86,7 +105,7 @@ document.getElementById('fullscreen')!.addEventListener('click',()=>{if(document
 document.getElementById('menu-button')!.addEventListener('click',()=>{paused=true;document.getElementById('pause')!.classList.remove('hidden')})
 document.getElementById('resume')!.addEventListener('click',()=>{paused=false;document.getElementById('pause')!.classList.add('hidden')})
 document.getElementById('surrender')!.addEventListener('click',()=>{if(!game||replayMode)return;if(online&&network.role==='guest')act({kind:'surrender'});else game.surrender(playerTeam);paused=false;document.getElementById('pause')!.classList.add('hidden');toast(online&&teamMode==='2v2'?'已提交聯盟投降':'已提交投降')})
-const CHECKPOINT_KEY='nanhai-v2-checkpoint-v8'
+const CHECKPOINT_KEY='nanhai-v2-checkpoint-v9'
 document.getElementById('save-checkpoint')!.addEventListener('click',()=>{
   if(!game)return
   try{localStorage.setItem(CHECKPOINT_KEY,JSON.stringify(game.checkpoint()));toast('戰局已儲存在此裝置')}
