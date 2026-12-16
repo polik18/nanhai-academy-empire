@@ -6,11 +6,33 @@ export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
 
 type Peer = { connection: RTCPeerConnection; channel: RTCDataChannel | null; candidates: RTCIceCandidateInit[]; closing: boolean }
 
-function iceServers(): RTCIceServer[] {
-  try {
-    const configured = JSON.parse(import.meta.env.VITE_ICE_SERVERS || '[]') as RTCIceServer[]
-    return configured.length ? configured : [{ urls: 'stun:stun.l.google.com:19302' }]
-  } catch { return [{ urls: 'stun:stun.l.google.com:19302' }] }
+export function resolveRtcConfiguration(rawServers: string, policy = 'all'): RTCConfiguration {
+  let configured: unknown
+  try { configured = JSON.parse(rawServers) } catch {
+    throw new Error('ICE 伺服器設定格式錯誤；VITE_ICE_SERVERS 必須是 JSON 陣列')
+  }
+  if (!Array.isArray(configured)) throw new Error('ICE 伺服器設定格式錯誤；VITE_ICE_SERVERS 必須是 JSON 陣列')
+  const servers = configured as RTCIceServer[]
+  for (const [index, server] of servers.entries()) {
+    const urls = typeof server?.urls === 'string' ? [server.urls] : server?.urls
+    if (!Array.isArray(urls) || urls.length === 0 || urls.some(url => typeof url !== 'string' || !/^(stun|stuns|turn|turns):/i.test(url))) {
+      throw new Error(`ICE 伺服器設定無效：第 ${index + 1} 項缺少有效的 STUN/TURN URL`)
+    }
+    if (urls.some(url => /^turns?:/i.test(url)) && (!server.username || !server.credential)) {
+      throw new Error(`ICE 伺服器設定無效：第 ${index + 1} 項 TURN 需要 username 與 credential`)
+    }
+  }
+  const hasTurn = servers.some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls).some(url => /^turns?:/i.test(url)))
+  if (policy !== 'all' && policy !== 'relay') throw new Error('ICE 傳輸模式無效；VITE_ICE_TRANSPORT_POLICY 僅接受 all 或 relay')
+  if (policy === 'relay' && !hasTurn) throw new Error('目前設定為 TURN 中繼測試，但沒有設定 TURN 伺服器；請設定 VITE_ICE_SERVERS')
+  return {
+    iceServers: servers.length ? servers : [{ urls: 'stun:stun.l.google.com:19302' }],
+    iceTransportPolicy: policy
+  }
+}
+
+function rtcConfiguration(): RTCConfiguration {
+  return resolveRtcConfiguration(import.meta.env.VITE_ICE_SERVERS || '[]', import.meta.env.VITE_ICE_TRANSPORT_POLICY || 'all')
 }
 
 function signalUrl() {
@@ -153,7 +175,7 @@ export class V2Multiplayer {
       }
       socket.onopen = () => {
         void (async () => {
-          const peer = new RTCPeerConnection({ iceServers: iceServers() })
+          const peer = new RTCPeerConnection(rtcConfiguration())
           const channel = peer.createDataChannel('nanhai-authority', { ordered: true })
           this.authorityPeerConnection = peer
           this.authorityChannel = channel
@@ -406,7 +428,7 @@ export class V2Multiplayer {
   private ensurePeer(peerId: string): Peer {
     const existing = this.peers.get(peerId)
     if (existing) return existing
-    const connection = new RTCPeerConnection({ iceServers: iceServers() })
+    const connection = new RTCPeerConnection(rtcConfiguration())
     const peer: Peer = { connection, channel: null, candidates: [], closing: false }
     this.peers.set(peerId, peer)
     connection.onicecandidate = event => {

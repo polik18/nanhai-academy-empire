@@ -51,8 +51,18 @@ try {
     const page = await context.newPage()
     page.on('pageerror', error => { throw error })
     await page.goto('http://127.0.0.1:' + webPort + '/')
-    await page.evaluate(async () => {
-      const { V2Multiplayer } = await import('/src/v2/network.ts')
+    await page.evaluate(async checkIceConfig => {
+      const { V2Multiplayer, resolveRtcConfiguration } = await import('/src/v2/network.ts')
+      if (checkIceConfig) {
+        const collectError = fn => { try { fn(); return '' } catch (error) { return error.message } }
+        window.__iceConfigChecks = {
+          defaultPolicy: resolveRtcConfiguration('[]').iceTransportPolicy,
+          relayPolicy: resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478","username":"test","credential":"test"}]', 'relay').iceTransportPolicy,
+          malformed: collectError(() => resolveRtcConfiguration('{')),
+          relayWithoutTurn: collectError(() => resolveRtcConfiguration('[]', 'relay')),
+          missingTurnCredentials: collectError(() => resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478"}]'))
+        }
+      }
       const state = { ready: [], joined: [], left: [], messages: [] }
       const network = new V2Multiplayer()
       network.onReady = peerId => state.ready.push(peerId)
@@ -61,9 +71,16 @@ try {
       network.onPacket = (packet, peerId) => state.messages.push({ packet, peerId })
       window.__v2State = state
       window.__v2Network = network
-    })
+    }, i === 0)
     pages.push(page)
   }
+
+  const iceChecks = await pages[0].evaluate(() => window.__iceConfigChecks)
+  assert.equal(iceChecks.defaultPolicy, 'all')
+  assert.equal(iceChecks.relayPolicy, 'relay')
+  assert.match(iceChecks.malformed, /JSON 陣列/)
+  assert.match(iceChecks.relayWithoutTurn, /沒有設定 TURN/)
+  assert.match(iceChecks.missingTurnCredentials, /username 與 credential/)
 
   const host = pages[0]
   await host.evaluate(() => window.__v2Network.create(4))

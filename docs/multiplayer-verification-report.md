@@ -2,6 +2,13 @@
 
 Date: 2026-12-16
 
+## ICE configuration diagnostics
+
+- `VITE_ICE_SERVERS` is validated at runtime; malformed server lists and TURN URLs without credentials now produce specific configuration errors instead of silently falling back to public STUN.
+- `VITE_ICE_TRANSPORT_POLICY=relay` forces TURN-only candidate selection and reports a clear error when TURN is not configured. Browser checks cover default `all`, valid `relay`, malformed JSON, missing TURN, and missing credentials.
+- Local verification: `npm run build` and `npm run test:v2-network-e2e` passed. The network E2E also passed eight-seat RTC mesh, action delivery, disconnect AI takeover, and seat reclaim.
+- This validates configuration handling only. No TURN service or credentials are configured, so successful relay connectivity and UDP-restricted NAT remain unverified.
+
 ## Public signaling service
 
 - Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev`; `/health` returned HTTP 200.
