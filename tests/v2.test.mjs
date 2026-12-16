@@ -29,11 +29,29 @@ test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
   assert.equal(g.train('aircraft'), false)
 })
 
-test('工人採集五資源，燃料井在陸地可到達', () => {
-  const g = new RTSGame('guoyu')
+test('採集物必須運回主城才入帳，火器紀前不可採集燃料', () => {
+  const g = new RTSGame('guoyu', 'jianguo', false)
   g.select(330, 680)
+  const wood = g.wallets[0].wood
+  g.command(470, 320)
+  for (let i = 0; i < 140; i++) g.update(.05)
+  const worker = g.units.find(u => u.team === 0 && u.type === 'worker' && u.carrying > 0)
+  assert.ok(worker, '工人應在資源點裝載資源')
+  assert.equal(g.wallets[0].wood, wood, '尚未運回時資源不可入帳')
+  for (let i = 0; i < 400; i++) g.update(.05)
+  assert.ok(g.wallets[0].wood > wood)
+  assert.ok(worker.carrying < 50)
+
+  g.selected = new Set([worker.id])
   g.command(630, 940)
-  for (let i = 0; i < 280; i++) g.update(.05)
+  for (let i = 0; i < 500; i++) g.update(.05)
+  assert.equal(g.wallets[0].fuel, 0)
+  assert.equal(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount, 650)
+
+  g.era[0] = 2
+  g.selected = new Set([worker.id])
+  g.command(630, 940)
+  for (let i = 0; i < 600; i++) g.update(.05)
   assert.ok(g.wallets[0].fuel > 0)
   assert.ok(g.nodes.find(n => n.type === 'fuel' && n.x === 630).amount < 650)
 })
@@ -48,4 +66,28 @@ test('領土建造與主城殲滅勝利，不存在旗台計時勝利', () => {
   g.buildings.find(b => b.team === 1 && b.type === 'hq').hp = 0
   g.update(.05)
   assert.equal(g.winner, 0)
+})
+
+test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
+  const source = new RTSGame('guoyu', 'shiyou')
+  source.select(330, 680)
+  source.command(630, 940)
+  for (let i = 0; i < 80; i++) source.update(.05)
+  const saved = JSON.parse(JSON.stringify(source.checkpoint()))
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(saved), true)
+  assert.equal(restored.stateHash(), source.stateHash())
+
+  const before = restored.stateHash()
+  saved.state.wallets[0].food += 1
+  assert.equal(restored.restoreCheckpoint(saved), false)
+  assert.equal(restored.stateHash(), before)
+})
+
+test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {
+  const g = new RTSGame('jianguo')
+  assert.equal(g.isVisible(0, { x: 1935, y: 730 }), false)
+  g.units.find(u => u.team === 0 && u.type === 'worker').x = 1800
+  g.units.find(u => u.team === 0 && u.type === 'worker').y = 730
+  assert.equal(g.isVisible(0, { x: 1935, y: 730 }), true)
 })

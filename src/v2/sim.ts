@@ -41,12 +41,12 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 }
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 })]
-export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number }
+export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }> }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number }
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build'; time: number; maxTime: number; color: string; size: number }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
-export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win'; x?: number; y?: number; team?: Team }
+export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win'; x?: number; y?: number; team?: Team; message?: string }
 type GameSnapshot = {
   factions: [Faction, Faction]
   era: [number, number]
@@ -66,7 +66,7 @@ type GameSnapshot = {
   aiEnabled: boolean
   warnings: string[]
 }
-export type GameCheckpoint = { version: 1; hash: string; state: GameSnapshot }
+export type GameCheckpoint = { version: 2; hash: string; state: GameSnapshot }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -75,7 +75,7 @@ function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>
-    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
+    return `{${Object.keys(record).filter(key => record[key] !== undefined).sort().map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
   }
   return JSON.stringify(value) ?? 'null'
 }
@@ -140,12 +140,12 @@ export class RTSGame {
   }
   checkpoint(): GameCheckpoint {
     const state = this.snapshotState()
-    return { version: 1, hash: hashText(stableStringify(state)), state }
+    return { version: 2, hash: hashText(stableStringify(state)), state }
   }
   restoreCheckpoint(value: unknown): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
-    if (checkpoint.version !== 1 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    if (checkpoint.version !== 2 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
     if (!Array.isArray(state.factions) || state.factions.length !== 2 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
     if (!Array.isArray(state.era) || state.era.length !== 2 || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
@@ -179,12 +179,25 @@ export class RTSGame {
   stateHash() {
     return hashText(stableStringify(this.snapshotState()))
   }
+  isVisible(team: Team, point: Point) {
+    for (const unit of this.units) {
+      if (unit.team !== team) continue
+      const radius = unit.type === 'aircraft' ? 360 : unit.type === 'archer' ? 260 : unit.type === 'warship' ? 280 : unit.type === 'worker' ? 190 : 220
+      if (D(unit, point) <= radius) return true
+    }
+    for (const building of this.buildings) {
+      if (building.team !== team || building.progress < 1) continue
+      const radius = building.type === 'hq' ? 380 : building.type === 'outpost' ? 300 : building.type === 'tower' ? 260 : 160
+      if (D(building, point) <= radius) return true
+    }
+    return false
+  }
   private faction(team: Team) { return FACTIONS[this.factions[team]] }
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
   drainEvents() { const e = this.events; this.events = []; return e }
   private spawnUnit(team: Team, type: UnitType, x: number, y: number) {
     const stat = UNIT[type], hp = stat.hp * this.faction(team).armor
-    const unit: UnitState = { id: this.id++, type, team, x, y, hp, maxHp: hp, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0 }
+    const unit: UnitState = { id: this.id++, type, team, x, y, hp, maxHp: hp, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null }
     this.units.push(unit); return unit
   }
   private spawnBuilding(team: Team, type: BuildingType, x: number, y: number, ready = false) {
@@ -197,7 +210,7 @@ export class RTSGame {
   populationCap(team: Team) { return 14 + this.buildings.filter(b => b.team === team && b.progress >= 1 && b.type === 'house').length * 8 + this.buildings.filter(b => b.team === team && b.progress >= 1 && b.type === 'hq').length * 6 }
   canAfford(team: Team, wallet: Wallet) { return (Object.keys(wallet) as Resource[]).every(k => this.wallets[team][k] >= wallet[k]) }
   private pay(team: Team, wallet: Wallet) { if (!this.canAfford(team,wallet)) return false; for(const k of Object.keys(wallet) as Resource[]) this.wallets[team][k]-=wallet[k]; return true }
-  private alertOnce(key: string) { if (!this.warnings.has(key)) { this.warnings.add(key); this.emit('warning') } }
+  private alertOnce(key: string, message?: string) { if (!this.warnings.has(key)) { this.warnings.add(key); this.events.push({ type: 'warning', message }) } }
   advance(team: Team = 0) {
     if (this.era[team] >= 3 || this.winner !== null) return false
     const next = this.era[team] + 1
@@ -280,11 +293,31 @@ export class RTSGame {
     }
     for(const u of this.units){
       const stat=UNIT[u.type];u.attackTimer=Math.max(0,u.attackTimer-dt)
-      const node=this.nodes.find(n=>n.id===u.harvestId&&n.amount>0)
+      const node=this.nodes.find(n=>n.id===u.harvestId&&n.amount>0&&(n.type!=='fuel'||this.era[u.team]>=2))
+      if(u.type==='worker'&&(u.carrying>=50||u.carrying>0&&(!node||u.carryResource!==node.type))){
+        const depot=this.buildings.filter(b=>b.team===u.team&&b.progress>=1&&(b.type==='hq'||b.type==='outpost')).sort((a,b)=>D(u,a)-D(u,b))[0]
+        if(depot&&this.move(u,depot,dt,BUILDING[depot.type].radius+12)){
+          if(u.carryResource)this.wallets[u.team][u.carryResource]+=u.carrying
+          u.carrying=0;u.carryResource=null
+        }
+        continue
+      }
+      if(u.type==='worker'&&this.nodes.some(n=>n.id===u.harvestId&&n.type==='fuel'&&n.amount>0&&this.era[u.team]<2)){
+        this.alertOnce('fuel-locked','燃料須進入火器紀後才能採集');u.harvestId=null;continue
+      }
       if(node){if(u.type==='worker'&&this.move(u,node,dt,31)){
-        const amount=Math.min(node.amount,17*dt*this.faction(u.team).gather)
-        node.amount-=amount;this.wallets[u.team][node.type]+=amount
+        u.carryResource=node.type
+        const amount=Math.min(node.amount,17*dt*this.faction(u.team).gather,50-u.carrying)
+        node.amount-=amount;u.carrying+=amount
       }continue}
+      if(u.type==='worker'&&u.carrying>0){
+        const depot=this.buildings.filter(b=>b.team===u.team&&b.progress>=1&&(b.type==='hq'||b.type==='outpost')).sort((a,b)=>D(u,a)-D(u,b))[0]
+        if(depot&&this.move(u,depot,dt,BUILDING[depot.type].radius+12)){
+          if(u.carryResource)this.wallets[u.team][u.carryResource]+=u.carrying
+          u.carrying=0;u.carryResource=null
+        }
+        continue
+      }
       if(u.harvestId)u.harvestId=null
       const target=this.units.find(v=>v.id===u.targetId&&v.team!==u.team)??this.buildings.find(v=>v.id===u.targetId&&v.team!==u.team)
       if(target){const gap=stat.range+('progress'in target?BUILDING[target.type].radius*.5:0)
