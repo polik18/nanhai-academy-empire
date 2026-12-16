@@ -696,6 +696,28 @@ test('戰局重播可從初始 checkpoint 重演玩家指令並核對最終狀�
   assert.equal(loadReplay({ ...data, actions: [{ kind: 'surrender', team: 9, tick: 0 }] }), null)
 })
 
+test('單人重播可反覆跳轉，並在跳至結尾後重新驗證狀態雜湊', () => {
+  const source = new RTSGame('guoyu', 'jianguo', false)
+  source.train('infantry', 0)
+  const worker = source.units.find(u => u.team === 0 && u.type === 'worker')
+  const node = source.nodes.find(n => n.type === 'wood')
+  source.select(worker.x, worker.y, false, 0)
+  source.command(node.x, node.y, 0, [worker.id])
+  for (let i = 0; i < 160; i++) { source.update(.05); source.drainEvents() }
+  const playback = loadReplay(source.replayData())
+  assert.ok(playback)
+  assert.equal(playback.seekReplay(80), true)
+  assert.equal(playback.tick, 80)
+  const at80 = playback.stateHash()
+  assert.equal(playback.seekReplay(25), true)
+  assert.equal(playback.tick, 25)
+  assert.equal(playback.seekReplay(80), true)
+  assert.equal(playback.stateHash(), at80)
+  assert.equal(playback.seekReplay(160), true)
+  assert.equal(playback.replayComplete, true)
+  assert.equal(playback.replayVerified, true)
+})
+
 test('AI 自動採集、升時代與訓練指令可在重播中重現', () => {
   const source = new RTSGame('jianguo', 'guoyu', true)
   for (let i = 0; i < 180; i++) { source.update(.05); source.drainEvents() }

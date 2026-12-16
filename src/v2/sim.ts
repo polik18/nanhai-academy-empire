@@ -284,8 +284,11 @@ export class RTSGame {
   private replayStart: GameCheckpoint | null = null
   private replayActions: ReplayAction[] = []
   private replayPlayback: { actions: ReplayAction[]; index: number; endTick: number; finalHash: string } | null = null
+  private replaySource: { initial: GameCheckpoint; actions: ReplayAction[]; endTick: number; finalHash: string } | null = null
   replayComplete = false
   replayVerified: boolean | null = null
+  get replayEndTick() { return this.replayPlayback?.endTick ?? this.replaySource?.endTick ?? this.tick }
+  get replayStartTick() { return this.replaySource?.initial.state.tick ?? this.replayStart?.state.tick ?? 0 }
   private pendingReplayHash: string | null = null
   private runningAi = false
   private suppressReplayRecord = false
@@ -346,11 +349,33 @@ export class RTSGame {
   private replayHash() { const state = this.snapshotState(); state.selected = []; return hashText(stableStringify(state)) }
   beginReplay(actions: ReplayAction[], endTick: number, finalHash: string) {
     this.replayActions = []
-    this.replayPlayback = { actions: structuredClone(actions), index: 0, endTick, finalHash }
+    const copy = structuredClone(actions)
+    this.replaySource = { initial: structuredClone(this.replayStart ?? this.checkpoint()), actions: copy, endTick, finalHash }
+    this.replayPlayback = { actions: copy, index: 0, endTick, finalHash }
     this.suppressReplayRecord = true
     this.replayComplete = false
     this.replayVerified = null
     this.pendingReplayHash = null
+  }
+  seekReplay(targetTick: number) {
+    const source = this.replaySource
+    if (!source || !Number.isFinite(targetTick)) return false
+    const target = clamp(Math.trunc(targetTick), source.initial.state.tick, source.endTick)
+    if (!this.restoreCheckpoint(source.initial, true)) return false
+    this.replaySource = source
+    this.beginReplay(source.actions, source.endTick, source.finalHash)
+    this.replaySource = source
+    let steps = 0
+    while (this.tick < target && !this.replayComplete && this.winner === null && !this.draw && steps < source.endTick - source.initial.state.tick + 1) {
+      this.update(.05)
+      this.drainEvents()
+      steps++
+    }
+    if (this.tick >= source.endTick && !this.replayComplete) {
+      this.update(.05)
+      this.drainEvents()
+    }
+    return true
   }
   private snapshotState(): GameSnapshot {
     const state: GameSnapshot = {
@@ -383,7 +408,7 @@ export class RTSGame {
     state.aiTeams = []
     return { version: 9, hash: hashText(stableStringify(state)), state }
   }
-  restoreCheckpoint(value: unknown): boolean {
+  restoreCheckpoint(value: unknown, preserveReplaySource = false): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
     if (checkpoint.version !== 9 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
@@ -430,6 +455,7 @@ export class RTSGame {
     this.warnings = new Set(state.warnings)
     const valid = this.stateHash() === checkpoint.hash
     if (valid) {
+      if (!preserveReplaySource) this.replaySource = null
       this.replayStart = structuredClone(checkpoint as GameCheckpoint)
       this.replayActions = []
       this.replayPlayback = null
