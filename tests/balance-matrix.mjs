@@ -30,4 +30,4 @@ console.log(`未決／平局：${results.filter(result => result.winner === null
 console.log(`終局時間範圍：${Math.min(...results.map(result => result.minutes))}–${Math.max(...results.map(result => result.minutes))} 分鐘`)
 for (const result of results) console.log(`${mapNames[result.map]}｜${factionNames[result.first]} vs ${factionNames[result.second]}｜${result.winner ? factionNames[result.winner] : result.draw ? '平局' : '未決'}｜${result.minutes} 分鐘`)
 
-if (results.some(result => result.winner === null)) process.exitCode = 1
+if (results.some(result => result.winner === null && !result.draw)) process.exitCode = 1
