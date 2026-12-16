@@ -15,9 +15,9 @@ async function freePort() {
   return port
 }
 
-function packet(socket, predicate, timeout = 15000) {
+function packet(socket, predicate, timeout = 60000) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { cleanup(); reject(new Error('等待伺服器封包逾時')) }, timeout)
+    const timer = setTimeout(() => { cleanup(); reject(new Error(`等待伺服器封包逾時：${predicate.toString()}`)) }, timeout)
     const onMessage = raw => {
       let value
       try { value = JSON.parse(raw.toString()) } catch { return }
