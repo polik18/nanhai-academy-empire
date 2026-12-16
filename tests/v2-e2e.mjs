@@ -55,7 +55,7 @@ try {
   await page.locator('#match-size').selectOption('4')
   await page.locator('#map-choice').selectOption('isles')
   await page.locator('#play').click()
-  await page.locator('#battle-info').filter({ hasText: '地圖 南岸' }).waitFor()
+  await page.locator('#battle-info').filter({ hasText: '地圖 群島' }).waitFor()
   await page.locator('#battle-info').filter({ hasText: '敵方 18' }).waitFor()
   await mkdir('test-results', { recursive: true })
   await page.screenshot({ path: 'test-results/v2-screen.png', fullPage: true })

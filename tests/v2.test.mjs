@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -41,6 +41,40 @@ test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', 
   assert.equal(restored.units.filter(unit => boardedIds.includes(unit.id) && unit.embarkedOn === null).length, TRANSPORT_CAPACITY)
   const restoredShip = restored.units.find(unit => unit.id === ship.id)
   assert.ok(restoredShip)
+})
+
+test('群島地圖的運輸船能從島岸接兵並在島上卸載', () => {
+  const g = new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  assert.ok(g.nodes.every(node=>isLandAt('isles',node.x,node.y)),'群島資源都應配置在可登陸的島上')
+  const center={x:350,y:330}, sea=coastalPoint('isles',center,'sea',45), shore=coastalPoint('isles',center,'land',55)
+  const dock=coastalPoint('isles',center,'land',0),builder=g.units.find(unit=>unit.team===0&&unit.type==='worker')
+  assert.equal(g.build('dock',dock.x,dock.y,0,[builder.id]),true,'港口應能建在島嶼岸邊')
+  const ship=g.spawnUnit(0,'transport',sea.x,sea.y),worker=g.spawnUnit(0,'worker',shore.x,shore.y)
+  g.command(ship.x,ship.y,0,[worker.id])
+  for(let i=0;i<30;i++)g.update(.05)
+  assert.equal(worker.embarkedOn,ship.id,'陸軍應能在離島海岸登船')
+  const landing={x:center.x,y:center.y+170}
+  assert.ok(isLandAt('isles',landing.x,landing.y))
+  g.command(landing.x,landing.y,0,[ship.id])
+  assert.equal(worker.embarkedOn,null,'登陸點應落在群島陸地上')
+  assert.ok(isLandAt('isles',worker.x,worker.y))
+  g.command(700,620,0,[ship.id])
+  for(let i=0;i<80;i++)g.update(.05)
+  assert.ok(!isLandAt('isles',ship.x,ship.y)&&ship.y<690,'北側島礁附近的水道不可被舊式水平海岸線截斷')
+})
+
+test('群島地圖的 AI 會把陸軍建築部署在島上並把港口放到岸邊', () => {
+  const g = new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  g.aiEnabled=true;g.aiTeams=[1];g.aiClock=3.95;g.time=300;g.era[1]=3
+  g.wallets[1]={food:5000,wood:5000,stone:5000,metal:5000,fuel:5000}
+  g.update(.05)
+  const aiBuildings=g.buildings.filter(building=>building.team===1)
+  assert.ok(aiBuildings.some(building=>building.type==='dock'))
+  assert.ok(aiBuildings.some(building=>building.type==='airfield'))
+  for(const building of aiBuildings){
+    if(building.type==='dock')assert.ok(coastDistance('isles',building.x,building.y)<1,'港口應沿島岸建造')
+    else assert.ok(isLandAt('isles',building.x,building.y),`${building.type} 不可落在海上`)
+  }
 })
 
 test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸船', () => {
@@ -160,7 +194,7 @@ test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {
 test('V2 checkpoint 保存並還原不同地圖預設', () => {
   const g = new RTSGame('guoyu', 'jianguo', false, 4, [], undefined, 'isles')
   assert.equal(g.mapId, 'isles')
-  assert.equal(g.buildings.filter(b => b.type === 'hq').every(b => b.y < 690), true)
+  assert.equal(g.buildings.filter(b => b.type === 'hq').every(b => isLandAt('isles',b.x,b.y)), true)
   const restored = new RTSGame('jianguo')
   assert.equal(restored.restoreCheckpoint(JSON.parse(JSON.stringify(g.checkpoint()))), true)
   assert.equal(restored.mapId, 'isles')
@@ -172,12 +206,12 @@ test('三張地圖的海岸線、陸地邊界、港口與海軍航道使用一�
   assert.notEqual(coastlineAt('strait', 1100), coastlineAt('isles', 1100))
   for (const mapId of ['strait', 'lowland', 'isles']) {
     const g = new RTSGame('guoyu', 'jianguo', false, 2, [], undefined, mapId)
-    for (const hq of g.buildings.filter(b => b.type === 'hq')) assert.ok(hq.y < coastlineAt(mapId, hq.x) - 37)
+    for (const hq of g.buildings.filter(b => b.type === 'hq')) assert.ok(isLandAt(mapId,hq.x,hq.y), `${mapId}: HQ is not on land`)
     const worker = g.units.find(u => u.team === 0 && u.type === 'worker')
-    const targetX = 1100
-    g.command(targetX, coastlineAt(mapId, targetX) + 260, 0, [worker.id])
+    const target = mapId==='isles'?{x:1100,y:700}:{x:1100,y:coastlineAt(mapId,1100)+260}
+    g.command(target.x,target.y,0,[worker.id])
     for (let i = 0; i < 360; i++) g.update(.1)
-    assert.ok(worker.y <= coastlineAt(mapId, worker.x) - 37 + .01, `${mapId}: land unit crossed the coast`)
+    assert.ok(isLandAt(mapId,worker.x,worker.y)&&coastDistance(mapId,worker.x,worker.y)>=36.9, `${mapId}: land unit crossed the coast`)
     g.era[0] = 2
     const dockX = 500, dockId = 9000
     g.buildings.push({ id: dockId, type: 'dock', team: 0, x: dockX, y: coastlineAt(mapId, dockX), hp: 390, maxHp: 390, progress: 1, queue: [] })
@@ -185,11 +219,11 @@ test('三張地圖的海岸線、陸地邊界、港口與海軍航道使用一�
     for (let i = 0; i < 181; i++) g.update(.05)
     const warship = g.units.find(u => u.team === 0 && u.type === 'warship')
     assert.ok(warship, `${mapId}: dock did not launch a warship`)
-    assert.ok(warship.y >= coastlineAt(mapId, warship.x) + 35, `${mapId}: ship spawned on land`)
-    const shipTargetX = 1600
-    g.command(shipTargetX, coastlineAt(mapId, shipTargetX) + 220, 0, [warship.id])
+    assert.ok(!isLandAt(mapId,warship.x,warship.y)&&coastDistance(mapId,warship.x,warship.y)>=34.9, `${mapId}: ship spawned on land`)
+    const shipTarget=mapId==='isles'?{x:1100,y:700}:{x:1600,y:coastlineAt(mapId,1600)+220}
+    g.command(shipTarget.x,shipTarget.y,0,[warship.id])
     for (let i = 0; i < 360; i++) g.update(.1)
-    assert.ok(warship.y >= coastlineAt(mapId, warship.x) + 35 - .01, `${mapId}: ship crossed onto land`)
+    assert.ok(!isLandAt(mapId,warship.x,warship.y)&&coastDistance(mapId,warship.x,warship.y)>=34.9, `${mapId}: ship crossed onto land`)
   }
 })
 
