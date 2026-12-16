@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node、Cloudflare Worker 的 8 席權威對戰，以及兩台實體設備的區網 2v2 均有 E2E 驗收；本機 Cloudflare Worker 的 5 分鐘 20 次斷線重連 soak 亦通過。公開 GitHub Pages 已連接 Cloudflare 權威對戰服務；跨 NAT／TURN、長時間公網壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node、Cloudflare Worker 的 8 席權威對戰，以及兩台實體設備的區網 2v2 均有 E2E 驗收；本機與公開 Cloudflare Worker 的 5 分鐘 20 次斷線重連 soak 均通過。公開 GitHub Pages 已連接 Cloudflare 權威對戰服務；跨 NAT／TURN、多小時公網壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
 
 ## 執行
 
@@ -66,8 +66,8 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] Cloudflare Durable Object 公開權威伺服器部署、GitHub Pages 串接與 8 席 4v4 E2E
 - [x] 兩台實體設備區網 2v2、ICE 連線與 DataChannel 封包驗收
 - [ ] 跨 NAT／外網與 TURN 中繼驗收
-- [x] 本機 Cloudflare Worker 5 分鐘 8 席 soak：20 次原席重連、tick／資源隔離／對局存續驗收
-- [ ] 長時間公網連線、跨 NAT／TURN 與封包遺失壓測
+- [x] 本機及公開 Cloudflare Worker 各完成 5 分鐘 8 席 soak：各 20 次原席重連、tick／資源隔離／對局存續驗收
+- [ ] 多小時公網連線、跨 NAT／TURN 與封包遺失壓測
 - [x] 基礎五項科技、陸海空兵種軟性相剋與防空塔規則（需持續平衡）
 - [x] 單人指令重播匯出／載入與狀態雜湊核對
 - [x] 基本登陸運輸、四人載量與沉船乘員損失

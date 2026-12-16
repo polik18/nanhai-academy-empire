@@ -38,3 +38,4 @@ This verifies two physical devices and direct host-candidate transport on the te
 - Result: PASS on the local Wrangler Cloudflare Worker runtime; 300 seconds, 20 repeated disconnect/reconnect cycles for the same seat in an 8-seat active match, latest restored authoritative tick `11170`.
 - Each reconnect reclaimed seat 7, returned a newer authoritative state, preserved per-seat resource isolation, and left the match active at the end of the soak.
 - Scope: this is a five-minute local Worker soak. It does not establish multi-hour public uptime, cross-NAT connectivity, TURN relay, or packet-loss recovery.
+- The same five-minute soak was then run against `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`: PASS, 20 reconnect cycles, latest restored tick `6131`, match active. The test originated from one Mac network and eight clients shared that network, so it does not establish independent-network connectivity.
