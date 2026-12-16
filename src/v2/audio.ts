@@ -113,6 +113,14 @@ export class GameAudio {
     gain.gain.exponentialRampToValueAtTime(.001, at + duration)
     osc.connect(gain); gain.connect(this.output); osc.start(at); osc.stop(at + duration + .02)
   }
+  private impactNoise(duration:number,volume:number,center:number,delay=0){
+    if(!this.ctx||!this.output||this.muted)return
+    const frames=Math.max(1,Math.ceil(this.ctx.sampleRate*duration)),buffer=this.ctx.createBuffer(1,frames,this.ctx.sampleRate),data=buffer.getChannelData(0)
+    for(let i=0;i<frames;i++)data[i]=(Math.random()*2-1)*(1-i/frames)**2
+    const source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.ctx.createGain(),at=this.ctx.currentTime+delay
+    source.buffer=buffer;filter.type='bandpass';filter.frequency.setValueAtTime(center,at);filter.Q.setValueAtTime(.8,at);gain.gain.setValueAtTime(volume,at);gain.gain.exponentialRampToValueAtTime(.001,at+duration)
+    source.connect(filter);filter.connect(gain);gain.connect(this.output);source.start(at);source.stop(at+duration+.01)
+  }
   play(event: BattleEvent | BattleEvent['type']) {
     const eventType=typeof event==='string'?event:event.type
     const unitType=typeof event==='string'?undefined:event.unitType
@@ -121,10 +129,10 @@ export class GameAudio {
     if (now - (this.last[eventType] ?? 0) < minGap) return
     this.last[eventType] = now
     const variation = this.soundVariation++ % 4
-    if (eventType === 'hit' && unitType==='cavalry') { this.tone([125,140,150,165][variation],.1,'triangle',.18,0,.55);this.tone([185,205,220,245][variation],.12,'triangle',.1,.12,.5);this.tone(520,.035,'square',.045,.04,.55) }
-    else if(eventType==='hit'&&unitType==='archer'){this.tone([660,740,820,920][variation],.1,'triangle',.09,0,.3);this.tone(180,.045,'square',.035,.07,.4)}
-    else if(eventType==='hit'){this.tone([520,590,650,720][variation],.075,'square',.075,0,.7);this.tone([210,245,270,300][variation],.11,'triangle',.12,.015,.45);this.tone(1050,.028,'sine',.04,.025,.85)}
-    else if (eventType === 'blast') { this.tone([110,123,130,146][variation],.36,'sawtooth',.19,0,.38); this.tone([55,62,65,73][variation],.46,'triangle',.13,.02,.65) }
+    if (eventType === 'hit' && unitType==='cavalry') { this.impactNoise(.11,.16,230);this.tone([125,140,150,165][variation],.1,'triangle',.18,0,.55);this.tone([185,205,220,245][variation],.12,'triangle',.1,.12,.5);this.tone(520,.035,'square',.045,.04,.55) }
+    else if(eventType==='hit'&&unitType==='archer'){this.impactNoise(.095,.1,1500);this.tone([660,740,820,920][variation],.1,'triangle',.09,0,.3);this.tone(180,.045,'square',.035,.07,.4)}
+    else if(eventType==='hit'){this.impactNoise(.075,.14,1900);this.tone([520,590,650,720][variation],.075,'square',.075,0,.7);this.tone([210,245,270,300][variation],.11,'triangle',.12,.015,.45);this.tone(1050,.028,'sine',.04,.025,.85)}
+    else if (eventType === 'blast') { this.impactNoise(.24,.19,310,.02);this.tone([110,123,130,146][variation],.36,'sawtooth',.19,0,.38); this.tone([55,62,65,73][variation],.46,'triangle',.13,.02,.65) }
     else if (eventType === 'build') { this.tone([247,260,294,330][variation],.12,'triangle',.1,0,1.35); this.tone([370,390,440,494][variation],.14,'sine',.06,.09,1.15) }
     else if (eventType === 'train') { this.tone([440,480,523,587][variation],.08,'triangle',.06); this.tone([587,660,698,784][variation],.13,'triangle',.05,.08) }
     else if (eventType === 'advance') { [220,277,330,440].forEach((f,i)=>this.tone(f,.55,'sine',.06,i*.13,1.01)) }

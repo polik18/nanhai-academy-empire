@@ -703,6 +703,7 @@ test('戰鬥命中建立會同步的傷害數字提示', () => {
   const before = victim.hp
   g.damage(victim, 22, 'infantry', 0)
   assert.equal(victim.hp, before - 22)
+  assert.equal(g.events.at(-1)?.unitType,'infantry','命中事件要保留來源兵種，讓音效可依兵種區分')
   assert.equal(g.effects.some(effect => effect.type === 'damage' && effect.label === '-22'), true)
   const clientView = g.checkpointFor(0)
   assert.equal(clientView.state.effects.some(effect => effect.type === 'damage' && effect.label === '-22'), true)
