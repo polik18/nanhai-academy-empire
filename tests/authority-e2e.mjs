@@ -65,11 +65,16 @@ async function instrumentDataChannels(page) {
 const authorityPort = await freePort()
 const webPort = await freePort()
 const authorityTransport = process.env.AUTHORITY_TRANSPORT || 'webrtc'
-const authority = spawn(process.execPath, ['server/authority.mjs'], {
+const externalAuthorityUrl = process.env.AUTHORITY_SERVER_URL?.replace(/\/$/, '')
+const gameUrl = process.env.GAME_URL || `http://127.0.0.1:${webPort}/`
+const healthUrl = externalAuthorityUrl
+  ? `${externalAuthorityUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:')}/health`
+  : `http://127.0.0.1:${authorityPort}/health`
+const authority = externalAuthorityUrl ? null : spawn(process.execPath, ['server/authority.mjs'], {
   cwd: process.cwd(), env: { ...process.env, AUTHORITY_HOST: '127.0.0.1', AUTHORITY_PORT: String(authorityPort) }, stdio: 'ignore'
 })
-const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
-  cwd: process.cwd(), env: { ...process.env, VITE_AUTH_SERVER_URL: 'ws://127.0.0.1:' + authorityPort, VITE_AUTH_TRANSPORT: authorityTransport }, stdio: 'ignore'
+const web = process.env.GAME_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
+  cwd: process.cwd(), env: { ...process.env, VITE_AUTH_SERVER_URL: externalAuthorityUrl || 'ws://127.0.0.1:' + authorityPort, VITE_AUTH_TRANSPORT: authorityTransport }, stdio: 'ignore'
 })
 let browser
 const contexts = []
@@ -77,13 +82,13 @@ const contexts = []
 async function assertTransport(page, label) {
   const channels = await page.evaluate(() => window.__nanhaiDataChannels)
   const sockets = await page.evaluate(() => window.__nanhaiWebSockets)
-  assert.ok(sockets.some(socket => socket.url.includes(`127.0.0.1:${authorityPort}`) && socket.opened && socket.sent > 0 && socket.received > 0), `${label} browser did not exchange packets with the authority server over WebSocket`)
+  assert.ok(sockets.some(socket => socket.url.includes(externalAuthorityUrl || `127.0.0.1:${authorityPort}`) && socket.opened && socket.sent > 0 && socket.received > 0), `${label} browser did not exchange packets with the authority server over WebSocket`)
   if (authorityTransport === 'websocket') assert.equal(channels.length, 0, `${label} WebSocket-only client must not create WebRTC data channels`)
   else assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), `${label} browser did not exchange authority packets over its WebRTC DataChannel`)
 }
 
 try {
-  await Promise.all([waitForUrl('http://127.0.0.1:' + authorityPort + '/health'), waitForUrl('http://127.0.0.1:' + webPort + '/')])
+  await Promise.all([waitForUrl(healthUrl), waitForUrl(gameUrl)])
   browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     headless: true,
@@ -97,7 +102,7 @@ try {
     await instrumentDataChannels(page)
     page.on('pageerror', error => console.error('PAGE ERROR', error))
     page.on('console', message => { if (message.type() === 'error') console.error('BROWSER ERROR', message.text()) })
-    await page.goto('http://127.0.0.1:' + webPort + '/')
+    await page.goto(gameUrl)
     pages.push(page)
   }
   const host = pages[0]
@@ -157,7 +162,7 @@ try {
   const returningHost = await contexts[0].newPage()
   await instrumentDataChannels(returningHost)
   returningHost.on('pageerror', error => console.error('PAGE ERROR', error))
-  await returningHost.goto('http://127.0.0.1:' + webPort + '/')
+  await returningHost.goto(gameUrl)
   await returningHost.locator('#room-code').fill(code)
   await returningHost.locator('#join-room').click()
   await returningHost.locator('#top-hud').waitFor({ state: 'visible' })
@@ -166,7 +171,7 @@ try {
   const returningPlayer = await contexts[7].newPage()
   await instrumentDataChannels(returningPlayer)
   returningPlayer.on('pageerror', error => console.error('PAGE ERROR', error))
-  await returningPlayer.goto('http://127.0.0.1:' + webPort + '/')
+  await returningPlayer.goto(gameUrl)
   await returningPlayer.locator('#room-code').fill(code)
   await returningPlayer.locator('#join-room').click()
   await returningPlayer.locator('#top-hud').waitFor({ state: 'visible' })
@@ -181,7 +186,7 @@ try {
     const page = await contexts[i].newPage()
     await instrumentDataChannels(page)
     page.on('pageerror', error => console.error('PAGE ERROR', error))
-    await page.goto('http://127.0.0.1:' + webPort + '/')
+    await page.goto(gameUrl)
     ffaPages.push(page)
   }
   await ffaPages[0].locator('#room-size').selectOption('8')
@@ -211,6 +216,7 @@ try {
     await ffaPages[i].locator('#surrender').click()
   }
   await waitFor(ffaPages[7], () => document.querySelector('#result-title')?.textContent === '征服勝利', 'authority FFA did not declare the sole surviving player as winner')
+  await waitFor(ffaPages[0], () => document.querySelector('#result-title')?.textContent === '戰役失利', 'surrendering authority FFA player did not receive the final result')
   assert.equal(await ffaPages[0].locator('#result-title').textContent(), '戰役失利', 'surrendering FFA player received the wrong result')
   for (const page of ffaPages) {
     await assertTransport(page, 'FFA')
@@ -219,6 +225,6 @@ try {
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
   await browser?.close()
-  authority.kill()
-  web.kill()
+  if (authority) authority.kill()
+  if (web) web.kill()
 }

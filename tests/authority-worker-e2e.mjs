@@ -19,6 +19,7 @@ function listen(socket) {
   socket.on('message', raw => {
     let message
     try { message = JSON.parse(raw.toString()) } catch { return }
+    if (message.type === 'error') console.error('AUTHORITY WORKER ERROR PACKET:', message.message)
     const index = waiters.findIndex(waiter => waiter.type === message.type && waiter.match(message))
     if (index >= 0) {
       const [waiter] = waiters.splice(index, 1)
@@ -30,7 +31,7 @@ function listen(socket) {
     const index = queued.findIndex(message => message.type === type && match(message))
     if (index >= 0) return Promise.resolve(queued.splice(index, 1)[0])
     return new Promise((resolve, reject) => {
-      const waiter = { type, match, resolve, timer: setTimeout(() => { waiters.splice(waiters.indexOf(waiter), 1); reject(new Error(`等待權威 Worker 封包逾時：${type}`)) }, timeout) }
+      const waiter = { type, match, resolve, timer: setTimeout(() => { waiters.splice(waiters.indexOf(waiter), 1); reject(new Error(`等待權威 Worker 封包逾時：${type} ${match.toString()}`)) }, timeout) }
       waiters.push(waiter)
     })
   }
@@ -75,13 +76,16 @@ try {
   assert.match(room.code, /^[A-HJ-NP-Z2-9]{6}$/)
 
   const players = [{ socket: host, packet: hostPacket }]
+  let returningSeatToken = ''
   for (let team = 1; team < 8; team++) {
     const player = await connect(authorityUrl, browserOrigin); sockets.push(player)
     const playerPacket = listen(player)
     const joined = playerPacket('joined')
     const peerJoined = hostPacket('peer-joined', message => message.team === team)
     player.send(JSON.stringify({ type: 'join', code: room.code, faction: team === 1 ? 'guoyu' : 'jianguo', clientId: crypto.randomUUID() }))
-    assert.equal((await joined).team, team)
+    const seat = await joined
+    assert.equal(seat.team, team)
+    if (team === 7) returningSeatToken = seat.reconnectToken
     await peerJoined
     players.push({ socket: player, packet: playerPacket })
   }
@@ -110,10 +114,47 @@ try {
   const trained = await hostSnapshot
   assert.ok(trained.state.state.units.some(unit => unit.team === 0 && unit.type === 'infantry'))
 
+  const disconnected = hostPacket('room-status', status => status.connected === 7)
+  players[7].socket.close()
+  await disconnected
+  const returning = await connect(authorityUrl, browserOrigin); sockets.push(returning)
+  const returningPacket = listen(returning)
+  const restored = returningPacket('start')
+  const reclaimed = returningPacket('joined')
+  returning.send(JSON.stringify({ type: 'join', code: room.code, faction: 'jianguo', clientId: crypto.randomUUID(), reconnectToken: returningSeatToken }))
+  assert.equal((await reclaimed).team, 7)
+  assert.ok((await restored).state.state.tick >= states[7].state.state.tick, 'reconnected seat must restore the current authoritative state')
+
+  const hostDisconnected = returningPacket('room-status', status => status.connected === 7)
+  host.close()
+  await hostDisconnected
+
   const health = await (await fetch(`${origin}${authorityPath}/health`)).json()
   assert.equal(health.ok, true)
   assert.equal(health.activeGames, 1)
-  console.log('CLOUDFLARE AUTHORITY WORKER E2E PASS：8 席 4v4、權威模擬更新／訓練、逐席資源視野隔離與健康檢查')
+
+  const winnerHost = await connect(authorityUrl, browserOrigin); sockets.push(winnerHost)
+  const winnerHostPacket = listen(winnerHost)
+  const winnerRoomPromise = winnerHostPacket('created')
+  winnerHost.send(JSON.stringify({ type: 'create', capacity: 2, map: 'lowland', mode: 'ffa', faction: 'jianguo', clientId: crypto.randomUUID() }))
+  const winnerRoom = await winnerRoomPromise
+  const winnerGuest = await connect(authorityUrl, browserOrigin); sockets.push(winnerGuest)
+  const winnerGuestPacket = listen(winnerGuest)
+  const winnerJoined = winnerGuestPacket('joined')
+  winnerGuest.send(JSON.stringify({ type: 'join', code: winnerRoom.code, faction: 'guoyu', clientId: crypto.randomUUID() }))
+  await winnerJoined
+  const winnerReadyStates = [winnerHostPacket, winnerGuestPacket].map(packet => packet('room-status', status => status.players?.length === 2 && status.players.every(player => player.connected && player.ready)))
+  winnerHost.send(JSON.stringify({ type: 'ready', ready: true }))
+  winnerGuest.send(JSON.stringify({ type: 'ready', ready: true }))
+  await Promise.all(winnerReadyStates)
+  const winnerStarts = [winnerHostPacket('start'), winnerGuestPacket('start')]
+  winnerHost.send(JSON.stringify({ type: 'start', map: 'lowland', mode: 'ffa' }))
+  await Promise.all(winnerStarts)
+  const guestFinal = winnerGuestPacket('snapshot', snapshot => snapshot.state?.state?.winner === 1)
+  winnerHost.send(JSON.stringify({ type: 'action', action: { kind: 'surrender' } }))
+  await winnerHostPacket('action-accepted')
+  assert.equal((await guestFinal).state.state.winner, 1, 'every remaining player must receive the final victory state')
+  console.log('CLOUDFLARE AUTHORITY WORKER E2E PASS：8 席 4v4、權威模擬更新／訓練、逐席資源隔離、斷線接手／重連、勝負廣播與健康檢查')
 } catch (error) {
   console.error(logs)
   throw error

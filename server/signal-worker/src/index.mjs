@@ -178,7 +178,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/authority')) {
-      const id = env.AUTHORITY_LOBBY.idFromName('global')
+      const id = env.AUTHORITY_LOBBY.idFromName('authority-v2')
       return env.AUTHORITY_LOBBY.get(id).fetch(request)
     }
     const id = env.SIGNAL_LOBBY.idFromName('global')

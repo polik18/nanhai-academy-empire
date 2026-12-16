@@ -9,7 +9,7 @@ const STEP = 0.05
 const SNAPSHOT_INTERVAL = 150
 
 function send(socket, packet) {
-  if (socket.readyState !== WebSocket.OPEN) return false
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false
   try { socket.send(JSON.stringify(packet)); return true } catch { return false }
 }
 
@@ -50,7 +50,11 @@ export class AuthorityLobby extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url)
-    if (url.pathname === '/authority/health') return Response.json({ ok: true, rooms: this.rooms.size, activeGames: [...this.rooms.values()].filter(room => room.started && room.game?.winner === null && !room.game?.draw).length })
+    if (url.pathname === '/authority/health') {
+      const rooms = [...this.rooms.values()]
+      const seats = rooms.flatMap(room => [...room.seats.values()])
+      return Response.json({ ok: true, rooms: rooms.length, activeGames: rooms.filter(room => room.started && room.game?.winner === null && !room.game?.draw).length, connectedPlayers: seats.filter(seat => seat.socket?.readyState === WebSocket.OPEN).length })
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket connection', { status: 426 })
     const origin = request.headers.get('Origin')
     const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
@@ -85,7 +89,7 @@ export class AuthorityLobby extends DurableObject {
   }
 
   refreshTimer() {
-    const active = [...this.rooms.values()].some(room => room.started && room.game && room.game.winner === null && !room.game.draw)
+    const active = [...this.rooms.values()].some(room => room.started && room.game && ((room.game.winner === null && !room.game.draw) || (!room.finalSnapshotSent && this.connected(room) > 0)))
     if (active && !this.tickTimer) {
       this.lastTickAt = Date.now()
       this.tickTimer = setInterval(() => this.tick(), STEP * 1000)
@@ -103,13 +107,18 @@ export class AuthorityLobby extends DurableObject {
     const dt = elapsed / steps
     for (const [code, room] of this.rooms) {
       if (!this.connected(room) && now - room.lastActivity > EMPTY_ROOM_TTL) { this.rooms.delete(code); continue }
-      if (!room.started || !room.game || room.game.winner !== null || room.game.draw) continue
-      for (let i = 0; i < steps; i++) room.game.update(dt)
-      room.game.drainEvents()
+      if (!room.started || !room.game) continue
+      const finished = room.game.winner !== null || room.game.draw
+      if (!finished && !this.connected(room)) continue
+      if (!finished) {
+        for (let i = 0; i < steps; i++) room.game.update(dt)
+        room.game.drainEvents()
+      }
       if (now - room.lastSnapshot < SNAPSHOT_INTERVAL) continue
       room.lastSnapshot = now
       room.snapshotNumber++
-      for (const seat of room.seats.values()) if (seat.socket) this.snapshot(room, seat)
+      for (const seat of room.seats.values()) if (seat.socket) this.snapshot(room, seat, finished)
+      if (finished) room.finalSnapshotSent = true
     }
     this.refreshTimer()
   }
