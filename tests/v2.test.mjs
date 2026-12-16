@@ -92,6 +92,16 @@ test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {
   assert.equal(g.isVisible(0, { x: 1935, y: 730 }), true)
 })
 
+test('V2 checkpoint 保存並還原不同地圖預設', () => {
+  const g = new RTSGame('guoyu', 'jianguo', false, 4, [], undefined, 'isles')
+  assert.equal(g.mapId, 'isles')
+  assert.equal(g.buildings.filter(b => b.type === 'hq').every(b => b.y < 690), true)
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(JSON.parse(JSON.stringify(g.checkpoint()))), true)
+  assert.equal(restored.mapId, 'isles')
+  assert.deepEqual(restored.nodes.map(n => [n.x, n.y]), g.nodes.map(n => [n.x, n.y]))
+})
+
 test('V2 模擬可建立四隊 FFA 並以最後存活主城判勝', () => {
   const g = new RTSGame('guoyu', 'shiyou', false, 4)
   assert.equal(g.factions.length, 4)

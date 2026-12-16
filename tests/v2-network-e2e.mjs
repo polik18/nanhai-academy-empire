@@ -89,6 +89,7 @@ try {
   const gamePages = pages
   await Promise.all(gamePages.map(page => page.goto('http://127.0.0.1:' + webPort + '/')))
   await gamePages[0].locator('#team-mode').selectOption('2v2')
+  await gamePages[0].locator('#map-choice').selectOption('lowland')
   await gamePages[0].locator('#create-room').click()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'game UI host room was not created')
   const roomCode = (await gamePages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
@@ -104,6 +105,7 @@ try {
   await gamePages[0].locator('#top-hud').waitFor({ state: 'visible' })
   await Promise.all(gamePages.slice(1).map(page => page.locator('#top-hud').waitFor({ state: 'visible' })))
   await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()))
+  await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '地圖 大陸' }).waitFor()))
   await gamePages[1].locator('[data-tab="train"]').click()
   await gamePages[1].locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await gamePages[0].bringToFront()
@@ -124,7 +126,7 @@ try {
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
   await waitFor(rejoinPage, () => document.querySelector('#network-status')?.textContent?.includes('席位 4'), 'returning player did not receive the current game snapshot')
 
-  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 四席 2v2 建房、加入、開戰、四真人加入、2v2 聯盟、訪客訓練同步離席 AI 接手及回房還原成功')
+  console.log('V2 MULTI-RTC E2E PASS：四席 RTC 路由，以及遊戲 UI 四席 2v2 建房、加入、開戰、四真人加入、2v2 聯盟、地圖同步、訪客訓練同步離席 AI 接手及回房還原成功')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

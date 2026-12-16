@@ -6,6 +6,12 @@ export type Domain = 'land' | 'sea' | 'air'
 export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'warship' | 'aircraft'
 export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'outpost' | 'tower'
 export type Point = { x: number; y: number }
+export type MapId = 'strait' | 'lowland' | 'isles'
+export const MAPS: Record<MapId, { name: string; seaY: number; starts2: Point[]; starts4: Point[] }> = {
+  strait: { name: '海峽', seaY: 1010, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
+  lowland: { name: '大陸', seaY: 1245, starts2: [{x:265,y:730},{x:1935,y:730}], starts4: [{x:265,y:245},{x:1935,y:245},{x:265,y:785},{x:1935,y:785}] },
+  isles: { name: '南岸', seaY: 690, starts2: [{x:265,y:205},{x:1935,y:205}], starts4: [{x:265,y:165},{x:1935,y:165},{x:265,y:465},{x:1935,y:465}] }
+}
 
 export const WORLD = { width: 2200, height: 1400, seaY: 1010 }
 export const ERAS = ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'] as const
@@ -50,6 +56,7 @@ export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance
 type GameSnapshot = {
   factions: Faction[]
   alliances: number[]
+  mapId: MapId
   era: number[]
   wallets: Wallet[]
   units: UnitState[]
@@ -68,7 +75,7 @@ type GameSnapshot = {
   aiTeams: Team[]
   warnings: string[]
 }
-export type GameCheckpoint = { version: 4; hash: string; state: GameSnapshot }
+export type GameCheckpoint = { version: 5; hash: string; state: GameSnapshot }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -94,6 +101,7 @@ function hashText(value: string): string {
 export class RTSGame {
   factions: Faction[]
   alliances: number[]
+  mapId: MapId
   era: number[]
   wallets: Wallet[]
   units: UnitState[] = []
@@ -112,17 +120,16 @@ export class RTSGame {
   private aiTeams: Team[]
   private warnings = new Set<string>()
 
-  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[]) {
+  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait') {
     const count = Math.max(2, Math.min(4, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
+    this.mapId = mapId in MAPS ? mapId : 'strait'
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
     this.era = Array.from({ length: count }, () => 0)
     this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 150, fuel: 0 }))
     this.aiEnabled = aiEnabled
     this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team > 0 && team < count)
-    const starts: Point[] = count === 2
-      ? [{ x: 265, y: 730 }, { x: 1935, y: 730 }]
-      : [{ x: 265, y: 245 }, { x: 1935, y: 245 }, { x: 265, y: 785 }, { x: 1935, y: 785 }]
+    const starts = count === 2 ? MAPS[this.mapId].starts2 : MAPS[this.mapId].starts4
     for (let team = 0; team < count; team++) {
       const start = starts[team], direction = start.x < WORLD.width / 2 ? 1 : -1
       this.spawnBuilding(team as Team, 'hq', start.x, start.y, true)
@@ -139,11 +146,16 @@ export class RTSGame {
       ['metal',700,250,700],['metal',1500,250,700],['metal',1110,950,800],
       ['fuel',630,940,650],['fuel',1570,940,650],['fuel',1110,905,600]
     ]
-    for (const [type,x,y,amount] of resourceData) this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount })
+    for (let i=0;i<resourceData.length;i++) {
+      const [type,baseX,baseY,amount] = resourceData[i]
+      const x = this.mapId === 'isles' ? (baseX < 1100 ? baseX * .84 + 55 : WORLD.width - ((WORLD.width - baseX) * .84 + 55)) : baseX
+      const y = this.mapId === 'isles' ? 115 + baseY * .53 : this.mapId === 'lowland' ? 105 + baseY * .82 : baseY
+      this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount })
+    }
   }
   private snapshotState(): GameSnapshot {
     return {
-      factions: [...this.factions], alliances: [...this.alliances], era: [...this.era], wallets: structuredClone(this.wallets),
+      factions: [...this.factions], alliances: [...this.alliances], mapId: this.mapId, era: [...this.era], wallets: structuredClone(this.wallets),
       units: structuredClone(this.units), buildings: structuredClone(this.buildings), nodes: structuredClone(this.nodes),
       effects: structuredClone(this.effects), projectiles: structuredClone(this.projectiles), events: structuredClone(this.events),
       selected: [...this.selected].sort((a, b) => a - b), tick: this.tick, time: this.time, winner: this.winner,
@@ -152,7 +164,7 @@ export class RTSGame {
   }
   checkpoint(): GameCheckpoint {
     const state = this.snapshotState()
-    return { version: 4, hash: hashText(stableStringify(state)), state }
+    return { version: 5, hash: hashText(stableStringify(state)), state }
   }
   checkpointFor(team: Team): GameCheckpoint {
     const state = this.snapshotState()
@@ -167,14 +179,15 @@ export class RTSGame {
     state.selected = []
     state.aiEnabled = false
     state.aiTeams = []
-    return { version: 4, hash: hashText(stableStringify(state)), state }
+    return { version: 5, hash: hashText(stableStringify(state)), state }
   }
   restoreCheckpoint(value: unknown): boolean {
     if (!value || typeof value !== 'object') return false
     const checkpoint = value as Partial<GameCheckpoint>
-    if (checkpoint.version !== 4 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    if (checkpoint.version !== 5 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
     if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 4 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
+    if (typeof state.mapId !== 'string' || !(state.mapId in MAPS)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
     if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.aiTeams) || !Array.isArray(state.warnings)) return false
@@ -186,6 +199,7 @@ export class RTSGame {
 
     this.factions = [...state.factions]
     this.alliances = [...state.alliances]
+    this.mapId = state.mapId
     this.era = [...state.era]
     this.wallets = structuredClone(state.wallets)
     this.units = structuredClone(state.units)
@@ -285,7 +299,7 @@ export class RTSGame {
     if (this.winner !== null || type === 'hq' || this.era[team] < BUILDING[type].era) return false
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return false
     const dock = type === 'dock'
-    if (dock ? (y < WORLD.seaY - 60 || y > WORLD.seaY + 60) : y >= WORLD.seaY - 45) return false
+    if (dock ? (y < MAPS[this.mapId].seaY - 60 || y > MAPS[this.mapId].seaY + 60) : y >= MAPS[this.mapId].seaY - 45) return false
     if (this.buildings.some(b => D(b,{x,y}) < (b.type === 'hq' ? 105 : 75))) return false
     const owned = this.buildings.some(b => b.team === team && b.progress >= 1 && D(b,{x,y}) < (b.type === 'outpost' ? 320 : b.type === 'hq' ? 420 : 240))
     if (!owned) return false
@@ -313,7 +327,7 @@ export class RTSGame {
     for(const u of this.units){ if(!unitIds.includes(u.id)||u.team!==team)continue
       u.targetId=target?.id??null
       u.harvestId=!target&&node&&u.type==='worker'?node.id:null
-      u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(WORLD.seaY+45,y):UNIT[u.type].domain==='land'?Math.min(WORLD.seaY-40,y):y}:null
+      u.target=!target&&!u.harvestId?{x,y:UNIT[u.type].domain==='sea'?Math.max(MAPS[this.mapId].seaY+45,y):UNIT[u.type].domain==='land'?Math.min(MAPS[this.mapId].seaY-40,y):y}:null
     }
   }
   private move(u: UnitState,p:Point,dt:number,gap:number) {
@@ -321,8 +335,8 @@ export class RTSGame {
     const stat=UNIT[u.type], speed=stat.speed*this.faction(u.team).mobility
     const step=Math.min(speed*dt,d-gap)
     u.x+=(p.x-u.x)/d*step; u.y+=(p.y-u.y)/d*step
-    if(stat.domain==='land')u.y=Math.min(u.y,WORLD.seaY-37)
-    if(stat.domain==='sea')u.y=Math.max(u.y,WORLD.seaY+35)
+    if(stat.domain==='land')u.y=Math.min(u.y,MAPS[this.mapId].seaY-37)
+    if(stat.domain==='sea')u.y=Math.max(u.y,MAPS[this.mapId].seaY+35)
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     return d-step<=gap+.05
   }
@@ -344,7 +358,7 @@ export class RTSGame {
     dt=Math.min(dt,.1);this.tick++;this.time+=dt
     for(const b of this.buildings){
       if(b.progress<1){b.progress=Math.min(1,b.progress+dt/BUILDING[b.type].buildTime);continue}
-      if(b.queue.length){const q=b.queue[0];q.remaining-=dt;if(q.remaining<=0){const sea=UNIT[q.type].domain==='sea';const direction=b.x<WORLD.width/2?1:-1;const u=this.spawnUnit(b.team,q.type,b.x+direction*60,sea?WORLD.seaY+92:b.y+65);if(this.aiTeams.includes(b.team)&&q.type!=='worker'){const hq=this.buildings.filter(v=>v.type==='hq'&&!this.isAlly(v.team,b.team)).sort((a,c)=>D(u,a)-D(u,c))[0];if(hq)u.target={x:hq.x,y:hq.y}}b.queue.shift();this.emit('train',b.x,b.y,b.team)}}
+      if(b.queue.length){const q=b.queue[0];q.remaining-=dt;if(q.remaining<=0){const sea=UNIT[q.type].domain==='sea';const direction=b.x<WORLD.width/2?1:-1;const u=this.spawnUnit(b.team,q.type,b.x+direction*60,sea?MAPS[this.mapId].seaY+92:b.y+65);if(this.aiTeams.includes(b.team)&&q.type!=='worker'){const hq=this.buildings.filter(v=>v.type==='hq'&&!this.isAlly(v.team,b.team)).sort((a,c)=>D(u,a)-D(u,c))[0];if(hq)u.target={x:hq.x,y:hq.y}}b.queue.shift();this.emit('train',b.x,b.y,b.team)}}
       if(b.type==='tower'){const enemy=this.units.find(u=>!this.isAlly(u.team,b.team)&&D(u,b)<210);if(enemy&&this.tick%25===0)this.damage(enemy,18,'tower',b.team)}
     }
     for(const u of this.units){
@@ -419,18 +433,18 @@ export class RTSGame {
     const housing=this.buildings.filter(b=>b.team===team&&b.type==='house')
     if(this.population(team)>=this.populationCap(team)-2&&!housing.some(b=>b.progress<1)){
       const offset=140+(housing.length%3)*82
-      this.spawnBuilding(team,'house',clamp(hq.x-direction*offset,45,WORLD.width-45),clamp(hq.y+120+(housing.length>=3?100:0),45,WORLD.seaY-45),true)
+      this.spawnBuilding(team,'house',clamp(hq.x-direction*offset,45,WORLD.width-45),clamp(hq.y+120+(housing.length>=3?100:0),45,MAPS[this.mapId].seaY-45),true)
     }
     if(ai.length<24){this.train('infantry',team);if(this.tick%3===0)this.train('archer',team)}
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.spawnBuilding(team,'stable',hq.x+direction*260,hq.y+35,true)
     if(this.era[team]>=1&&ai.length<30)this.train('cavalry',team)
     if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='forge'))this.spawnBuilding(team,'forge',hq.x+direction*270,hq.y-205,true)
     if(this.era[team]>=2&&ai.length<35)this.train('cannon',team)
-    if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.spawnBuilding(team,'dock',hq.x+direction*55,WORLD.seaY,true)
+    if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.spawnBuilding(team,'dock',hq.x+direction*55,MAPS[this.mapId].seaY,true)
     if(this.era[team]>=2&&ai.filter(u=>u.type==='warship').length<3)this.train('warship',team)
     if(this.era[team]>=3&&!this.buildings.some(b=>b.team===team&&b.type==='airfield'))this.spawnBuilding(team,'airfield',hq.x+direction*315,hq.y-255,true)
     if(this.era[team]>=3)this.train('aircraft',team)
     const target=this.buildings.filter(b=>b.type==='hq'&&!this.isAlly(b.team,team)).sort((a,b)=>D(hq,a)-D(hq,b))[0]
-    if(this.time>55&&target)for(const u of ai.filter(u=>u.type!=='worker'&&!u.targetId&&!u.target))u.target={x:target.x,y:u.type==='warship'?WORLD.seaY+45:target.y}
+    if(this.time>55&&target)for(const u of ai.filter(u=>u.type!=='worker'&&!u.targetId&&!u.target))u.target={x:target.x,y:u.type==='warship'?MAPS[this.mapId].seaY+45:target.y}
   }
 }
