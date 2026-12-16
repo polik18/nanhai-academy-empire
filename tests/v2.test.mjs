@@ -92,14 +92,29 @@ test('群島的每座島都有完整資源，農田可再生食物且拆除後�
   assert.equal(g.nodes.some(node=>node.sourceBuildingId===farm.id),false,'農田拆除後其食物節點應移除')
 })
 
-test('各地圖的 AI 長局能靠農田維持經濟並推進至火器紀',()=>{
+test('各地圖的 AI 長局能維持資源經濟並依地圖推進時代',()=>{
   for(const map of ['strait','lowland','isles']){
     const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,map)
     for(let i=0;i<9000&&g.winner===null;i++)g.update(.1)
     assert.ok(g.buildings.some(b=>b.team===1&&b.type==='farm'),`${map}: AI 未建農田`)
-    assert.ok(g.era[1]>=2,`${map}: AI 長局仍未進入火器紀`)
+    assert.ok(g.era[1]>=(map==='isles'?2:3),`${map}: AI 長局時代推進停滯`)
     assert.ok(g.wallets[1].food>0,`${map}: AI 長局食物歸零`)
+    if(map==='isles'){
+      const home=g.buildings.find(building=>building.team===1&&building.type==='hq')
+      const region=landRegionAt('isles',home.x,home.y)
+      assert.ok(g.buildings.some(building=>building.team===1&&building.type==='outpost'&&landRegionAt('isles',building.x,building.y)!==region),'群島 AI 應拓展至外島資源點')
+    }
   }
+})
+
+test('群島 AI 出生島資源耗盡時會以運輸船登陸並建立外島前哨',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,'isles')
+  const hq=g.buildings.find(b=>b.team===1&&b.type==='hq'),home=landRegionAt('isles',hq.x,hq.y)
+  for(const node of g.nodes)if(landRegionAt('isles',node.x,node.y)===home)node.amount=0
+  g.wallets[1]={food:2000,wood:2000,stone:2000,metal:2000,fuel:2000}
+  for(let i=0;i<9000;i++)g.update(.1)
+  assert.ok(g.units.some(unit=>unit.team===1&&unit.type==='transport'))
+  assert.ok(g.buildings.some(building=>building.team===1&&building.type==='outpost'&&landRegionAt('isles',building.x,building.y)!==home),'AI 應在資源島建前哨並使用運輸登陸')
 })
 
 test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸船', () => {
