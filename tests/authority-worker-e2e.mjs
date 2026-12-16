@@ -126,10 +126,6 @@ try {
   const restoredCheckpoint = await restored
   assert.ok(restoredCheckpoint.state.state.tick >= states[7].state.state.tick, 'reconnected seat must restore the current authoritative state')
 
-  const hostDisconnected = returningPacket('room-status', status => status.connected === 7)
-  host.close()
-  await hostDisconnected
-
   const soakDuration = Number(process.env.AUTHORITY_SOAK_MS || 0)
   if (Number.isFinite(soakDuration) && soakDuration > 0) {
     let activeSocket = returning
@@ -138,7 +134,7 @@ try {
     let reconnectCycles = 0
     while (Date.now() < soakEndsAt) {
       await new Promise(resolve => setTimeout(resolve, Math.min(15_000, Math.max(1, soakEndsAt - Date.now()))))
-      const disconnectedStatus = players[1].packet('room-status', status => status.connected === 6)
+      const disconnectedStatus = players[1].packet('room-status', status => status.connected === 7)
       activeSocket.close()
       await disconnectedStatus
 
@@ -161,6 +157,10 @@ try {
     assert.equal(healthAfterSoak.activeGames, 1, 'soak run must leave the authoritative match active')
     console.log(`AUTHORITY SOAK PASS：${Math.round(soakDuration / 1000)} 秒、${reconnectCycles} 次原席重連、最新 tick ${lastTick}`)
   }
+
+  const hostDisconnected = returningPacket('room-status', status => status.connected === 7)
+  host.close()
+  await hostDisconnected
 
   const health = await (await fetch(`${origin}${authorityPath}/health`)).json()
   assert.equal(health.ok, true)
