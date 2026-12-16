@@ -168,6 +168,68 @@ test('金屬與燃料有較充足的起始存量、礦點儲量與每趟產出',
   assert.equal(islands.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),3200)
 })
 
+test('樹林採集後會慢慢再生，不會永久枯竭',()=>{
+  const g=new RTSGame('jianguo')
+  const tree=g.nodes.find(node=>node.type==='wood')
+  assert.equal(tree.regrowthRate,2.5)
+  tree.amount=0
+  for(let i=0;i<200;i++)g.update(.1)
+  assert.equal(tree.amount,50)
+  const restored=new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(g.checkpoint()),true)
+  assert.equal(restored.nodes.find(node=>node.id===tree.id).amount,50)
+})
+
+test('建築工人會走到工地並投入施工，多人施工較快且忙碌期間不接受其他指令',()=>{
+  const make=(workers)=>{
+    const g=new RTSGame('jianguo')
+    const ids=g.units.filter(unit=>unit.team===0&&unit.type==='worker').slice(0,workers).map(unit=>unit.id)
+    assert.equal(g.build('house',535,725,0,ids),true)
+    return {g,ids,building:g.buildings.find(building=>building.type==='house')}
+  }
+  const single=make(1),multiple=make(2)
+  const firstWorker=single.g.units.find(unit=>unit.id===single.ids[0])
+  assert.equal(firstWorker.buildingId,single.building.id)
+  const before={x:firstWorker.x,y:firstWorker.y}
+  for(let i=0;i<20;i++)single.g.update(.05)
+  assert.ok(Math.hypot(firstWorker.x-before.x,firstWorker.y-before.y)>1,'工人應移動到建築工地')
+  assert.equal(single.building.progress,0,'工人尚未到達前不能自動施工')
+  single.g.command(900,300,0,[firstWorker.id])
+  assert.equal(firstWorker.target,null,'施工工人不能被派去執行其他工作')
+  for(let i=0;i<60;i++){single.g.update(.05);multiple.g.update(.05)}
+  assert.ok(multiple.building.progress>single.building.progress,'多名工人施工應比單人更快')
+  assert.ok(single.building.progress>0)
+  for(let i=0;i<220;i++)single.g.update(.05)
+  assert.equal(single.building.progress,1,'單人施工也應能獨立完成建築')
+  assert.equal(firstWorker.buildingId,undefined,'建築完成後工人應恢復可操作狀態')
+})
+
+test('訓練佇列保留可顯示的剩餘時間並回報具體資源短缺',()=>{
+  const g=new RTSGame('jianguo')
+  g.spawnBuilding(0,'barracks',500,400,true)
+  g.wallets[0].food=100;g.wallets[0].wood=0
+  assert.match(g.trainFailureReason('infantry'),/木材需 15/)
+  g.wallets[0].wood=100
+  assert.equal(g.train('infantry'),true)
+  const queue=g.buildings.find(building=>building.type==='barracks').queue
+  assert.equal(queue[0].remaining,5)
+  for(let i=0;i<20;i++)g.update(.05)
+  assert.ok(queue[0].remaining<5,'訓練進度應持續推進')
+  const range=g.spawnBuilding(0,'range',650,420,true)
+  const barracks=g.buildings.find(building=>building.type==='barracks')
+  barracks.queue=Array.from({length:18},()=>({type:'infantry',remaining:5}))
+  assert.match(g.trainFailureReason('archer'),/人口上限不足/,'其他生產建築的佇列也要占用人口空間')
+  assert.equal(range.type,'range')
+})
+
+test('建造失敗訊息指出缺少資源或拓荒者',()=>{
+  const g=new RTSGame('jianguo')
+  const worker=g.units.find(unit=>unit.type==='worker')
+  g.wallets[0].wood=0
+  assert.match(g.buildFailureReason('house',535,725,0,[worker.id]),/木材需 75/)
+  assert.match(g.buildFailureReason('house',535,725,0,[]),/選取至少一名/)
+})
+
 test('國語實幼海空加成涵蓋截擊機、轟炸機、戰艦與防空驅逐艦',()=>{
   const damage=(faction,type)=>{
     const g=new RTSGame(faction,'jianguo',false)
@@ -421,7 +483,7 @@ test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
   assert.equal(g.train('cavalry'), false)
   g.select(330, 680)
   assert.equal(g.build('stable', 550, 750), true)
-  for (let i = 0; i < 220; i++) g.update(.05)
+  for (let i = 0; i < 500; i++) g.update(.05)
   assert.equal(g.buildings.some(b => b.type === 'stable' && b.progress === 1), true)
   assert.equal(g.train('cavalry'), true)
   assert.equal(g.train('aircraft'), false)
