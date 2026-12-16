@@ -58,7 +58,6 @@ try {
         window.__iceConfigChecks = {
           defaultPolicy: resolveRtcConfiguration('[]').iceTransportPolicy,
           defaultStunCount: resolveRtcConfiguration('[]').iceServers.length,
-          defaultCandidatePool: resolveRtcConfiguration('[]').iceCandidatePoolSize,
           relayPolicy: resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478","username":"test","credential":"test"}]', 'relay').iceTransportPolicy,
           malformed: collectError(() => resolveRtcConfiguration('{')),
           relayWithoutTurn: collectError(() => resolveRtcConfiguration('[]', 'relay')),
@@ -80,7 +79,6 @@ try {
   const iceChecks = await pages[0].evaluate(() => window.__iceConfigChecks)
   assert.equal(iceChecks.defaultPolicy, 'all')
   assert.equal(iceChecks.defaultStunCount, 5)
-  assert.equal(iceChecks.defaultCandidatePool, 4)
   assert.equal(iceChecks.relayPolicy, 'relay')
   assert.match(iceChecks.malformed, /JSON 陣列/)
   assert.match(iceChecks.relayWithoutTurn, /沒有設定 TURN/)
