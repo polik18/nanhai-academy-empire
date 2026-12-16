@@ -51,6 +51,24 @@ const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
 
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+function hashText(value: string): string {
+  let hash = 0x811c9dc5
+  for (const byte of new TextEncoder().encode(value)) {
+    hash ^= byte
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
 export class RTSGame {
   factions: [Faction, Faction]
   era: [number, number] = [0, 0]
@@ -90,6 +108,27 @@ export class RTSGame {
       ['fuel',630,940,650],['fuel',1570,940,650],['fuel',1110,905,600]
     ]
     for (const [type,x,y,amount] of resourceData) this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount })
+  }
+  /** Stable digest for replay checkpoints and future peer desync diagnostics. */
+  stateHash() {
+    return hashText(stableStringify({
+      factions: this.factions,
+      era: this.era,
+      wallets: this.wallets,
+      units: this.units,
+      buildings: this.buildings,
+      nodes: this.nodes,
+      effects: this.effects,
+      projectiles: this.projectiles,
+      events: this.events,
+      tick: this.tick,
+      time: this.time,
+      winner: this.winner,
+      id: this.id,
+      aiClock: this.aiClock,
+      aiEnabled: this.aiEnabled,
+      warnings: [...this.warnings].sort()
+    }))
   }
   private faction(team: Team) { return FACTIONS[this.factions[team]] }
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
