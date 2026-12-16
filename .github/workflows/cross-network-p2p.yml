@@ -7,6 +7,14 @@ on:
         description: Temporary room code created by the local browser host
         required: true
         type: string
+      network_profile:
+        description: Optional network impairment on the remote guest
+        required: true
+        default: normal
+        type: choice
+        options:
+          - normal
+          - lossy
 
 permissions:
   contents: read
@@ -32,4 +40,5 @@ jobs:
         run: node tests/cross-network-p2p-guest.mjs "$ROOM_CODE"
         env:
           ROOM_CODE: ${{ inputs.room_code }}
+          P2P_NETWORK_PROFILE: ${{ inputs.network_profile }}
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}

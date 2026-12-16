@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
 
 const code = String(process.argv[2] || process.env.ROOM_CODE || '').trim().toUpperCase()
 assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'room code must be a six-character P2P room')
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
+const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+assert.ok(['normal', 'lossy'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal or lossy')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   headless: true,
   args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding']
 })
 
+let netemDevice = null
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   const page = await context.newPage()
@@ -42,6 +46,13 @@ try {
   })
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
   await page.locator('#intro h1').waitFor()
+  if (networkProfile === 'lossy') {
+    const routes = execFileSync('ip', ['route', 'show', 'default'], { encoding: 'utf8' })
+    netemDevice = routes.match(/\bdev\s+(\S+)/)?.[1] || null
+    assert.ok(netemDevice, 'cannot identify the GitHub runner interface for packet-loss testing')
+    execFileSync('sudo', ['tc', 'qdisc', 'replace', 'dev', netemDevice, 'root', 'netem', 'delay', '80ms', '20ms', 'loss', '2%'])
+    console.log(`P2P impairment enabled on guest egress (${netemDevice}): 80 ms ±20 ms delay, 2% packet loss`)
+  }
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
   await page.locator('#ready-online').waitFor({ state: 'visible' })
@@ -72,8 +83,9 @@ try {
   })
   assert.ok(route, 'no nominated ICE candidate pair carried gameplay data')
   assert.equal(route.connectionState, 'connected')
-  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; direct game DataChannel action applied; ICE ${JSON.stringify(route)}`)
+  console.log(`CROSS-NETWORK P2P GUEST PASS：room ${code}; profile ${networkProfile}; direct game DataChannel action applied; ICE ${JSON.stringify(route)}`)
   await context.close()
 } finally {
+  if (netemDevice) execFileSync('sudo', ['tc', 'qdisc', 'del', 'dev', netemDevice, 'root'], { stdio: 'ignore' })
   await browser.close().catch(() => {})
 }

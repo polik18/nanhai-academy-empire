@@ -6,6 +6,8 @@ import { chromium } from 'playwright-core'
 const repository = 'polik18/nanhai-academy-empire'
 const workflow = 'cross-network-p2p.yml'
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
+const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+assert.ok(['normal', 'lossy'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal or lossy')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
@@ -59,7 +61,7 @@ try {
   const code = (await page.locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
   assert.ok(code, 'host UI did not expose the temporary six-character room code')
 
-  execFileSync('gh', ['workflow', 'run', workflow, '--repo', repository, '--ref', 'main', '-f', `room_code=${code}`], { stdio: 'inherit' })
+  execFileSync('gh', ['workflow', 'run', workflow, '--repo', repository, '--ref', 'main', '-f', `room_code=${code}`, '-f', `network_profile=${networkProfile}`], { stdio: 'inherit' })
   await waitFor(page, () => document.querySelector('#network-status')?.textContent?.includes('真人 2/2'), 'remote guest did not join through the public signaling service', 360_000)
   await page.locator('#ready-online').click()
   await waitFor(page, () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'host could not start after the remote player was ready')
@@ -105,7 +107,7 @@ try {
   }
   assert.equal(finalRun?.status, 'completed', 'external guest browser workflow did not complete')
   assert.equal(finalRun.conclusion, 'success', `external guest P2P workflow failed: ${runId}`)
-  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
+  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
 } finally {
   await context.close().catch(() => {})
   await browser.close().catch(() => {})
