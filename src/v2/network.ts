@@ -36,8 +36,7 @@ export function resolveRtcConfiguration(rawServers: string, policy = 'all'): RTC
       { urls: 'stun:stun3.l.google.com:19302' },
       { urls: 'stun:stun4.l.google.com:19302' }
     ],
-    iceTransportPolicy: policy,
-    iceCandidatePoolSize: 4
+    iceTransportPolicy: policy
   }
 }
 
@@ -446,9 +445,12 @@ export class V2Multiplayer {
     }
     connection.onconnectionstatechange = () => {
       if (!peer.closing && (connection.connectionState === 'failed' || connection.connectionState === 'closed')) {
-        this.onStatus('玩家 ' + peerId + ' 的 RTC 連線中斷')
+        const failed = connection.connectionState === 'failed'
         this.closePeer(peerId)
         if (!this.intentionalClose) this.onDisconnect(peerId)
+        this.onStatus(failed
+          ? `玩家 ${peerId} 無法建立 WebRTC 直連：目前網路可能限制 UDP/NAT 穿透；請換網路重試。此版本未設定 TURN 中繼。`
+          : `玩家 ${peerId} 已關閉 RTC 連線`)
       }
     }
     connection.ondatachannel = event => this.attachChannel(peerId, event.channel)
