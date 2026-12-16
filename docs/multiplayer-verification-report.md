@@ -39,3 +39,10 @@ This verifies two physical devices and direct host-candidate transport on the te
 - Each reconnect reclaimed seat 7, returned a newer authoritative state, preserved per-seat resource isolation, and left the match active at the end of the soak.
 - Scope: this is a five-minute local Worker soak. It does not establish multi-hour public uptime, cross-NAT connectivity, TURN relay, or packet-loss recovery.
 - The same five-minute soak was then run against `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`: PASS, 20 reconnect cycles, latest restored tick `6131`, match active. The test originated from one Mac network and eight clients shared that network, so it does not establish independent-network connectivity.
+
+## Cross-network authoritative WSS
+
+- Command: `npm run test:cross-network-wss`.
+- A Mac host created a temporary match on the public Worker; a GitHub Actions Linux runner in AWS `us-east-1` joined from a separate external network.
+- The remote player reached the ready/start flow, sent a surrender action, and received the authoritative final snapshot showing the host as winner. Result: PASS, Actions run `49783577439`.
+- This verifies public WSS authority across the tested external networks. It does not test the legacy WebRTC P2P transport, TURN, or packet-loss recovery.
