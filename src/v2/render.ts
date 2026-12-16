@@ -2,7 +2,7 @@ import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, U
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
-const unitGlyph={worker:'◆',infantry:'✦',archer:'➶',cavalry:'♞',cannon:'●',transport:'⛵',gunboat:'◀',warship:'▲',aircraft:'✈',interceptor:'✦',bomber:'✹'}
+const unitGlyph={worker:'◆',infantry:'✦',archer:'➶',cavalry:'♞',cannon:'●',transport:'⛵',gunboat:'◀',warship:'▲',destroyer:'⬟',aircraft:'✈',interceptor:'✦',bomber:'✹'}
 const buildingGlyph:Record<BuildingType,string>={hq:'◆',barracks:'⚔',range:'➶',stable:'♞',forge:'⚙',dock:'⚓',airfield:'✈',house:'⌂',farm:'✿',outpost:'▲',tower:'♜'}
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
@@ -124,7 +124,7 @@ export class Renderer {
     if(u.embarkedOn!==null)return
     const c=this.ctx,stat=UNIT[u.type],col=FACTIONS[game.factions[u.team]].color
     const {x,y}=this.unitPositions.get(u.id)??u
-    const r=u.type==='warship'?24:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='cannon'?19:stat.domain==='air'?18:u.type==='cavalry'?17:13
+    const r=u.type==='destroyer'?27:u.type==='warship'?24:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='cannon'?19:stat.domain==='air'?18:u.type==='cavalry'?17:13
     const previous=this.unitHealth.get(u.id)
     if(previous!==undefined&&u.hp<previous)this.unitHitTime.set(u.id,time)
     this.unitHealth.set(u.id,u.hp)
@@ -138,12 +138,13 @@ export class Renderer {
     c.fillStyle='#14212488';c.beginPath();c.ellipse(x,y+12,r+3,7,0,0,Math.PI*2);c.fill()
     c.save();c.translate(x,y+bob-attackLift)
     if(goal){const angle=Math.atan2(goal.y-y,goal.x-x);c.rotate(stat.domain==='sea'?angle:angle+Math.PI/2)}
-    if(u.type==='warship'||u.type==='transport'||u.type==='gunboat'){
+    if(u.type==='warship'||u.type==='transport'||u.type==='gunboat'||u.type==='destroyer'){
       c.fillStyle=col;c.beginPath();c.moveTo(-r,-7);c.lineTo(r,-7);c.lineTo(r*.6,12);c.lineTo(-r*.6,12);c.closePath();c.fill()
       c.strokeStyle='#e5d5ac';c.lineWidth=2;c.stroke()
       R(c,-4,-15,8,12,2,'#e0d3ad')
       if(u.type==='transport')T(c,'⛵',0,-3,18,'#f4e6bd')
       if(u.type==='gunboat'){R(c,-4,-10,8,5,2,'#c8d5d8');c.strokeStyle='#e8d9b4';c.beginPath();c.moveTo(0,-11);c.lineTo(12,-17);c.stroke()}
+      if(u.type==='destroyer'){R(c,-13,-10,26,20,5,'#b8c9ce');R(c,-8,-16,8,9,3,'#e7e2cc');R(c,5,-15,8,8,3,'#d6dedb');c.strokeStyle='#edf1e8';c.lineWidth=2;c.beginPath();c.moveTo(0,-15);c.lineTo(0,-22);c.moveTo(-3,-22);c.lineTo(3,-22);c.stroke()}
     }else if(stat.domain==='air'){
       c.fillStyle=col;c.beginPath();c.moveTo(0,-20);c.lineTo(6,-2);c.lineTo(22,5);c.lineTo(18,11);c.lineTo(0,6);c.lineTo(-18,11);c.lineTo(-22,5);c.lineTo(-6,-2);c.closePath();c.fill()
       c.strokeStyle='#fff0cf';c.lineWidth=1.5;c.stroke()
@@ -168,7 +169,7 @@ export class Renderer {
   private fx(game:RTSGame){const c=this.ctx;for(const p of game.projectiles){c.fillStyle=p.color;c.beginPath();c.arc(p.x,p.y,p.type==='cannon'||p.type==='warship'||p.type==='gunboat'?6:3,0,Math.PI*2);c.fill()}for(const e of game.effects){const life=e.time/e.maxTime;c.globalAlpha=life;if(e.type==='damage'){T(c,e.label??'',e.x,e.y-(1-life)*28,e.size,e.color,900)}else{c.strokeStyle=e.color;c.lineWidth=e.type==='blast'?7:3;c.beginPath();c.arc(e.x,e.y,e.size*(1.1-life*.7),0,Math.PI*2);c.stroke()}c.globalAlpha=1}}
   private fog(game:RTSGame,team:Team){if(this.fogGame===game&&this.fogTick===game.tick&&this.fogTeam===team){this.ctx.drawImage(this.fogCanvas,0,0);return}const c=this.fogCtx;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle='rgba(3,9,15,.84)';c.fillRect(0,0,WORLD.width,WORLD.height);c.globalCompositeOperation='destination-out'
     const reveal=(x:number,y:number,r:number)=>{const g=c.createRadialGradient(x,y,r*.55,x,y,r);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.72,'rgba(0,0,0,.96)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
-    for(const u of game.units)if(game.isAlly(u.team,team)&&u.embarkedOn===null)reveal(u.x,u.y,u.type==='aircraft'?480:UNIT[u.type].domain==='air'?360:u.type==='archer'?260:u.type==='warship'||u.type==='gunboat'?280:u.type==='worker'?190:220)
+    for(const u of game.units)if(game.isAlly(u.team,team)&&u.embarkedOn===null)reveal(u.x,u.y,u.type==='aircraft'?480:UNIT[u.type].domain==='air'?360:u.type==='archer'?260:u.type==='warship'||u.type==='gunboat'||u.type==='destroyer'?280:u.type==='worker'?190:220)
     for(const b of game.buildings)if(game.isAlly(b.team,team)&&b.progress>=1)reveal(b.x,b.y,b.type==='hq'?380:b.type==='outpost'?300:b.type==='tower'?260:160)
     c.globalCompositeOperation='source-over';this.fogGame=game;this.fogTick=game.tick;this.fogTeam=team;this.ctx.drawImage(this.fogCanvas,0,0)
   }

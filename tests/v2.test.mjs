@@ -147,6 +147,8 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
   assert.equal(UNIT.infantry.domain, 'land')
   assert.equal(UNIT.warship.domain, 'sea')
+  assert.equal(UNIT.destroyer.domain, 'sea')
+  assert.equal(UNIT.destroyer.era, 3)
   assert.equal(UNIT.aircraft.domain, 'air')
   for (const faction of ['jianguo', 'guoyu', 'shiyou']) {
     const g = new RTSGame(faction)
@@ -166,7 +168,7 @@ test('金屬與燃料有較充足的起始存量、礦點儲量與每趟產出',
   assert.equal(islands.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),3200)
 })
 
-test('國語實幼海空加成涵蓋截擊機、轟炸機與戰艦',()=>{
+test('國語實幼海空加成涵蓋截擊機、轟炸機、戰艦與防空驅逐艦',()=>{
   const damage=(faction,type)=>{
     const g=new RTSGame(faction,'jianguo',false)
     const target=g.buildings.find(building=>building.team===1&&building.type==='barracks')
@@ -177,7 +179,7 @@ test('國語實幼海空加成涵蓋截擊機、轟炸機與戰艦',()=>{
     g.update(.05)
     return initial-target.hp
   }
-  for(const type of ['aircraft','interceptor','bomber','gunboat','warship'])assert.ok(damage('shiyou',type)>damage('jianguo',type),`${type} 應受益於海空聯動`)
+  for(const type of ['aircraft','interceptor','bomber','gunboat','warship','destroyer'])assert.ok(damage('shiyou',type)>damage('jianguo',type),`${type} 應受益於海空聯動`)
 })
 
 test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', () => {
@@ -370,6 +372,24 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
   const before = cargo.hp
   g.damage(cargo, UNIT.gunboat.damage, 'gunboat', 0)
   assert.equal(before - cargo.hp, Math.round(UNIT.gunboat.damage * 1.5))
+})
+
+test('蒼穹紀防空驅逐艦反制空軍、可被轟炸機反制並受海軍科技加固',()=>{
+  const g=new RTSGame('jianguo')
+  const x=700,coast=coastlineAt(g.mapId,x)
+  g.spawnBuilding(0,'dock',x,coast,true)
+  g.era[0]=2
+  assert.equal(g.train('destroyer'),false,'火器紀不能訓練防空驅逐艦')
+  g.era[0]=3
+  g.wallets[0].wood=1000;g.wallets[0].metal=1000;g.wallets[0].fuel=1000
+  assert.equal(g.train('destroyer'),true)
+  g.technologies[0].push('naval')
+  const ship=g.spawnUnit(0,'destroyer',x,coast+60)
+  assert.equal(Math.round(ship.maxHp),Math.round(UNIT.destroyer.hp*1.2*1.02))
+  assert.equal(COUNTERS.destroyer.interceptor,1.3)
+  assert.equal(COUNTERS.destroyer.bomber,1.5)
+  assert.equal(COUNTERS.bomber.destroyer,1.4)
+  assert.equal(COUNTERS.interceptor.destroyer,.6)
 })
 
 test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生效', () => {
@@ -672,6 +692,9 @@ test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制',
   assert.equal(COUNTERS.cavalry.archer, 1.45)
   assert.equal(COUNTERS.cannon.hq, 1.8)
   assert.equal(COUNTERS.bomber.warship, 1.25)
+  assert.equal(COUNTERS.destroyer.interceptor,1.3)
+  assert.equal(COUNTERS.destroyer.bomber,1.5)
+  assert.equal(COUNTERS.bomber.destroyer,1.4)
   assert.equal(COUNTERS.tower.aircraft, 1.5)
   assert.equal(COUNTERS.aircraft.tower, .45)
   const g = new RTSGame('jianguo', 'guoyu', false)
