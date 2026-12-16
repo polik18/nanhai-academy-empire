@@ -43,6 +43,22 @@ test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', 
   assert.ok(restoredShip)
 })
 
+test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸船', () => {
+  const g = new RTSGame('jianguo')
+  const x = 700, coast = coastlineAt(g.mapId, x)
+  g.spawnBuilding(0, 'dock', x, coast, true)
+  assert.equal(g.train('gunboat'), false, '開拓紀不能訓練武裝帆船')
+  assert.equal(g.advance(), true)
+  assert.equal(g.train('gunboat'), true)
+  g.technologies[0].push('naval')
+  const ship = g.spawnUnit(0, 'gunboat', x, coast + 60)
+  const cargo = g.spawnUnit(1, 'transport', x + 10, coast + 60)
+  assert.equal(Math.round(ship.maxHp), Math.round(UNIT.gunboat.hp * 1.2 * 1.15))
+  const before = cargo.hp
+  g.damage(cargo, UNIT.gunboat.damage, 'gunboat', 0)
+  assert.equal(before - cargo.hp, Math.round(UNIT.gunboat.damage * 1.5))
+})
+
 test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
   const g = new RTSGame('jianguo')
   assert.equal(g.train('cavalry'), false)
