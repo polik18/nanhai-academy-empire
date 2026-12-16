@@ -29,6 +29,8 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Evaluate faction balance matrix
+        run: npm run evaluate:balance
       - name: Test Cloudflare signaling Worker
         run: npm run test:signal-worker-e2e
       - name: Test Cloudflare authority Worker
