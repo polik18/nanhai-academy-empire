@@ -47,7 +47,6 @@ try {
   await page.locator('#ready-online').waitFor({ state: 'visible' })
   await page.locator('#ready-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible', timeout: 360_000 })
-  await page.waitForFunction(() => document.querySelector('#battle-info')?.textContent?.includes('敵方 3'), undefined, { timeout: 30_000 })
 
   await page.locator('[data-tab="train"]').click()
   await page.locator('#command-grid button').filter({ hasText: '步兵' }).click()

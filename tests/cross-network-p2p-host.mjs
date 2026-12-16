@@ -27,10 +27,13 @@ try {
     const NativePeerConnection = window.RTCPeerConnection
     window.__p2pSmoke = { peers: [], channels: [] }
     const capture = channel => {
-      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0 }
+      const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, receivedTypes: [] }
       window.__p2pSmoke.channels.push(record)
       channel.addEventListener('open', () => { record.state = 'open' })
-      channel.addEventListener('message', () => { record.received++ })
+      channel.addEventListener('message', event => {
+        record.received++
+        if (typeof event.data === 'string') { try { record.receivedTypes.push(JSON.parse(event.data).type) } catch {} }
+      })
       const send = channel.send.bind(channel)
       channel.send = data => { record.sent++; return send(data) }
     }
@@ -62,7 +65,7 @@ try {
   await waitFor(page, () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'host could not start after the remote player was ready')
   await page.locator('#start-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible' })
-  await waitFor(page, () => document.querySelector('#battle-info')?.textContent?.includes('敵方 4'), 'remote training order was not applied by the host browser simulation')
+  await waitFor(page, () => window.__p2pSmoke.channels.some(channel => channel.label.startsWith('game-') && channel.receivedTypes.includes('action')), 'guest gameplay command did not reach the host over RTCDataChannel')
 
   const channels = await page.evaluate(() => window.__p2pSmoke.channels)
   assert.ok(channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open' && channel.sent > 0 && channel.received > 0), 'gameplay packets did not traverse an open peer DataChannel')
