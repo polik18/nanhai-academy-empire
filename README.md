@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node、Cloudflare Worker 的 8 席權威對戰，以及兩台實體設備的區網 2v2 均有 E2E 驗收；本機與公開 Cloudflare Worker 的 5 分鐘 20 次斷線重連 soak 均通過。公開 GitHub Pages 已連接 Cloudflare 權威對戰服務；跨 NAT／TURN、多小時公網壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人支援瀏覽器房主模擬的 RTCDataChannel 模式，以及伺服器權威模式；權威伺服器可選 Node 或 Cloudflare Durable Object，模擬並驗證指令、傳送視野裁切快照，支援 8 席 4v4、斷線席位 AI 接手及原席重連。Node、Cloudflare Worker 的 8 席權威對戰，以及兩台實體設備的區網 2v2 均有 E2E 驗收；本機與公開 Cloudflare Worker 的 5 分鐘 20 次斷線重連 soak 均通過。公開 GitHub Pages 已連接以 WSS 傳輸的 Cloudflare 權威對戰服務；跨網路 WSS、舊版 P2P 的跨 NAT／TURN、多小時公網壓測、正式素材與真人長局平衡仍待驗收。**舊版 `/legacy.html` 保留 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材，各有不同戰略被動能力。
 
 ## 執行
 
@@ -11,7 +11,7 @@ npm run dev
 
 開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Worker 的 Durable Object 訊號服務與權威對戰服務；玩家指令和裁切視野快照透過 WSS 傳輸，不需 WebRTC 或 TURN。公開權威端點為 `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`。本機 Node 權威伺服器可另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 VITE_AUTH_TRANSPORT=websocket npm run dev` 啟動前端。需在其他代管環境部署時，將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 WSS 網址；Node 主機設定 `AUTHORITY_HOST=0.0.0.0`。若使用 WebRTC DataChannel 權威傳輸，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 才需設定相同的 STUN/TURN 清單（JSON 陣列）；前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
-Cloudflare 訊號與權威服務共用 Worker，但各由獨立 SQLite Durable Object 處理。以 `npm run signal:worker:dev` 在本機啟動；`npm run test:signal-worker-e2e` 驗收訊號轉接，`npm run test:authority-worker-e2e` 驗收 Cloudflare 權威對戰，登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。服務不提供 TURN 中繼；若改用 WebRTC 傳輸，受限 NAT 可能需要另部署 TURN。
+Cloudflare 訊號與權威服務共用 Worker，但各由獨立 SQLite Durable Object 處理。以 `npm run signal:worker:dev` 在本機啟動；`npm run test:signal-worker-e2e` 驗收訊號轉接，`npm run test:authority-worker-e2e` 驗收 Cloudflare 權威對戰，登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。公開權威模式透過 WSS 傳輸，不需 TURN；Worker 不提供 TURN 中繼。若使用舊版 WebRTC DataChannel 傳輸，受限 NAT 可能需要另部署 TURN。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `dist/`。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 
@@ -65,7 +65,8 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] 8 席權威伺服器、指令驗證、AI 補位與席位重連；八瀏覽器 4v4 E2E 通過
 - [x] Cloudflare Durable Object 公開權威伺服器部署、GitHub Pages 串接與 8 席 4v4 E2E
 - [x] 兩台實體設備區網 2v2、ICE 連線與 DataChannel 封包驗收
-- [ ] 跨 NAT／外網與 TURN 中繼驗收
+- [ ] 跨網路 WSS 權威對戰驗收
+- [ ] 舊版 WebRTC P2P 跨 NAT／TURN 中繼驗收
 - [x] 本機及公開 Cloudflare Worker 各完成 5 分鐘 8 席 soak：各 20 次原席重連、tick／資源隔離／對局存續驗收
 - [ ] 多小時公網連線、跨 NAT／TURN 與封包遺失壓測
 - [x] 基礎五項科技、陸海空兵種軟性相剋與防空塔規則（需持續平衡）
@@ -74,4 +75,4 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] 單人重播暫停、0.5×／1×／2×／4×播放、時間軸跳轉與結尾雜湊驗證
 - [ ] 擴充並完成海空軍單位線、正式素材與真人長局平衡
 
-V2 目前仍是持續開發中的可玩版本，不宣稱最終規模已完成：公開權威伺服器、區網雙設備與本機／公網各 5 分鐘重連 soak 已驗收；多小時公網、跨 NAT／TURN 與真人長局平衡仍待實測；正式素材與完整海空軍單位線也待完成。所有圖形目前由程式繪製，未使用任何正式校徽或建築照片。
+V2 目前仍是持續開發中的可玩版本，不宣稱最終規模已完成：公開權威伺服器、區網雙設備與本機／公網各 5 分鐘重連 soak 已驗收；跨網路 WSS 與多小時公網穩定度仍待實測；舊版 P2P 跨 NAT／TURN 驗收、真人長局平衡、正式素材與完整海空軍單位線也待完成。所有圖形目前由程式繪製，未使用任何正式校徽或建築照片。
