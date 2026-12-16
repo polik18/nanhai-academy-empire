@@ -16,7 +16,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v2'))
+  const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v3'))
   const unitAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-units-atlas-v2'))
   await page.goto(`http://127.0.0.1:${port}/`)
   const [buildingAtlasResponse, unitAtlasResponse] = await Promise.all([buildingAtlasResponsePromise, unitAtlasResponsePromise])

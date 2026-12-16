@@ -35,7 +35,7 @@ export class Renderer {
   private unitAtlas=new Image()
   private fogCanvas:HTMLCanvasElement
   private fogCtx:CanvasRenderingContext2D
-  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v2.png',import.meta.url).href;this.unitAtlas.src=new URL('../assets/nanhai-units-atlas-v2.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
+  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href;this.unitAtlas.src=new URL('../assets/nanhai-units-atlas-v2.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
     let seed=934752
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
     for(let i=0;i<300;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25);this.decorations.push({x,y,kind:rand()<.76?0:1,size:4+rand()*10})}
