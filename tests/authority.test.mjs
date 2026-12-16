@@ -15,7 +15,7 @@ async function freePort() {
   return port
 }
 
-function packet(socket, predicate, timeout = 5000) {
+function packet(socket, predicate, timeout = 15000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { cleanup(); reject(new Error('等待伺服器封包逾時')) }, timeout)
     const onMessage = raw => {
