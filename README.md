@@ -26,7 +26,7 @@ npm run dev
 
 在另一個終端執行 `npm run signal`，兩位玩家分別開啟 `/legacy.html`。一人按「建立房間」，把 6 碼房號傳給對方；另一人輸入房號並按「加入」。雙方的遊戲指令與狀態透過 **RTCDataChannel** 傳遞，WebSocket 僅負責建房和交換連線資訊。
 
-預設訊號服務只綁定 `127.0.0.1:8787`，適合同機雙分頁測試。區網測試可設定 `HOST=0.0.0.0` 後啟動服務。跨 NAT／外網環境需自行配置 HTTPS/WSS 與 `VITE_SIGNAL_URL`、`VITE_ICE_SERVERS`（STUN/TURN）；尚未宣稱通過外網連線驗收。
+預設訊號服務只綁定本機迴路埠 `8787`，適合同機雙分頁測試。區網測試可設定 `HOST=0.0.0.0` 後啟動服務。跨 NAT／外網環境需自行配置 HTTPS/WSS 與 `VITE_SIGNAL_URL`、`VITE_ICE_SERVERS`（STUN/TURN）；尚未宣稱通過外網連線驗收。
 
 ## 舊版連線原型（`/legacy.html`）
 
