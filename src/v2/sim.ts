@@ -47,6 +47,26 @@ export type ResourceNode = Point & { id: number; type: Resource; amount: number;
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build'; time: number; maxTime: number; color: string; size: number }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
 export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win'; x?: number; y?: number; team?: Team }
+type GameSnapshot = {
+  factions: [Faction, Faction]
+  era: [number, number]
+  wallets: [Wallet, Wallet]
+  units: UnitState[]
+  buildings: BuildingState[]
+  nodes: ResourceNode[]
+  effects: Effect[]
+  projectiles: Projectile[]
+  events: BattleEvent[]
+  selected: number[]
+  tick: number
+  time: number
+  winner: Team | null
+  id: number
+  aiClock: number
+  aiEnabled: boolean
+  warnings: string[]
+}
+export type GameCheckpoint = { version: 1; hash: string; state: GameSnapshot }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0
@@ -109,26 +129,55 @@ export class RTSGame {
     ]
     for (const [type,x,y,amount] of resourceData) this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount })
   }
+  private snapshotState(): GameSnapshot {
+    return {
+      factions: [...this.factions], era: [...this.era], wallets: structuredClone(this.wallets),
+      units: structuredClone(this.units), buildings: structuredClone(this.buildings), nodes: structuredClone(this.nodes),
+      effects: structuredClone(this.effects), projectiles: structuredClone(this.projectiles), events: structuredClone(this.events),
+      selected: [...this.selected].sort((a, b) => a - b), tick: this.tick, time: this.time, winner: this.winner,
+      id: this.id, aiClock: this.aiClock, aiEnabled: this.aiEnabled, warnings: [...this.warnings].sort()
+    }
+  }
+  checkpoint(): GameCheckpoint {
+    const state = this.snapshotState()
+    return { version: 1, hash: hashText(stableStringify(state)), state }
+  }
+  restoreCheckpoint(value: unknown): boolean {
+    if (!value || typeof value !== 'object') return false
+    const checkpoint = value as Partial<GameCheckpoint>
+    if (checkpoint.version !== 1 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
+    const state = checkpoint.state as GameSnapshot
+    if (!Array.isArray(state.factions) || state.factions.length !== 2 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
+    if (!Array.isArray(state.era) || state.era.length !== 2 || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
+    if (!Array.isArray(state.wallets) || state.wallets.length !== 2 || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.warnings)) return false
+    const resourceKeys: Resource[] = ['food', 'wood', 'stone', 'metal', 'fuel']
+    if (state.wallets.some(wallet => !wallet || resourceKeys.some(key => !Number.isFinite(wallet[key]) || wallet[key] < 0))) return false
+    if (state.selected.some(id => !Number.isInteger(id) || id < 1) || state.warnings.some(key => typeof key !== 'string')) return false
+    if (!Number.isInteger(state.tick) || state.tick < 0 || !Number.isFinite(state.time) || state.time < 0 || !Number.isInteger(state.id) || state.id < 1 || !Number.isFinite(state.aiClock) || typeof state.aiEnabled !== 'boolean' || (state.winner !== null && state.winner !== 0 && state.winner !== 1)) return false
+    if (hashText(stableStringify(state)) !== checkpoint.hash) return false
+
+    this.factions = [...state.factions]
+    this.era = [...state.era]
+    this.wallets = structuredClone(state.wallets)
+    this.units = structuredClone(state.units)
+    this.buildings = structuredClone(state.buildings)
+    this.nodes = structuredClone(state.nodes)
+    this.effects = structuredClone(state.effects)
+    this.projectiles = structuredClone(state.projectiles)
+    this.events = structuredClone(state.events)
+    this.selected = new Set(state.selected)
+    this.tick = state.tick
+    this.time = state.time
+    this.winner = state.winner
+    this.id = state.id
+    this.aiClock = state.aiClock
+    this.aiEnabled = state.aiEnabled
+    this.warnings = new Set(state.warnings)
+    return this.stateHash() === checkpoint.hash
+  }
   /** Stable digest for replay checkpoints and future peer desync diagnostics. */
   stateHash() {
-    return hashText(stableStringify({
-      factions: this.factions,
-      era: this.era,
-      wallets: this.wallets,
-      units: this.units,
-      buildings: this.buildings,
-      nodes: this.nodes,
-      effects: this.effects,
-      projectiles: this.projectiles,
-      events: this.events,
-      tick: this.tick,
-      time: this.time,
-      winner: this.winner,
-      id: this.id,
-      aiClock: this.aiClock,
-      aiEnabled: this.aiEnabled,
-      warnings: [...this.warnings].sort()
-    }))
+    return hashText(stableStringify(this.snapshotState()))
   }
   private faction(team: Team) { return FACTIONS[this.factions[team]] }
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }

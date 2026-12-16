@@ -11,7 +11,7 @@ app.innerHTML=`<div id="game-root">
   <div id="hint" class="hidden"></div><div id="toast" class="hidden"></div>
   <div id="intro" class="overlay"><div class="intro-panel"><span class="overline">ORIGINAL REAL-TIME STRATEGY</span><h1>南海<span>爭霸</span></h1><p>拓荒、築城、征戰。集結陸海空三軍，奪取資源與領土，摧毀對手主城。</p><div class="faction-heading">選擇你的勢力</div><div id="faction-options"></div><div class="intro-actions"><button id="play" class="gold-button">開始戰役 <span>→</span></button><a href="/legacy.html" class="legacy-link">舊版 WebRTC 1v1 原型</a></div><div class="intro-foot">目前 V2 為單機戰役切片；多人 V2 正在重構。三種族皆可發展陸、海、空軍。</div></div></div>
   <div id="result" class="overlay hidden"><div class="result-card"><span id="result-kicker">戰役結束</span><h2 id="result-title"></h2><p id="result-copy"></p><button id="again" class="gold-button">再戰一局</button></div></div>
-  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
+  <div id="pause" class="overlay hidden"><div class="pause-card"><h2>戰場選單</h2><p>方向鍵或 W／S／Q／D 移動視角，滑鼠滾輪縮放，左鍵選取或框選，右鍵移動／採集／攻擊。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊。</p><div class="checkpoint-actions"><button id="save-checkpoint" class="gold-button">儲存戰局</button><button id="load-checkpoint" class="gold-button">載入戰局</button></div><button id="resume" class="gold-button">返回戰場</button><a href="/legacy.html">舊版連線原型</a></div></div>
 </div>`
 
 const canvas=document.querySelector<HTMLCanvasElement>('#world')!
@@ -44,6 +44,21 @@ document.getElementById('sound')!.addEventListener('click',()=>{const muted=audi
 document.getElementById('fullscreen')!.addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen();else document.getElementById('game-root')!.requestFullscreen().catch(()=>toast('瀏覽器未允許全螢幕'))})
 document.getElementById('menu-button')!.addEventListener('click',()=>{paused=true;document.getElementById('pause')!.classList.remove('hidden')})
 document.getElementById('resume')!.addEventListener('click',()=>{paused=false;document.getElementById('pause')!.classList.add('hidden')})
+const CHECKPOINT_KEY='nanhai-v2-checkpoint-v1'
+document.getElementById('save-checkpoint')!.addEventListener('click',()=>{
+  if(!game)return
+  try{localStorage.setItem(CHECKPOINT_KEY,JSON.stringify(game.checkpoint()));toast('戰局已儲存在此裝置')}
+  catch{toast('儲存失敗：瀏覽器無法使用本機儲存空間')}
+})
+document.getElementById('load-checkpoint')!.addEventListener('click',()=>{
+  if(!game)return
+  try{
+    const saved=localStorage.getItem(CHECKPOINT_KEY)
+    if(!saved){toast('找不到已儲存的戰局');return}
+    if(!game.restoreCheckpoint(JSON.parse(saved))){toast('戰局資料損毀或版本不相容');return}
+    lastTime=0;accumulator=0;renderer.center(1100,700);updateHud();toast('已載入儲存的戰局')
+  }catch{toast('載入失敗：儲存資料無法讀取')}
+})
 document.querySelectorAll<HTMLButtonElement>('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab as typeof tab;document.querySelectorAll('.tab').forEach(v=>v.classList.toggle('active',v===b));renderCommands()}))
 
 function actionButton(name:string,glyph:string,cost:string,locked:boolean,handler:()=>void){const b=document.createElement('button');b.className='command-button'+(locked?' locked':'');b.disabled=locked;b.innerHTML=`<span>${glyph}</span><strong>${name}</strong><small>${cost}</small>`;b.addEventListener('click',handler);return b}
