@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const port = 15176
 const signalPort = 15177
@@ -72,6 +73,12 @@ try {
   assert.ok(stats.deltas > 0, 'host should stream checkpoint deltas to the P2P guest')
   assert.ok(stats.starts >= 1 && stats.fullSnapshots >= 1, 'host should send a full match checkpoint and a full checkpoint on guest resync')
   assert.ok(stats.deltaBytes > 0 && stats.deltaBytes < stats.startBytes, 'streamed delta payloads should use less data than the initial full checkpoint')
+  await host.locator('#menu-button').click()
+  await host.locator('#resume').waitFor({ state: 'visible' })
+  await delay(400)
+  const pausedPacketCount = await guest.evaluate(() => window.__sync.packets.length)
+  await delay(800)
+  assert.equal(await guest.evaluate(() => window.__sync.packets.length), pausedPacketCount, 'an unchanged paused simulation should not broadcast redundant snapshots')
   console.log(`V2 P2P SYNC E2E PASS: host streamed ${stats.deltas} deltas (${stats.deltaBytes} B vs ${stats.startBytes} B initial full) and recovered guest state with a full checkpoint (${code})`)
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
