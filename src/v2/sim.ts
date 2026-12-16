@@ -353,8 +353,10 @@ export class RTSGame {
   private aiTurn(team:Team){
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker')
     for(const u of workers.filter(u=>!u.harvestId)){
-      const fuelWorker=this.era[team]>=2&&u.id===workers[0]?.id
-      const candidates=this.nodes.filter(n=>n.amount>0&&(fuelWorker?n.type==='fuel':n.type!=='fuel'))
+      const role=workers.indexOf(u)
+      const preferred:Resource=this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':'metal'
+      const preferredNodes=this.nodes.filter(n=>n.amount>0&&n.type===preferred)
+      const candidates=preferredNodes.length?preferredNodes:this.nodes.filter(n=>n.amount>0&&(n.type!=='fuel'||this.era[team]>=2))
       const node=candidates.sort((a,b)=>D(u,a)-D(u,b))[0];if(node)u.harvestId=node.id
     }
     if(this.time>65&&this.era[team]<1)this.advance(team)
@@ -363,6 +365,11 @@ export class RTSGame {
     const ai=this.units.filter(u=>u.team===team),hq=this.buildings.find(b=>b.team===team&&b.type==='hq')
     if(!hq)return
     const direction=hq.x<WORLD.width/2?1:-1
+    const housing=this.buildings.filter(b=>b.team===team&&b.type==='house')
+    if(this.population(team)>=this.populationCap(team)-2&&!housing.some(b=>b.progress<1)){
+      const offset=140+(housing.length%3)*82
+      this.spawnBuilding(team,'house',clamp(hq.x-direction*offset,45,WORLD.width-45),clamp(hq.y+120+(housing.length>=3?100:0),45,WORLD.seaY-45),true)
+    }
     if(ai.length<24){this.train('infantry',team);if(this.tick%3===0)this.train('archer',team)}
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.spawnBuilding(team,'stable',hq.x+direction*260,hq.y+35,true)
     if(this.era[team]>=1&&ai.length<30)this.train('cavalry',team)
