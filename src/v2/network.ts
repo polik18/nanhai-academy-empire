@@ -35,6 +35,7 @@ export class V2Multiplayer {
   onLatency: (peerId: string, milliseconds: number) => void = () => {}
   private socket: WebSocket | null = null
   private authorityChannel: RTCDataChannel | null = null
+  private authoritySocketTransport = false
   private authorityPeerConnection: RTCPeerConnection | null = null
   private peers = new Map<string, Peer>()
   private intentionalClose = false
@@ -56,6 +57,18 @@ export class V2Multiplayer {
     return proto + '//' + location.hostname + ':8788'
   }
 
+  private sendAuthorityData(packet: unknown) {
+    const encoded = JSON.stringify(packet)
+    if (this.authoritySocketTransport) {
+      if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 512_000) return false
+      this.socket.send(encoded)
+      return true
+    }
+    if (this.authorityChannel?.readyState !== 'open' || this.authorityChannel.bufferedAmount > 512_000) return false
+    this.authorityChannel.send(encoded)
+    return true
+  }
+
   async createAuthoritative(capacity: 2 | 4 | 6 | 8, map: string, mode: 'ffa' | '2v2' | '3v3' | '4v4', faction: string) {
     await this.openAuthority('host', { type: 'create', capacity, map, mode, faction, clientId: this.clientId })
   }
@@ -67,6 +80,7 @@ export class V2Multiplayer {
   }
 
   private openAuthority(role: V2NetworkRole, request: Record<string, unknown>): Promise<void> {
+    if (import.meta.env.VITE_AUTH_TRANSPORT === 'websocket') return this.openAuthorityWebSocket(role, request)
     this.close()
     this.intentionalClose = false
     this.authoritative = true
@@ -123,7 +137,7 @@ export class V2Multiplayer {
         } else if (message.type === 'pong' && Number.isFinite(message.nonce)) {
           const milliseconds = Math.max(0, Date.now() - Number(message.nonce))
           this.onLatency('權威伺服器', milliseconds)
-          this.authorityChannel?.send(JSON.stringify({ type: 'latency-report', milliseconds }))
+          this.sendAuthorityData({ type: 'latency-report', milliseconds })
         } else if (message.type === 'peer-joined' && typeof message.peerId === 'string') {
           this.onPeerJoined(message.peerId, Number(message.team) || 0)
         } else if (message.type === 'peer-left' && typeof message.peerId === 'string') {
@@ -205,6 +219,71 @@ export class V2Multiplayer {
           return
         }
         handleData(event.data)
+      }
+    })
+  }
+
+  private openAuthorityWebSocket(role: V2NetworkRole, request: Record<string, unknown>): Promise<void> {
+    this.close()
+    this.intentionalClose = false
+    this.authoritative = true
+    this.authoritySocketTransport = true
+    this.role = role
+    this.clientId = localStorage.getItem('nanhai-v2-client-id') || crypto.randomUUID()
+    localStorage.setItem('nanhai-v2-client-id', this.clientId)
+    return new Promise((resolve, reject) => {
+      let settled = false
+      const socket = new WebSocket(this.authorityUrl())
+      this.socket = socket
+      const timeout = setTimeout(() => {
+        if (settled) return
+        settled = true
+        reject(new Error('權威伺服器連線逾時'))
+        socket.close()
+      }, 20000)
+      const fail = (error: Error) => {
+        this.onStatus(error.message)
+        if (!settled) { settled = true; clearTimeout(timeout); reject(error) }
+      }
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ ...request, clientId: this.clientId }))
+        const ping = () => this.sendAuthorityData({ type: 'ping', nonce: Date.now() })
+        ping()
+        this.authorityHeartbeat = setInterval(ping, 2000)
+      }
+      socket.onerror = () => fail(new Error('無法連接權威伺服器；請確認遊戲伺服器已啟動'))
+      socket.onclose = () => {
+        if (this.authorityHeartbeat) clearInterval(this.authorityHeartbeat)
+        this.authorityHeartbeat = null
+        if (!this.intentionalClose) {
+          this.onStatus('權威伺服器連線中斷')
+          this.onDisconnect()
+        }
+      }
+      socket.onmessage = event => {
+        if (typeof event.data !== 'string') return
+        let message: Record<string, unknown>
+        try { message = JSON.parse(event.data) } catch { return }
+        if (message.type === 'error') { fail(new Error(String(message.message || '連線錯誤'))); return }
+        if (message.type === 'created' || message.type === 'joined') {
+          this.code = String(message.code || '')
+          this.capacity = Number(message.capacity) || 2
+          this.team = Number(message.team) || 0
+          if (typeof message.reconnectToken === 'string') localStorage.setItem(`nanhai-v2-seat-${this.code}`, message.reconnectToken)
+          this.onStatus(role === 'host' ? '權威房間已建立' : '已加入權威房間')
+          if (!settled) { settled = true; clearTimeout(timeout); resolve() }
+        } else if (message.type === 'room-status') {
+          this.authorityConnected = Number(message.connected) || 0
+          this.onStatus(`房間代碼：${this.code} · 真人已連線 ${this.authorityConnected}/${this.capacity} 人${message.started ? ' · 戰局進行中' : ''}`)
+          if (Array.isArray(message.players)) this.onLobby(message.players.filter((player): player is V2LobbyPlayer => player && Number.isInteger(player.team) && typeof player.connected === 'boolean' && typeof player.ready === 'boolean' && typeof player.faction === 'string'), message.mode === '2v2' || message.mode === '3v3' || message.mode === '4v4' ? message.mode : 'ffa')
+        } else if (message.type === 'pong' && Number.isFinite(message.nonce)) {
+          const milliseconds = Math.max(0, Date.now() - Number(message.nonce))
+          this.onLatency('權威伺服器', milliseconds)
+          this.sendAuthorityData({ type: 'latency-report', milliseconds })
+        } else if (message.type === 'peer-joined' && typeof message.peerId === 'string') this.onPeerJoined(message.peerId, Number(message.team) || 0)
+        else if (message.type === 'peer-left' && typeof message.peerId === 'string') this.onPeerLeft(message.peerId)
+        else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        else if (message.type === 'hello-accepted') this.onReady('authority')
       }
     })
   }
@@ -395,9 +474,7 @@ export class V2Multiplayer {
     const encoded = JSON.stringify(packet)
     if (encoded.length > 256_000) return false
     if (this.authoritative) {
-      if (this.authorityChannel?.readyState !== 'open' || this.authorityChannel.bufferedAmount > 512_000) return false
-      this.authorityChannel.send(encoded)
-      return true
+      return this.sendAuthorityData(packet)
     }
     const recipients = peerId ? [[peerId, this.peers.get(peerId)] as const] : [...this.peers.entries()]
     let sent = false
@@ -438,6 +515,7 @@ export class V2Multiplayer {
     this.team = 0
     this.capacity = 2
     this.authoritative = false
+    this.authoritySocketTransport = false
     this.authorityConnected = 0
   }
 }

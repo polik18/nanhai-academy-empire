@@ -45,19 +45,42 @@ async function instrumentDataChannels(page) {
         return peer
       }
     })
+    const NativeWebSocket = window.WebSocket
+    window.__nanhaiWebSockets = []
+    window.WebSocket = new Proxy(NativeWebSocket, {
+      construct(Target, args) {
+        const socket = new Target(...args)
+        const record = { url: String(args[0]), opened: false, sent: 0, received: 0 }
+        window.__nanhaiWebSockets.push(record)
+        socket.addEventListener('open', () => { record.opened = true })
+        socket.addEventListener('message', () => { record.received++ })
+        const send = socket.send.bind(socket)
+        socket.send = data => { record.sent++; return send(data) }
+        return socket
+      }
+    })
   })
 }
 
 const authorityPort = await freePort()
 const webPort = await freePort()
+const authorityTransport = process.env.AUTHORITY_TRANSPORT || 'webrtc'
 const authority = spawn(process.execPath, ['server/authority.mjs'], {
   cwd: process.cwd(), env: { ...process.env, AUTHORITY_HOST: '127.0.0.1', AUTHORITY_PORT: String(authorityPort) }, stdio: 'ignore'
 })
 const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], {
-  cwd: process.cwd(), env: { ...process.env, VITE_AUTH_SERVER_URL: 'ws://127.0.0.1:' + authorityPort }, stdio: 'ignore'
+  cwd: process.cwd(), env: { ...process.env, VITE_AUTH_SERVER_URL: 'ws://127.0.0.1:' + authorityPort, VITE_AUTH_TRANSPORT: authorityTransport }, stdio: 'ignore'
 })
 let browser
 const contexts = []
+
+async function assertTransport(page, label) {
+  const channels = await page.evaluate(() => window.__nanhaiDataChannels)
+  const sockets = await page.evaluate(() => window.__nanhaiWebSockets)
+  assert.ok(sockets.some(socket => socket.url.includes(`127.0.0.1:${authorityPort}`) && socket.opened && socket.sent > 0 && socket.received > 0), `${label} browser did not exchange packets with the authority server over WebSocket`)
+  if (authorityTransport === 'websocket') assert.equal(channels.length, 0, `${label} WebSocket-only client must not create WebRTC data channels`)
+  else assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), `${label} browser did not exchange authority packets over its WebRTC DataChannel`)
+}
 
 try {
   await Promise.all([waitForUrl('http://127.0.0.1:' + authorityPort + '/health'), waitForUrl('http://127.0.0.1:' + webPort + '/')])
@@ -150,10 +173,7 @@ try {
   await waitFor(returningHost, () => document.querySelector('#network-status')?.textContent?.includes('8/8 人'), 'reconnecting authority player did not reclaim its seat')
   assert.equal(await returningPlayer.locator('#resource-hud .food strong').textContent(), '365', 'reconnecting player did not restore the latest private state')
   const connectedPages = [...pages.slice(1, 7), returningHost, returningPlayer]
-  for (const page of connectedPages) {
-    const channels = await page.evaluate(() => window.__nanhaiDataChannels)
-    assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), 'browser did not exchange authority packets over its WebRTC DataChannel')
-  }
+  for (const page of connectedPages) await assertTransport(page, '4v4')
   await Promise.all(connectedPages.map(page => page.close()))
 
   const ffaPages = []
@@ -193,10 +213,9 @@ try {
   await waitFor(ffaPages[7], () => document.querySelector('#result-title')?.textContent === '征服勝利', 'authority FFA did not declare the sole surviving player as winner')
   assert.equal(await ffaPages[0].locator('#result-title').textContent(), '戰役失利', 'surrendering FFA player received the wrong result')
   for (const page of ffaPages) {
-    const channels = await page.evaluate(() => window.__nanhaiDataChannels)
-    assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), 'FFA browser did not exchange authority packets over its WebRTC DataChannel')
+    await assertTransport(page, 'FFA')
   }
-  console.log('AUTHORITY UI E2E PASS：8 席 4v4／FFA DataChannel、FFA 勝負、重連及私人資源隔離')
+  console.log(`AUTHORITY UI E2E PASS：8 席 4v4／FFA ${authorityTransport}、FFA 勝負、重連及私人資源隔離`)
 } finally {
   for (const context of contexts) await context.close().catch(() => {})
   await browser?.close()

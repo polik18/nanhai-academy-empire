@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Workers Durable Object 訊號服務（`wss://nanhai-conquest-signal.vote-platform-api.workers.dev`），對戰資料由瀏覽器間 WebRTC DataChannel 傳送；局勢模擬仍由房主執行。若要使用專用權威伺服器，另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 npm run dev` 啟動前端。部署時必須將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 `wss://` 網址，Node 主機設定 `AUTHORITY_HOST=0.0.0.0`；需要 NAT 穿透時，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 都要設定相同的 STUN/TURN 清單（JSON 陣列）。前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證；GitHub Pages 只負責靜態網頁，不能代跑權威伺服器。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。本機多人預設連到同機訊號服務，另開終端執行 `npm run signal`。公開 GitHub Pages 使用 Cloudflare Workers Durable Object 訊號服務（`wss://nanhai-conquest-signal.vote-platform-api.workers.dev`），對戰資料由瀏覽器間 WebRTC DataChannel 傳送；局勢模擬仍由房主執行。若要使用專用權威伺服器，另開終端執行 `npm run authority`，並以 `VITE_AUTH_SERVER_URL=ws://localhost:8788 npm run dev` 啟動前端。部署時必須將 `VITE_AUTH_SERVER_URL` 設為瀏覽器可連入的 `wss://` 網址，Node 主機設定 `AUTHORITY_HOST=0.0.0.0`。預設權威傳輸是 WebRTC DataChannel；若代管環境只提供一般 HTTPS/WSS TCP 埠，可設定 `VITE_AUTH_TRANSPORT=websocket`，由玩家透過 WSS 傳送指令和權威快照，不需 WebRTC 或 TURN。需要 DataChannel 穿越受限 NAT 時，前端 `VITE_ICE_SERVERS` 與伺服器 `AUTHORITY_ICE_SERVERS` 才需設定相同的 STUN/TURN 清單（JSON 陣列）；前端 ICE 設定會隨靜態網站公開，TURN 應使用短效憑證。GitHub Pages 只負責靜態網頁，不能代跑權威伺服器。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
 Cloudflare 訊號服務以免費方案可用的 SQLite Durable Object 與 WebSocket hibernation 執行；本機可用 `npm run signal:worker:dev` 啟動並以 `npm run test:signal-worker-e2e` 驗收，已登入 Cloudflare 時可執行 `npm run signal:worker:deploy` 發布。瀏覽器使用預設 Google STUN，受限 NAT 仍可能需要另外部署 TURN；目前不提供 TURN 中繼或公開權威模擬伺服器。
 
