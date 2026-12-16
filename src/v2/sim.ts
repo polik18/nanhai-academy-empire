@@ -804,6 +804,7 @@ export class RTSGame {
     if(!('queue' in target)&&target.hp<=0)this.effects.push({x:target.x,y:target.y,type:'blast',time:.48,maxTime:.48,color:'#c8c0a6',size:28})
     this.events.push({type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',x:target.x,y:target.y,team,unitType:type})
   }
+  private targetScore(attacker:UnitState,target:UnitState) { return D(attacker,target)/(COUNTERS[attacker.type][target.type]??1) }
   private applyReplayAction(action: ReplayAction) {
     switch (action.kind) {
       case 'command': this.command(action.x, action.y, action.team, action.ids, action.mode); break
@@ -883,7 +884,7 @@ export class RTSGame {
       if((u.attackMove||u.patrol||u.guardPoint)&&!u.targetId&&u.type!=='worker'&&u.type!=='transport'){
         const radius=Math.max(130,range+65)
         const guardRadius=Math.max(180,range+100)
-        const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)).sort((a,b)=>D(a,u)-D(b,u))[0]
+        const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
         if(enemy)u.targetId=enemy.id
       }
       let target=this.units.find(v=>v.id===u.targetId&&v.embarkedOn===null&&!this.isAlly(v.team,u.team))??this.buildings.find(v=>v.id===u.targetId&&!this.isAlly(v.team,u.team))
@@ -896,7 +897,7 @@ export class RTSGame {
       }
       if(u.targetId)u.targetId=null
       if(u.target){if(this.move(u,u.target,dt,5)){if(u.patrol){u.patrol.towardDestination=!u.patrol.towardDestination;u.target={...(u.patrol.towardDestination?u.patrol.destination:u.patrol.origin)}}else{u.target=null;u.attackMove=false}}continue}
-      if(this.tick%4===0&&u.type!=='worker'){const radius=u.behavior==='attack'?Math.max(360,range+220):Math.max(130,range+65);const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius).sort((a,b)=>D(a,u)-D(b,u))[0];if(enemy)u.targetId=enemy.id}
+      if(this.tick%4===0&&u.type!=='worker'){const radius=u.behavior==='attack'?Math.max(360,range+220):Math.max(130,range+65);const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0];if(enemy)u.targetId=enemy.id}
     }
     for(const p of this.fairOrder(this.projectiles)){const target=this.units.find(v=>v.id===p.targetId&&v.embarkedOn===null)??this.buildings.find(v=>v.id===p.targetId);if(!target){p.damage=0;continue}const d=D(p,target),step=Math.min(p.speed*dt,d);if(d>0){p.x+=(target.x-p.x)/d*step;p.y+=(target.y-p.y)/d*step}if(d<=step+4){this.damage(target,p.damage,p.type,p.fromTeam);p.damage=0}}
     this.projectiles=this.projectiles.filter(p=>p.damage>0)

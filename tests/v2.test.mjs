@@ -854,6 +854,17 @@ test('堡壘科技降低建築承傷且科技不可隔著多人視野洩漏', ()
   assert.deepEqual(g.checkpointFor(1).state.technologies[1], ['fortress'])
 })
 
+test('自動接戰會優先追擊有效克制目標，而非永遠追最近單位', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const interceptor = game.spawnUnit(0, 'interceptor', 1000, 500)
+  const nearbyInfantry = game.spawnUnit(1, 'infantry', 1150, 500)
+  const counteredBomber = game.spawnUnit(1, 'bomber', 1200, 500)
+  game.units = [interceptor, nearbyInfantry, counteredBomber]
+  for (let i = 0; i < 4; i++) game.update(.05)
+  assert.equal(interceptor.targetId, counteredBomber.id, '截擊機應按兵種相剋係數選擇轟炸機作目標')
+  assert.notEqual(interceptor.targetId, nearbyInfantry.id, '較近的步兵不應使截擊機放棄射程內的優先空中目標')
+})
+
 test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制', () => {
   assert.equal(COUNTERS.archer.infantry, 1.35)
   assert.equal(COUNTERS.cavalry.archer, 1.45)
