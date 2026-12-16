@@ -3,7 +3,7 @@ import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, U
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
 const unitGlyph={worker:'◆',infantry:'✦',archer:'➶',cavalry:'♞',cannon:'●',transport:'⛵',gunboat:'◀',warship:'▲',aircraft:'✈',interceptor:'✦',bomber:'✹'}
-const buildingGlyph:Record<BuildingType,string>={hq:'◆',barracks:'⚔',range:'➶',stable:'♞',forge:'⚙',dock:'⚓',airfield:'✈',house:'⌂',outpost:'▲',tower:'♜'}
+const buildingGlyph:Record<BuildingType,string>={hq:'◆',barracks:'⚔',range:'➶',stable:'♞',forge:'⚙',dock:'⚓',airfield:'✈',house:'⌂',farm:'✿',outpost:'▲',tower:'♜'}
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -74,6 +74,31 @@ test('群島地圖的 AI 會把陸軍建築部署在島上並把港口放到岸�
   for(const building of aiBuildings){
     if(building.type==='dock')assert.ok(coastDistance('isles',building.x,building.y)<1,'港口應沿島岸建造')
     else assert.ok(isLandAt('isles',building.x,building.y),`${building.type} 不可落在海上`)
+  }
+})
+
+test('群島的每座島都有完整資源，農田可再生食物且拆除後停止生產', () => {
+  const g=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  for(let region=0;region<4;region++){
+    const types=new Set(g.nodes.filter(node=>landRegionAt('isles',node.x,node.y)===region).map(node=>node.type))
+    for(const type of ['food','wood','stone','metal','fuel'])assert.ok(types.has(type),`島 ${region} 缺少${type}`)
+  }
+  const farm=g.spawnBuilding(0,'farm',400,300,true)
+  const food=g.nodes.find(node=>node.sourceBuildingId===farm.id)
+  food.amount=100
+  for(let i=0;i<10;i++)g.update(.1)
+  assert.ok(food.amount>100,'農田應恢復食物')
+  farm.hp=0;g.update(.05)
+  assert.equal(g.nodes.some(node=>node.sourceBuildingId===farm.id),false,'農田拆除後其食物節點應移除')
+})
+
+test('各地圖的 AI 長局能靠農田維持經濟並推進時代',()=>{
+  for(const map of ['strait','lowland','isles']){
+    const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,map)
+    for(let i=0;i<9000&&g.winner===null;i++)g.update(.1)
+    assert.ok(g.buildings.some(b=>b.team===1&&b.type==='farm'),`${map}: AI 未建農田`)
+    assert.ok(g.era[1]>=1,`${map}: AI 長局仍未進入城塞紀`)
+    assert.ok(g.wallets[1].food>0,`${map}: AI 長局食物歸零`)
   }
 })
 
