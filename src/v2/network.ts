@@ -18,7 +18,7 @@ export function resolveRtcConfiguration(rawServers: string, policy = 'all'): RTC
     if (!Array.isArray(urls) || urls.length === 0 || urls.some(url => typeof url !== 'string' || !/^(stun|stuns|turn|turns):/i.test(url))) {
       throw new Error(`ICE 伺服器設定無效：第 ${index + 1} 項缺少有效的 STUN/TURN URL`)
     }
-    if (urls.some(url => /^turns?:/i.test(url)) && (!server.username || !server.credential)) {
+    if (urls.some(url => /^turns?:/i.test(url)) && (typeof server.username !== 'string' || !server.username || typeof server.credential !== 'string' || !server.credential)) {
       throw new Error(`ICE 伺服器設定無效：第 ${index + 1} 項 TURN 需要 username 與 credential`)
     }
   }
