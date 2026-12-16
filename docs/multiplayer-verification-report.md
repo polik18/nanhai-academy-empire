@@ -76,4 +76,11 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - Command: `P2P_NETWORK_PROFILE=lossy P2P_SOAK_MINUTES=8 npm run test:cross-network-p2p`.
 - Mac host and GitHub Actions Chrome guest (`us-east-1`) connected through the public signaling Worker, with 80±20 ms delay and 2% packet loss applied to the guest runner's egress.
 - PASS, Actions run `49889014960`: eight minutes, 32 consecutive 15-second checks, zero ICE disconnects, DataChannel stayed open, snapshots remained fresh, and a guest training action applied in the host simulation. Both selected ICE candidates were `srflx`; guest measured 268 ms RTT.
-- This verifies one lossy network profile and one STUN-assisted path. TURN, UDP-restricted NAT, transient recovery during longer runs, and multi-hour stability remain unverified.
+- This verifies one lossy network profile and one STUN-assisted path. TURN, some UDP-restricted NAT configurations, transient recovery during longer runs, and multi-hour stability remain unverified.
+
+## UDP-restricted cross-network boundary
+
+- Command: `P2P_NETWORK_PROFILE=udp-blocked P2P_SOAK_MINUTES=0 npm run test:cross-network-p2p`.
+- PASS, Actions run `49894874494`, room `A7R9SW`: the GitHub guest runner's UDP egress was rejected on `eth0`; TCP WebSocket signaling still reached the room and created an RTC peer, but ICE only gathered a `host` candidate and no game DataChannel opened.
+- The guest UI explicitly reported that WebRTC direct connection failed, the network may restrict UDP/NAT traversal, and this version has no TURN relay. The guest workflow completed successfully only after asserting this exact supported-boundary message; its cleanup removed the temporary firewall rule.
+- This is a controlled UDP-egress-block experiment, not a test of every symmetric/restricted NAT implementation. The current public build cannot carry a match through this path until a TURN service is configured and tested.
