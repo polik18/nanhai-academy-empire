@@ -59,6 +59,24 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
   assert.equal(before - cargo.hp, Math.round(UNIT.gunboat.damage * 1.5))
 })
 
+test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生效', () => {
+  const g = new RTSGame('jianguo')
+  g.era[0] = 3
+  g.wallets[0].metal = 1000
+  g.wallets[0].fuel = 1000
+  g.spawnBuilding(0, 'airfield', 450, 300, true)
+  assert.equal(g.train('interceptor'), true)
+  assert.equal(g.train('bomber'), true)
+  g.technologies[0].push('aviation')
+  const interceptor = g.spawnUnit(0, 'interceptor', 450, 300)
+  const bomber = g.spawnUnit(0, 'bomber', 470, 300)
+  assert.equal(Math.round(interceptor.maxHp), Math.round(UNIT.interceptor.hp * 1.18 * 1.15))
+  assert.equal(Math.round(bomber.maxHp), Math.round(UNIT.bomber.hp * 1.18 * 1.15))
+  assert.equal(COUNTERS.interceptor.bomber, 1.4)
+  assert.equal(COUNTERS.bomber.hq, 1.6)
+  assert.equal(COUNTERS.tower.bomber, 1.5)
+})
+
 test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
   const g = new RTSGame('jianguo')
   assert.equal(g.train('cavalry'), false)
