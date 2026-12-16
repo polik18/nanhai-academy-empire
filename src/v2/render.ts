@@ -55,7 +55,7 @@ export class Renderer {
   private fx(game:RTSGame){const c=this.ctx;for(const p of game.projectiles){c.fillStyle=p.color;c.beginPath();c.arc(p.x,p.y,p.type==='cannon'||p.type==='warship'||p.type==='gunboat'?6:3,0,Math.PI*2);c.fill()}for(const e of game.effects){const life=e.time/e.maxTime;c.globalAlpha=life;if(e.type==='damage'){T(c,e.label??'',e.x,e.y-(1-life)*28,e.size,e.color,900)}else{c.strokeStyle=e.color;c.lineWidth=e.type==='blast'?7:3;c.beginPath();c.arc(e.x,e.y,e.size*(1.1-life*.7),0,Math.PI*2);c.stroke()}c.globalAlpha=1}}
   private fog(game:RTSGame,team:Team){const c=this.fogCtx;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle='rgba(3,9,15,.84)';c.fillRect(0,0,WORLD.width,WORLD.height);c.globalCompositeOperation='destination-out'
     const reveal=(x:number,y:number,r:number)=>{const g=c.createRadialGradient(x,y,r*.55,x,y,r);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.72,'rgba(0,0,0,.96)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
-    for(const u of game.units)if(game.isAlly(u.team,team)&&u.embarkedOn===null)reveal(u.x,u.y,UNIT[u.type].domain==='air'?360:u.type==='archer'?260:u.type==='warship'||u.type==='gunboat'?280:u.type==='worker'?190:220)
+    for(const u of game.units)if(game.isAlly(u.team,team)&&u.embarkedOn===null)reveal(u.x,u.y,u.type==='aircraft'?480:UNIT[u.type].domain==='air'?360:u.type==='archer'?260:u.type==='warship'||u.type==='gunboat'?280:u.type==='worker'?190:220)
     for(const b of game.buildings)if(game.isAlly(b.team,team)&&b.progress>=1)reveal(b.x,b.y,b.type==='hq'?380:b.type==='outpost'?300:b.type==='tower'?260:160)
     c.globalCompositeOperation='source-over';this.ctx.drawImage(this.fogCanvas,0,0)
   }

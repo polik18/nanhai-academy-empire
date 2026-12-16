@@ -24,7 +24,7 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
   shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '海空聯動 · 奇襲制勝', gather: 1, armor: 1, mobility: 1, naval: 1.15 }
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '燃料' }
-export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', warship: '戰艦', aircraft: '飛行器', interceptor: '截擊機', bomber: '轟炸機' }
+export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', warship: '戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機' }
 export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', outpost: '前哨', tower: '防禦塔' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
@@ -37,7 +37,7 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
   transport: { era: 0, domain: 'sea', home: 'dock', cost: cost({ food: 60, wood: 120 }), hp: 260, damage: 7, range: 28, speed: 70, cooldown: 1.4, pop: 4 },
   gunboat: { era: 1, domain: 'sea', home: 'dock', cost: cost({ food: 55, wood: 105, metal: 35 }), hp: 245, damage: 22, range: 190, speed: 88, cooldown: 1.3, pop: 3 },
   warship: { era: 2, domain: 'sea', home: 'dock', cost: cost({ wood: 160, metal: 95 }), hp: 350, damage: 37, range: 310, speed: 83, cooldown: 2, pop: 4 },
-  aircraft: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 140, fuel: 85 }), hp: 160, damage: 28, range: 190, speed: 180, cooldown: 1.1, pop: 3 },
+  aircraft: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 110, fuel: 60 }), hp: 125, damage: 9, range: 180, speed: 215, cooldown: 1.5, pop: 2 },
   interceptor: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 120, fuel: 70 }), hp: 145, damage: 24, range: 240, speed: 210, cooldown: .9, pop: 3 },
   bomber: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 185, fuel: 135 }), hp: 230, damage: 52, range: 220, speed: 128, cooldown: 3, pop: 5 }
 }
@@ -70,7 +70,7 @@ export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | Buil
   transport: {},
   gunboat: { transport: 1.5, warship: 1.15 },
   warship: { transport: 1.25, gunboat: 1.2, hq: 1.2, barracks: 1.2, range: 1.2, stable: 1.2, forge: 1.2, dock: 1.2, airfield: 1.2, house: 1.2, outpost: 1.2, tower: 1.2 },
-  aircraft: { cannon: 1.35, warship: 1.25, tower: .45 },
+  aircraft: { tower: .45 },
   interceptor: { aircraft: 1.5, bomber: 1.4 },
   bomber: { hq: 1.6, tower: 1.35, warship: 1.25, gunboat: 1.2 },
   tower: { aircraft: 1.5, interceptor: 1.5, bomber: 1.5 }

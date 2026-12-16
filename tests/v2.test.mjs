@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -60,6 +60,9 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
 })
 
 test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生效', () => {
+  assert.equal(UNIT_NAMES.aircraft, '偵察機')
+  assert.ok(UNIT.aircraft.speed > UNIT.interceptor.speed)
+  assert.equal(COUNTERS.aircraft.warship, undefined, '偵察機不再擁有戰鬥轟炸加成')
   const g = new RTSGame('jianguo')
   g.era[0] = 3
   g.wallets[0].metal = 1000
@@ -286,7 +289,7 @@ test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制',
   assert.equal(COUNTERS.archer.infantry, 1.35)
   assert.equal(COUNTERS.cavalry.archer, 1.45)
   assert.equal(COUNTERS.cannon.hq, 1.8)
-  assert.equal(COUNTERS.aircraft.warship, 1.25)
+  assert.equal(COUNTERS.bomber.warship, 1.25)
   assert.equal(COUNTERS.tower.aircraft, 1.5)
   assert.equal(COUNTERS.aircraft.tower, .45)
   const g = new RTSGame('jianguo', 'guoyu', false)
