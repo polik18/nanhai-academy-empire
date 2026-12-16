@@ -73,22 +73,29 @@ try {
 
   const channels = await page.evaluate(() => window.__p2pSmoke.channels)
   assert.ok(channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open' && channel.sent > 0 && channel.received > 0), 'gameplay packets did not traverse an open peer DataChannel')
-  const route = await page.evaluate(async () => {
-    const peer = window.__p2pSmoke.peers[0]
-    if (!peer) return null
-    const stats = await peer.getStats()
-    const pair = [...stats.values()].filter(item => item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated && item.bytesSent > 0 && item.bytesReceived > 0).sort((a, b) => (b.bytesSent + b.bytesReceived) - (a.bytesSent + a.bytesReceived))[0]
-    if (!pair) return null
-    return {
-      connectionState: peer.connectionState,
-      localCandidateType: stats.get(pair.localCandidateId)?.candidateType,
-      remoteCandidateType: stats.get(pair.remoteCandidateId)?.candidateType,
-      roundTripTimeMs: Number.isFinite(pair.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : null,
-      bytesSent: pair.bytesSent,
-      bytesReceived: pair.bytesReceived
-    }
-  })
-  assert.ok(route, 'no nominated ICE candidate pair carried gameplay data')
+  let route
+  const routeDeadline = Date.now() + 15_000
+  while (Date.now() < routeDeadline) {
+    route = await page.evaluate(async () => {
+      const peer = window.__p2pSmoke.peers[0]
+      if (!peer) return null
+      const stats = await peer.getStats()
+      const pairs = [...stats.values()].filter(item => item.type === 'candidate-pair').map(item => ({
+        state: item.state,
+        nominated: item.nominated,
+        bytesSent: item.bytesSent,
+        bytesReceived: item.bytesReceived,
+        localCandidateType: stats.get(item.localCandidateId)?.candidateType,
+        remoteCandidateType: stats.get(item.remoteCandidateId)?.candidateType,
+        roundTripTimeMs: Number.isFinite(item.currentRoundTripTime) ? Math.round(item.currentRoundTripTime * 1000) : null
+      }))
+      const selected = pairs.filter(item => item.state === 'succeeded' && item.nominated && item.bytesSent > 0 && item.bytesReceived > 0).sort((a, b) => (b.bytesSent + b.bytesReceived) - (a.bytesSent + a.bytesReceived))[0]
+      return { connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, signalingState: peer.signalingState, selected: selected ?? null, pairs }
+    })
+    if (route?.selected) break
+    await delay(1000)
+  }
+  assert.ok(route?.selected, `no nominated ICE candidate pair carried gameplay data within 15 seconds: ${JSON.stringify(route)}`)
   assert.equal(route.connectionState, 'connected')
 
   let runId
@@ -109,7 +116,7 @@ try {
   }
   assert.equal(finalRun?.status, 'completed', 'external guest browser workflow did not complete')
   assert.equal(finalRun.conclusion, 'success', `external guest P2P workflow failed: ${runId}`)
-  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route)}`)
+  console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route.selected)}`)
 } finally {
   await context.close().catch(() => {})
   await browser.close().catch(() => {})
