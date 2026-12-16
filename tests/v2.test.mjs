@@ -306,7 +306,7 @@ test('國語實幼海空加成涵蓋截擊機、轟炸機、戰艦與防空驅�
     g.update(.05)
     return initial-target.hp
   }
-  for(const type of ['aircraft','interceptor','bomber','gunboat','warship','destroyer'])assert.ok(damage('shiyou',type)>damage('jianguo',type),`${type} 應受益於海空聯動`)
+  for(const type of ['aircraft','interceptor','bomber','gunboat','fastboat','warship','destroyer','armoredship'])assert.ok(damage('shiyou',type)>damage('jianguo',type),`${type} 應受益於海空聯動`)
 })
 
 test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', () => {
@@ -517,6 +517,39 @@ test('蒼穹紀防空驅逐艦反制空軍、可被轟炸機反制並受海軍�
   assert.equal(COUNTERS.destroyer.bomber,1.5)
   assert.equal(COUNTERS.bomber.destroyer,1.4)
   assert.equal(COUNTERS.interceptor.destroyer,.6)
+})
+
+test('海軍有高速反運輸魚雷艇與遠程攻堅鐵甲戰艦，兩者可由船體科技強化',()=>{
+  const g=new RTSGame('jianguo'),x=700,coast=coastlineAt(g.mapId,x)
+  g.spawnBuilding(0,'dock',x,coast,true)
+  assert.equal(UNIT.fastboat.era,1)
+  assert.equal(UNIT.armoredship.era,3)
+  assert.equal(g.train('fastboat'),false,'開拓紀不能訓練魚雷艇')
+  g.wallets[0].food=2000;g.wallets[0].wood=2000;g.wallets[0].metal=2000;g.wallets[0].fuel=2000
+  g.era[0]=1
+  assert.equal(g.train('fastboat'),true)
+  g.era[0]=2
+  assert.equal(g.train('armoredship'),false,'火器紀不能訓練鐵甲戰艦')
+  g.era[0]=3
+  assert.equal(g.train('armoredship'),true)
+  g.technologies[0].push('naval')
+  const fastboat=g.spawnUnit(0,'fastboat',x,coast+60)
+  const armoredship=g.spawnUnit(0,'armoredship',x+30,coast+60)
+  const cargo=g.spawnUnit(1,'transport',x+50,coast+60)
+  assert.equal(Math.round(fastboat.maxHp),Math.round(UNIT.fastboat.hp*1.2*1.02))
+  assert.equal(Math.round(armoredship.maxHp),Math.round(UNIT.armoredship.hp*1.2*1.02))
+  assert.ok(UNIT.fastboat.speed>UNIT.warship.speed,'魚雷艇應以高速換取較低耐久與戰艦相剋劣勢')
+  assert.ok(UNIT.armoredship.range>UNIT.warship.range&&UNIT.armoredship.pop>UNIT.warship.pop,'鐵甲戰艦應具長射程但消耗更多人口')
+  assert.equal(COUNTERS.fastboat.transport,1.65)
+  assert.equal(COUNTERS.fastboat.armoredship,.45)
+  assert.equal(COUNTERS.armoredship.warship,1.35)
+  assert.equal(COUNTERS.bomber.armoredship,1.55)
+  const before=cargo.hp
+  g.damage(cargo,UNIT.fastboat.damage,'fastboat',0)
+  assert.equal(before-cargo.hp,Math.round(UNIT.fastboat.damage*1.65))
+  const copy=new RTSGame('jianguo')
+  assert.equal(copy.restoreCheckpoint(g.checkpoint()),true)
+  assert.ok(copy.units.some(unit=>unit.type==='fastboat')&&copy.units.some(unit=>unit.type==='armoredship'))
 })
 
 test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生效', () => {

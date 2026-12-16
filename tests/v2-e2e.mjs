@@ -28,6 +28,13 @@ try {
   await page.locator('#tutorial-title').filter({ hasText: '選取拓荒者' }).waitFor()
   await page.locator('#top-hud').waitFor({ state: 'visible' })
   assert.equal(await page.locator('#tutorial-next').isDisabled(), true, 'tutorial step should require an in-game action')
+  await page.locator('[data-tab="train"]').click()
+  for (const ship of ['魚雷艇', '鐵甲戰艦']) {
+    const option = page.locator('#command-grid button').filter({ hasText: ship })
+    await option.waitFor({ state: 'visible' })
+    assert.equal(await option.isDisabled(), true, `${ship} should be visible but locked before its era`)
+  }
+  await page.locator('[data-tab="build"]').click()
   await page.mouse.click(462, 400)
   await page.waitForFunction(() => !document.querySelector('#tutorial-next')?.disabled)
   await page.locator('#tutorial-next').click()
