@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { strict as assert } from 'node:assert'
+import { createHash } from 'node:crypto'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 
@@ -15,8 +16,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v1'))
-  const unitAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-units-atlas-v1'))
+  const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v2'))
+  const unitAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-units-atlas-v2'))
   await page.goto(`http://127.0.0.1:${port}/`)
   const [buildingAtlasResponse, unitAtlasResponse] = await Promise.all([buildingAtlasResponsePromise, unitAtlasResponsePromise])
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
@@ -63,6 +64,19 @@ try {
   await page.locator('#play').click()
   await page.locator('#intro').waitFor({ state: 'hidden' })
   await page.locator('#top-hud').waitFor({ state: 'visible' })
+  assert.match(await page.locator('#map-help').textContent(), /右鍵拖曳平移.*短按右鍵下令/, 'the map should explain how to pan and issue commands')
+  await page.keyboard.press('Escape')
+  await page.locator('#pause').waitFor({ state: 'visible' })
+  const canvas = page.locator('#world')
+  const beforePan = await canvas.screenshot()
+  await page.mouse.move(800, 500)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(650, 500, { steps: 6 })
+  await page.mouse.up({ button: 'right' })
+  await page.waitForTimeout(100)
+  const afterPan = await canvas.screenshot()
+  assert.notEqual(createHash('sha1').update(beforePan).digest('hex'), createHash('sha1').update(afterPan).digest('hex'), 'right mouse drag should visibly pan the paused battlefield')
+  await page.keyboard.press('Escape')
   await page.locator('[data-tab="research"]').click()
   await page.locator('#command-grid button').filter({ hasText: '疾風騎隊' }).waitFor({ state: 'visible' })
   assert.equal(await page.locator('#command-grid button').filter({ hasText: '鐵壁衛隊' }).count(), 0, 'only the selected faction should see its exclusive doctrine')

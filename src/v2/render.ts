@@ -35,7 +35,7 @@ export class Renderer {
   private unitAtlas=new Image()
   private fogCanvas:HTMLCanvasElement
   private fogCtx:CanvasRenderingContext2D
-  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v1.png',import.meta.url).href;this.unitAtlas.src=new URL('../assets/nanhai-units-atlas-v1.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
+  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v2.png',import.meta.url).href;this.unitAtlas.src=new URL('../assets/nanhai-units-atlas-v2.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
     let seed=934752
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
     for(let i=0;i<300;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25);this.decorations.push({x,y,kind:rand()<.76?0:1,size:4+rand()*10})}
@@ -237,6 +237,7 @@ export class Renderer {
     }
     c.restore()
     }
+    c.save();c.fillStyle='#14242be8';c.beginPath();c.arc(x+r*.78,y-r*.52,Math.max(7,r*.48),0,Math.PI*2);c.fill();c.strokeStyle='#f0dfba';c.lineWidth=1.2;c.stroke();T(c,unitGlyph[u.type],x+r*.78,y-r*.52,Math.max(9,r*.58),'#fff1cd',800);c.restore()
     if(hitFlash>0){c.globalAlpha=hitFlash*.65;c.fillStyle='#fff2d5';c.beginPath();c.arc(x,y+bob,r*.72,0,Math.PI*2);c.fill();c.globalAlpha=1}
     if(u.hp<u.maxHp||u.team!==0)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,game.isAlly(u.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(u.id)){c.strokeStyle='#ffe6a4';c.lineWidth=2;c.beginPath();c.ellipse(x,y,r+8,r+5,0,0,Math.PI*2);c.stroke()}

@@ -22,3 +22,6 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 .network-guide{grid-column:1/-1;color:#d1d8cc;font-size:10px;line-height:1.7;text-align:left;padding:4px 2px}.network-guide strong{color:#f0d39b}.network-panel small{min-height:16px}@media(max-width:600px){.network-guide{grid-column:auto;font-size:11px}}
 
 .selection-panel #selection-bars{display:flex;flex-direction:column;gap:2px;margin-top:auto;overflow:hidden}.selection-panel #selection-bars span{display:block;height:5px;border-radius:5px;background:#293c42;overflow:hidden}.selection-panel #selection-bars i{display:block;height:100%;background:linear-gradient(90deg,#5fbf99,#a8e2b8)}.selection-panel #selection-bars .train-track i{background:linear-gradient(90deg,#d6a64d,#ffe5a2)}
+/* Keep the core camera gesture visible during play. */
+#map-help{position:absolute;z-index:4;top:78px;right:18px;padding:8px 12px;border:1px solid #e6d4a544;border-radius:8px;background:#0c1b24d9;color:#ead7ad;font-size:11px;line-height:1.4;pointer-events:none;box-shadow:0 4px 14px #0005}
+@media(max-width:600px){#map-help{top:60px;right:8px;font-size:9px;padding:6px 8px}}
