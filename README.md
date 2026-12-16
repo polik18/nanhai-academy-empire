@@ -46,7 +46,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 
 權威 Worker 長時間斷線／重連壓測執行 `npm run test:authority-soak`，預設持續 5 分鐘並反覆重連 8 席對局中的原席；可用 `AUTHORITY_SOAK_MS` 調整時長，或設定 `AUTHORITY_WORKER_URL` 對公開 Worker 測試。此測試不涵蓋跨 NAT、TURN 中繼或封包遺失。
 
-跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、送出投降指令並驗證權威勝負快照。需要已登入且可派送此 repo Actions 的 GitHub CLI。此測試不驗證舊版 WebRTC P2P 或 TURN。
+跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、訓練單位並驗證權威資源快照。需要已登入且可派送此 repo Actions 的 GitHub CLI。此測試不驗證舊版 WebRTC P2P 或 TURN。
 
 ## 舊版連線原型（`/legacy.html`）
 
