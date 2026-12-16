@@ -26,8 +26,18 @@ export function resolveRtcConfiguration(rawServers: string, policy = 'all'): RTC
   if (policy !== 'all' && policy !== 'relay') throw new Error('ICE 傳輸模式無效；VITE_ICE_TRANSPORT_POLICY 僅接受 all 或 relay')
   if (policy === 'relay' && !hasTurn) throw new Error('目前設定為 TURN 中繼測試，但沒有設定 TURN 伺服器；請設定 VITE_ICE_SERVERS')
   return {
-    iceServers: servers.length ? servers : [{ urls: 'stun:stun.l.google.com:19302' }],
-    iceTransportPolicy: policy
+    // Keep the public build serverless while avoiding a single STUN endpoint
+    // becoming a single point of failure. These only discover direct routes;
+    // they do not relay game traffic.
+    iceServers: servers.length ? servers : [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
+      { urls: 'stun:stun4.l.google.com:19302' }
+    ],
+    iceTransportPolicy: policy,
+    iceCandidatePoolSize: 4
   }
 }
 

@@ -23,7 +23,7 @@ try {
   page.setDefaultTimeout(120_000)
   await page.addInitScript(() => {
     const NativePeerConnection = window.RTCPeerConnection
-    window.__p2pSmoke = { peers: [], channels: [] }
+    window.__p2pSmoke = { peers: [], channels: [], candidates: [], iceErrors: [] }
     const capture = channel => {
       const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, snapshots: 0 }
       window.__p2pSmoke.channels.push(record)
@@ -39,6 +39,13 @@ try {
       construct(Target, args) {
         const peer = new Target(...args)
         window.__p2pSmoke.peers.push(peer)
+        peer.addEventListener('icecandidate', event => {
+          if (event.candidate?.candidate) {
+            const type = event.candidate.candidate.match(/\btyp\s+(\w+)/)?.[1] || 'unknown'
+            window.__p2pSmoke.candidates.push(type)
+          }
+        })
+        peer.addEventListener('icecandidateerror', event => window.__p2pSmoke.iceErrors.push({ code: event.errorCode, text: event.errorText }))
         peer.addEventListener('datachannel', event => capture(event.channel))
         const create = peer.createDataChannel.bind(peer)
         peer.createDataChannel = (label, options) => {
@@ -64,8 +71,10 @@ try {
   await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: 120_000 }).catch(async () => {
     const details = await page.evaluate(async () => ({
       status: document.querySelector('#network-status')?.textContent,
-      peers: window.__p2pSmoke.peers.map(peer => ({ connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, iceGatheringState: peer.iceGatheringState, signalingState: peer.signalingState })),
-      channels: window.__p2pSmoke.channels
+      peers: window.__p2pSmoke.peers.map(peer => ({ connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, iceGatheringState: peer.iceGatheringState, signalingState: peer.signalingState, localDescriptionSet: Boolean(peer.localDescription), remoteDescriptionSet: Boolean(peer.remoteDescription) })),
+      channels: window.__p2pSmoke.channels,
+      gatheredCandidateTypes: window.__p2pSmoke.candidates,
+      iceErrors: window.__p2pSmoke.iceErrors
     }))
     throw new Error(`P2P peer did not connect before lobby readiness; diagnostics=${JSON.stringify(details)}`)
   })
