@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, BUILDING } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -192,4 +192,22 @@ test('堡壘科技降低建築承傷且科技不可隔著多人視野洩漏', ()
   assert.equal(hq.hp, 1115)
   assert.deepEqual(g.checkpointFor(0).state.technologies[1], [])
   assert.deepEqual(g.checkpointFor(1).state.technologies[1], ['fortress'])
+})
+
+test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制', () => {
+  assert.equal(COUNTERS.archer.infantry, 1.35)
+  assert.equal(COUNTERS.cavalry.archer, 1.45)
+  assert.equal(COUNTERS.cannon.hq, 1.8)
+  assert.equal(COUNTERS.aircraft.warship, 1.25)
+  assert.equal(COUNTERS.tower.aircraft, 1.5)
+  assert.equal(COUNTERS.aircraft.tower, .45)
+  const g = new RTSGame('jianguo', 'guoyu', false)
+  const infantry = g.units.find(u => u.team === 1 && u.type === 'infantry')
+  const before = infantry.hp
+  g.damage(infantry, 20, 'archer', 0)
+  assert.equal(infantry.hp, before - 27)
+  const base = g.buildings.find(b => b.team === 1 && b.type === 'hq')
+  const baseBefore = base.hp
+  g.damage(base, 20, 'cannon', 0)
+  assert.equal(base.hp, baseBefore - 36)
 })

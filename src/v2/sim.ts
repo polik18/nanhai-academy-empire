@@ -55,6 +55,16 @@ export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building:
   naval: { name: '船體加固', era: 2, building: 'dock', cost: cost({ wood: 100, metal: 90 }), description: '戰艦生命與航速 +20%' },
   aviation: { name: '升力翼型', era: 3, building: 'airfield', cost: cost({ metal: 120, fuel: 65 }), description: '飛行器生命與傷害 +18%' }
 }
+export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | BuildingType, number>>> = {
+  worker: {},
+  infantry: { cavalry: 1.25 },
+  archer: { infantry: 1.35, worker: 1.15 },
+  cavalry: { archer: 1.45, cannon: 1.45 },
+  cannon: { hq: 1.8, barracks: 1.8, range: 1.8, stable: 1.8, forge: 1.8, dock: 1.8, airfield: 1.8, house: 1.8, outpost: 1.8, tower: 1.8 },
+  warship: { hq: 1.2, barracks: 1.2, range: 1.2, stable: 1.2, forge: 1.2, dock: 1.2, airfield: 1.2, house: 1.2, outpost: 1.2, tower: 1.2 },
+  aircraft: { cannon: 1.35, warship: 1.25, tower: .45 },
+  tower: { aircraft: 1.5 }
+}
 export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }> }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number }
@@ -378,11 +388,7 @@ export class RTSGame {
     return d-step<=gap+.05
   }
   private damage(target: UnitState|BuildingState, amount:number, type:UnitType|'tower', team:Team) {
-    let bonus=1
-    if(type==='cannon'&&'progress'in target)bonus=1.8
-    if(type==='cavalry'&&'type'in target&&['archer','cannon'].includes(target.type))bonus=1.45
-    if(type==='infantry'&&'type'in target&&target.type==='cavalry')bonus=1.25
-    if(type==='aircraft'&&'type'in target&&target.type==='tower')bonus=.45
+    let bonus=COUNTERS[type][target.type]??1
     if((type==='warship'||type==='aircraft')&&this.factions[team]==='shiyou')bonus*=this.faction(team).naval
     const techBonus = type === 'aircraft' && this.hasTech(team, 'aviation') ? 1.18 : type !== 'tower' && type !== 'aircraft' && this.hasTech(team, 'weapons') ? 1.15 : 1
     const defense = 'queue' in target && this.hasTech(target.team, 'fortress') ? .85 : 1
