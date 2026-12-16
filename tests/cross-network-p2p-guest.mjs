@@ -30,6 +30,8 @@ try {
       const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, snapshots: 0, lastSnapshotAt: 0 }
       window.__p2pSmoke.channels.push(record)
       channel.addEventListener('open', () => { record.state = 'open' })
+      channel.addEventListener('close', () => { record.state = channel.readyState })
+      channel.addEventListener('error', () => { record.error = true })
       channel.addEventListener('message', event => {
         record.received++
         if (typeof event.data === 'string') { try { if (['snapshot', 'snapshot-delta'].includes(JSON.parse(event.data).type)) { record.snapshots++; record.lastSnapshotAt = Date.now() } } catch {} }
@@ -138,13 +140,15 @@ try {
         peer: peer?.connectionState,
         ice: peer?.iceConnectionState,
         channel: channel?.state,
+        networkStatus: document.querySelector('#network-status')?.textContent ?? null,
+        visibility: document.visibilityState,
         snapshots: channel?.snapshots ?? 0,
         snapshotAgeMs: channel?.lastSnapshotAt ? Date.now() - channel.lastSnapshotAt : null,
         bytesSent: pair?.bytesSent ?? 0,
         bytesReceived: pair?.bytesReceived ?? 0
       }
     })
-    const diagnostic = JSON.stringify({ state, priorSnapshots, soakSamples })
+    const diagnostic = JSON.stringify({ state, priorSnapshots, sampleCount: soakSamples.length, recentSamples: soakSamples.slice(-8) })
     assert.ok(state.peer === 'connected' || state.peer === 'disconnected', `peer entered a terminal/unexpected state: ${diagnostic}`)
     assert.ok(state.ice === 'connected' || state.ice === 'completed' || state.ice === 'disconnected', `ICE entered a terminal/unexpected state: ${diagnostic}`)
     assert.equal(state.channel, 'open', `game DataChannel closed during ${soakMinutes}-minute soak: ${diagnostic}`)

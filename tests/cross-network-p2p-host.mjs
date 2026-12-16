@@ -46,13 +46,28 @@ async function waitForRemoteRun() {
   throw new Error(`external P2P workflow was not created before deadline${lastError ? `; last GitHub CLI error: ${lastError}` : ''}`)
 }
 
-async function waitForRemoteCompletion(runId) {
+async function waitForRemoteCompletion(runId, page) {
   const deadline = Date.now() + Math.max(660_000,soakMinutes*60_000+240_000)
   let delayMs = 5000
   let lastError = null
+  let nextHeartbeatAt = Date.now()
   while (Date.now() < deadline) {
+    if (Date.now() >= nextHeartbeatAt) {
+      nextHeartbeatAt = Date.now() + 60_000
+      try {
+        const state = await page.evaluate(() => ({
+          visibility: document.visibilityState,
+          networkStatus: document.querySelector('#network-status')?.textContent ?? null,
+          peers: window.__p2pSmoke.peers.map(peer => ({ connection: peer.connectionState, ice: peer.iceConnectionState })),
+          channels: window.__p2pSmoke.channels.map(channel => ({ label: channel.label, state: channel.state, sent: channel.sent, received: channel.received }))
+        }))
+        console.log(`HOST P2P SOAK HEARTBEAT：${JSON.stringify(state)}`)
+      } catch (error) {
+        console.error(`HOST P2P SOAK PAGE UNAVAILABLE：${error.message}`)
+      }
+    }
     try {
-      const result = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))
+      const result = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8', timeout: 20_000 }))
       if (result.status === 'completed') return result
       lastError = null
       delayMs = 5000
@@ -68,6 +83,10 @@ async function waitForRemoteCompletion(runId) {
 
 try {
   const page = await context.newPage()
+  page.on('close', () => console.error('HOST P2P SOAK PAGE CLOSED'))
+  page.on('crash', () => console.error('HOST P2P SOAK PAGE CRASHED'))
+  page.on('pageerror', error => console.error(`HOST P2P SOAK PAGE ERROR：${error.message}`))
+  browser.on('disconnected', () => console.error('HOST P2P SOAK BROWSER DISCONNECTED'))
   page.setDefaultTimeout(30_000)
   await page.addInitScript(() => {
     const NativePeerConnection = window.RTCPeerConnection
@@ -76,6 +95,8 @@ try {
       const record = { label: channel.label, state: channel.readyState, sent: 0, received: 0, receivedTypes: [] }
       window.__p2pSmoke.channels.push(record)
       channel.addEventListener('open', () => { record.state = 'open' })
+      channel.addEventListener('close', () => { record.state = channel.readyState })
+      channel.addEventListener('error', () => { record.error = true })
       channel.addEventListener('message', event => {
         record.received++
         if (typeof event.data === 'string') { try { record.receivedTypes.push(JSON.parse(event.data).type) } catch {} }
@@ -151,7 +172,7 @@ try {
   assert.equal(route.connectionState, 'connected')
 
   const runId = await waitForRemoteRun()
-  const finalRun = await waitForRemoteCompletion(runId)
+  const finalRun = await waitForRemoteCompletion(runId, page)
   assert.equal(finalRun.conclusion, 'success', `external guest P2P workflow failed: ${runId}`)
   console.log(`CROSS-NETWORK P2P HOST PASS：room ${code}; profile ${networkProfile}; soak ${soakMinutes} min; remote GitHub Actions run ${runId}; gameplay action reached host simulation; ICE ${JSON.stringify(route.selected)}`)
   }
