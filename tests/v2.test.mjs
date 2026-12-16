@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt, loadReplay } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, BUILDING, COUNTERS, coastlineAt, loadReplay, TRANSPORT_CAPACITY } from '../src/v2/sim.ts'
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
@@ -13,6 +13,34 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
     assert.equal(g.buildings.filter(b => b.type === 'hq').length, 2)
     assert.equal(g.nodes.some(n => n.type === 'fuel' && n.y < 1010), true)
   }
+})
+
+test('運輸船支援四人登船、卸載、checkpoint 還原與沉船損失', () => {
+  const g = new RTSGame('jianguo', 'guoyu', false)
+  const x = 700, coast = coastlineAt(g.mapId, x)
+  const ship = g.spawnUnit(0, 'transport', x, coast + 70)
+  const troops = Array.from({ length: TRANSPORT_CAPACITY + 1 }, (_, i) => g.spawnUnit(0, i === 0 ? 'worker' : 'infantry', x + i * 3, coast - 70))
+  g.command(ship.x, ship.y, 0, troops.map(unit => unit.id))
+  for (let i = 0; i < 300; i++) g.update(.05)
+  assert.equal(g.units.filter(unit => unit.embarkedOn === ship.id).length, TRANSPORT_CAPACITY)
+  assert.equal(g.units.filter(unit => unit.boardTargetId === ship.id).length, 0, '滿載後不能繼續登船')
+
+  const checkpoint = g.checkpoint()
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(checkpoint), true)
+  assert.equal(restored.units.filter(unit => unit.embarkedOn === ship.id).length, TRANSPORT_CAPACITY)
+
+  const boardedIds = restored.units.filter(unit => unit.embarkedOn === ship.id).map(unit => unit.id)
+  const sinking = new RTSGame('jianguo')
+  assert.equal(sinking.restoreCheckpoint(checkpoint), true)
+  sinking.units.find(unit => unit.id === ship.id).hp = 0
+  sinking.update(.05)
+  assert.equal(sinking.units.some(unit => unit.id === ship.id || boardedIds.includes(unit.id)), false, '運輸船沉沒時乘員一併損失')
+
+  restored.command(ship.x, coast - 100, 0, [ship.id])
+  assert.equal(restored.units.filter(unit => boardedIds.includes(unit.id) && unit.embarkedOn === null).length, TRANSPORT_CAPACITY)
+  const restoredShip = restored.units.find(unit => unit.id === ship.id)
+  assert.ok(restoredShip)
 })
 
 test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
