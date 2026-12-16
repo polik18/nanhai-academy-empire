@@ -89,9 +89,10 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))
   await rejectedTraining
 
-  const trainedSeat = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.team === 7 && unit.type === 'infantry'))
+  const trainedSeat = packet(players[7], p => p.type === 'snapshot' && p.state.state.wallets[7].food === 365)
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
   const trainedCheckpoint = await trainedSeat
+  assert.equal(trainedCheckpoint.state.state.wallets[7].food, 365, 'authoritative guest training must spend the correct seat resources')
   const infantry = trainedCheckpoint.state.state.units.find(unit => unit.team === 7 && unit.type === 'infantry')
   assert.ok(infantry, '權威伺服器應訓練指定席位的步兵')
   const attackMoveSnapshot = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.id === infantry.id && unit.attackMove === true && unit.target))
