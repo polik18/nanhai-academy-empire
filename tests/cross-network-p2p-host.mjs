@@ -27,24 +27,43 @@ async function waitFor(page, expression, message, timeout = 120_000) {
 
 async function waitForRemoteRun() {
   const deadline = Date.now() + 180_000
+  let delayMs = 5000
+  let lastError = null
   while (Date.now() < deadline) {
-    const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repository, '--workflow', workflow, '--branch', 'main', '--limit', '5', '--json', 'databaseId,event,createdAt'], { encoding: 'utf8' }))
-    const run = runs.find(candidate => candidate.event === 'workflow_dispatch' && Date.parse(candidate.createdAt) >= dispatchedAt - 5000)
-    if (run) return String(run.databaseId)
-    await delay(5000)
+    try {
+      const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repository, '--workflow', workflow, '--branch', 'main', '--limit', '5', '--json', 'databaseId,event,createdAt'], { encoding: 'utf8' }))
+      const run = runs.find(candidate => candidate.event === 'workflow_dispatch' && Date.parse(candidate.createdAt) >= dispatchedAt - 5000)
+      if (run) return String(run.databaseId)
+      lastError = null
+      delayMs = 5000
+    } catch (error) {
+      lastError = error.message
+      console.warn(`GitHub Actions run discovery failed temporarily; retrying in ${delayMs / 1000}s: ${lastError}`)
+      delayMs = Math.min(delayMs * 2, 30_000)
+    }
+    await delay(delayMs)
   }
-  throw new Error('external P2P workflow was not created')
+  throw new Error(`external P2P workflow was not created before deadline${lastError ? `; last GitHub CLI error: ${lastError}` : ''}`)
 }
 
 async function waitForRemoteCompletion(runId) {
   const deadline = Date.now() + Math.max(660_000,soakMinutes*60_000+240_000)
-  let result
+  let delayMs = 5000
+  let lastError = null
   while (Date.now() < deadline) {
-    result = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))
-    if (result.status === 'completed') return result
-    await delay(5000)
+    try {
+      const result = JSON.parse(execFileSync('gh', ['run', 'view', runId, '--repo', repository, '--json', 'status,conclusion'], { encoding: 'utf8' }))
+      if (result.status === 'completed') return result
+      lastError = null
+      delayMs = 5000
+    } catch (error) {
+      lastError = error.message
+      console.warn(`GitHub Actions status check failed temporarily for run ${runId}; keeping the game open and retrying in ${delayMs / 1000}s: ${lastError}`)
+      delayMs = Math.min(delayMs * 2, 30_000)
+    }
+    await delay(delayMs)
   }
-  throw new Error(`external guest workflow did not complete before deadline: ${runId}`)
+  throw new Error(`external guest workflow did not complete before deadline: ${runId}${lastError ? `; last GitHub CLI error: ${lastError}` : ''}`)
 }
 
 try {
