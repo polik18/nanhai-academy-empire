@@ -123,11 +123,44 @@ try {
   const reclaimed = returningPacket('joined')
   returning.send(JSON.stringify({ type: 'join', code: room.code, faction: 'jianguo', clientId: crypto.randomUUID(), reconnectToken: returningSeatToken }))
   assert.equal((await reclaimed).team, 7)
-  assert.ok((await restored).state.state.tick >= states[7].state.state.tick, 'reconnected seat must restore the current authoritative state')
+  const restoredCheckpoint = await restored
+  assert.ok(restoredCheckpoint.state.state.tick >= states[7].state.state.tick, 'reconnected seat must restore the current authoritative state')
 
   const hostDisconnected = returningPacket('room-status', status => status.connected === 7)
   host.close()
   await hostDisconnected
+
+  const soakDuration = Number(process.env.AUTHORITY_SOAK_MS || 0)
+  if (Number.isFinite(soakDuration) && soakDuration > 0) {
+    let activeSocket = returning
+    let lastTick = restoredCheckpoint.state.state.tick
+    const soakEndsAt = Date.now() + soakDuration
+    let reconnectCycles = 0
+    while (Date.now() < soakEndsAt) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(15_000, Math.max(1, soakEndsAt - Date.now()))))
+      const disconnectedStatus = players[1].packet('room-status', status => status.connected === 6)
+      activeSocket.close()
+      await disconnectedStatus
+
+      const resumedSocket = await connect(authorityUrl, browserOrigin); sockets.push(resumedSocket)
+      const resumedPacket = listen(resumedSocket)
+      const reclaimedSeat = resumedPacket('joined')
+      const resumedState = resumedPacket('start')
+      resumedSocket.send(JSON.stringify({ type: 'join', code: room.code, faction: 'jianguo', clientId: crypto.randomUUID(), reconnectToken: returningSeatToken }))
+      const reclaimed = await reclaimedSeat
+      const restoredState = await resumedState
+      assert.equal(reclaimed.team, 7, 'soak reconnect must reclaim the original seat')
+      assert.ok(restoredState.state.state.tick > lastTick, 'soak reconnect must restore a newer authoritative tick')
+      assert.equal(restoredState.state.state.wallets.filter((_, index) => index !== 7).every(wallet => wallet.food === 0), true, 'soak reconnect must preserve per-seat resource isolation')
+      lastTick = restoredState.state.state.tick
+      activeSocket = resumedSocket
+      reconnectCycles++
+    }
+    assert.ok(reconnectCycles >= 1, 'soak run must complete at least one disconnect/reconnect cycle')
+    const healthAfterSoak = await (await fetch(`${origin}${authorityPath}/health`)).json()
+    assert.equal(healthAfterSoak.activeGames, 1, 'soak run must leave the authoritative match active')
+    console.log(`AUTHORITY SOAK PASS：${Math.round(soakDuration / 1000)} 秒、${reconnectCycles} 次原席重連、最新 tick ${lastTick}`)
+  }
 
   const health = await (await fetch(`${origin}${authorityPath}/health`)).json()
   assert.equal(health.ok, true)

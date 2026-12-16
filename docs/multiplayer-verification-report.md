@@ -31,3 +31,10 @@ Date: 2026-12-16
   ```
 
 This verifies two physical devices and direct host-candidate transport on the tested LAN. It does not verify cross-NAT public internet, TURN relay, packet loss, or long-duration reconnect behavior. Those remain release gates.
+
+## Authority reconnect soak
+
+- Command: `npm run test:authority-soak`.
+- Result: PASS on the local Wrangler Cloudflare Worker runtime; 300 seconds, 20 repeated disconnect/reconnect cycles for the same seat in an 8-seat active match, latest restored authoritative tick `11170`.
+- Each reconnect reclaimed seat 7, returned a newer authoritative state, preserved per-seat resource isolation, and left the match active at the end of the soak.
+- Scope: this is a five-minute local Worker soak. It does not establish multi-hour public uptime, cross-NAT connectivity, TURN relay, or packet-loss recovery.
