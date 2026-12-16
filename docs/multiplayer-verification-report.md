@@ -1,6 +1,13 @@
 # Multiplayer Verification Report
 
-Date: 2026-12-16
+Date: 2026-12-17
+
+## Latest cross-network P2P retest
+
+- Default direct-connection discovery now checks five Google STUN endpoints instead of relying on one; ICE candidate prewarming was removed because it made the local eight-seat RTC E2E time out twice. After removal, `npm run test:v2-network-e2e` passed again. The UI now explains that a failed direct ICE connection may be caused by UDP/NAT restrictions and that this build has no TURN relay configured.
+- Normal network: PASS, Mac host + GitHub Actions guest, run `49865708812`, room `ZDJFX6`. Guest infantry training reached the host simulation over RTCDataChannel; selected ICE candidates were `srflx/srflx`, observed RTT 140 ms.
+- Impaired guest egress (80±20 ms delay, 2% packet loss): FAIL before lobby readiness, run `49863145896`. Diagnostics show offer and answer were exchanged and the guest gathered `host/srflx` candidates, but the peer reached ICE failure; no 5-minute soak ran. This demonstrates that gathering more STUN candidates does not ensure a usable path for every NAT/network pair. Earlier impaired runs passed once (`49834910895`), so this profile is intermittent rather than a verified reliability guarantee.
+- Still unverified: TURN relay, UDP-restricted NAT and multi-hour reconnect/stability. Public game simulation remains in the host's browser; the signaling Worker exchanges connection metadata only.
 
 ## ICE configuration diagnostics
 
