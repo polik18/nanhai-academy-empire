@@ -875,6 +875,51 @@ test('兵種相剋規則表支援步弓騎、攻城、海空與防空塔反制',
   assert.equal(base.hp, baseBefore - 36)
 })
 
+test('三勢力可研發專屬戰術，並影響步兵防禦、騎兵機動與偵察視野', () => {
+  const stocked = faction => {
+    const game = new RTSGame(faction, 'jianguo', false)
+    game.wallets[0] = { food: 9999, wood: 9999, stone: 9999, metal: 9999, fuel: 9999 }
+    return game
+  }
+
+  const jianguo = stocked('jianguo')
+  jianguo.era[0] = 1
+  jianguo.buildings.push({ id: 9100, type: 'barracks', team: 0, x: 500, y: 500, hp: 430, maxHp: 430, progress: 1, queue: [] })
+  assert.equal(jianguo.research('ironwall', 0), true)
+  assert.equal(jianguo.research('swiftcavalry', 0), false)
+  const guard = { id: 9101, type: 'infantry', team: 0, x: 700, y: 700, hp: 115, maxHp: 115, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
+  jianguo.units.push(guard)
+  jianguo.damage(guard, 100, 'archer', 1)
+  assert.equal(guard.hp, 7, '鐵壁衛隊步兵應承受 20% 減傷')
+
+  const guoyu = stocked('guoyu')
+  guoyu.era[0] = 1
+  guoyu.buildings.push({ id: 9200, type: 'stable', team: 0, x: 500, y: 500, hp: 420, maxHp: 420, progress: 1, queue: [] })
+  assert.equal(guoyu.research('swiftcavalry', 0), true)
+  const rider = { id: 9201, type: 'cavalry', team: 0, x: 900, y: 500, hp: 170, maxHp: 170, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
+  guoyu.units.push(rider)
+  guoyu.command(1200, 500, 0, [rider.id])
+  guoyu.update(.05)
+  guoyu.drainEvents()
+  assert.ok(rider.x - 900 > 10, '疾風騎隊應比基礎騎兵更快移動')
+
+  const shiyou = stocked('shiyou')
+  shiyou.era[0] = 2
+  shiyou.buildings.push({ id: 9300, type: 'dock', team: 0, x: 1000, y: 500, hp: 390, maxHp: 390, progress: 1, queue: [] })
+  const scout = { id: 9301, type: 'aircraft', team: 0, x: 1000, y: 500, hp: 125, maxHp: 125, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
+  shiyou.units.push(scout)
+  const interceptor = { id: 9302, type: 'interceptor', team: 0, x: 1500, y: 500, hp: 145, maxHp: 145, target: null, targetId: 9303, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
+  const enemy = { id: 9303, type: 'infantry', team: 1, x: 1760, y: 500, hp: 115, maxHp: 115, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
+  shiyou.units.push(interceptor, enemy)
+  const distant = { x: 1000, y: 1120 }
+  assert.equal(shiyou.isVisible(0, distant), false)
+  assert.equal(shiyou.research('tidewing', 0), true)
+  assert.equal(shiyou.isVisible(0, distant), true, '潮翼偵察應提升偵察機視野')
+  shiyou.update(.05)
+  shiyou.drainEvents()
+  assert.ok(shiyou.projectiles.some(projectile => projectile.type === 'interceptor'), '潮翼協同應讓截擊機更早進入有效射程')
+})
+
 test('戰局重播可從初始 checkpoint 重演玩家指令並核對最終狀態雜湊', () => {
   const source = new RTSGame('guoyu', 'jianguo', false)
   assert.equal(source.train('infantry', 0), true)

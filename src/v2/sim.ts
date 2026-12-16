@@ -7,7 +7,7 @@ export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' |
 export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'outpost' | 'tower'
 export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
-export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation'
+export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation' | 'ironwall' | 'swiftcavalry' | 'tidewing'
 export type Landmass = { x: number; y: number; rx: number; ry: number }
 const MAP_SCALE = 1.4
 export const WORLD = { width: 2200 * MAP_SCALE, height: 1400 * MAP_SCALE, seaY: 1010 * MAP_SCALE }
@@ -108,12 +108,15 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 }
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 })]
-export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string }> = {
+export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string; faction?: Faction }> = {
   logistics: { name: '補給網', era: 0, building: 'hq', cost: cost({ food: 65, wood: 45 }), description: '拓荒者採集效率 +20%' },
   weapons: { name: '鍛刃工藝', era: 1, building: 'barracks', cost: cost({ food: 100, metal: 70 }), description: '陸軍傷害 +15%' },
   fortress: { name: '堡壘結構', era: 1, building: 'hq', cost: cost({ stone: 150, wood: 70 }), description: '建築承傷降低 15%' },
   naval: { name: '船體加固', era: 2, building: 'dock', cost: cost({ wood: 100, metal: 90 }), description: '武裝艦艇生命與航速 +20%' },
-  aviation: { name: '升力翼型', era: 3, building: 'airfield', cost: cost({ metal: 120, fuel: 65 }), description: '空軍生命與傷害 +18%' }
+  aviation: { name: '升力翼型', era: 3, building: 'airfield', cost: cost({ metal: 120, fuel: 65 }), description: '空軍生命與傷害 +18%' },
+  ironwall: { name: '鐵壁衛隊', era: 1, building: 'barracks', cost: cost({ stone: 110, metal: 70 }), description: '健國中學專屬：步兵承受傷害 -20%', faction: 'jianguo' },
+  swiftcavalry: { name: '疾風騎隊', era: 1, building: 'stable', cost: cost({ food: 100, metal: 65 }), description: '國語時小專屬：騎兵移動速度 +25%', faction: 'guoyu' },
+  tidewing: { name: '潮翼偵察', era: 2, building: 'dock', cost: cost({ metal: 135, fuel: 60 }), description: '國語實幼專屬：海空射程 +15%、偵察機視野 +35%', faction: 'shiyou' }
 }
 export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | BuildingType, number>>> = {
   worker: {},
@@ -497,7 +500,7 @@ export class RTSGame {
   hasTech(team: Team, tech: TechId) { return this.technologies[team]?.includes(tech) ?? false }
   research(tech: TechId, team: Team = 0) {
     const spec = TECHNOLOGIES[tech]
-    if (!spec || this.winner !== null || this.draw || this.era[team] < spec.era || this.hasTech(team, tech)) return false
+    if (!spec || this.winner !== null || this.draw || this.era[team] < spec.era || this.hasTech(team, tech) || (spec.faction && this.factions[team] !== spec.faction)) return false
     if (!this.buildings.some(building => building.team === team && building.type === spec.building && building.progress >= 1)) return false
     if (!this.pay(team, spec.cost)) { this.alertOnce('research-resources', '研發資源不足'); return false }
     this.technologies[team].push(tech)
@@ -541,7 +544,7 @@ export class RTSGame {
   isVisible(team: Team, point: Point) {
     for (const unit of this.units) {
       if (!this.isAlly(team, unit.team) || unit.embarkedOn !== null) continue
-      const radius = unit.type === 'aircraft' ? 480 : UNIT[unit.type].domain === 'air' ? 360 : unit.type === 'archer' ? 260 : NAVAL_COMBAT_TYPES.includes(unit.type) ? 280 : unit.type === 'worker' ? 190 : 220
+      const radius = unit.type === 'aircraft' ? 480 * (this.factions[team] === 'shiyou' && this.hasTech(team, 'tidewing') ? 1.35 : 1) : UNIT[unit.type].domain === 'air' ? 360 : unit.type === 'archer' ? 260 : NAVAL_COMBAT_TYPES.includes(unit.type) ? 280 : unit.type === 'worker' ? 190 : 220
       if (D(unit, point) <= radius) return true
     }
     for (const building of this.buildings) {
@@ -733,7 +736,7 @@ export class RTSGame {
   }
   private move(u: UnitState,p:Point,dt:number,gap:number) {
     const d=D(u,p); if(d<=gap+.05)return true
-    const stat=UNIT[u.type], speed=stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)
+    const stat=UNIT[u.type], speed=stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)
     const step=Math.min(speed*dt,d-gap), start={x:u.x,y:u.y}, angle=Math.atan2(p.y-u.y,p.x-u.x)
     const hasIslands=MAPS[this.mapId].islands.length>0
     const validTerrain=(point:Point)=>{
@@ -792,8 +795,9 @@ export class RTSGame {
     let bonus=COUNTERS[type][target.type]??1
     if(type!=='tower'&&this.factions[team]==='shiyou'&&(UNIT[type].domain==='air'||NAVAL_COMBAT_TYPES.includes(type)))bonus*=this.faction(team).naval
     const techBonus = type !== 'tower' && UNIT[type].domain === 'air' && this.hasTech(team, 'aviation') ? 1.18 : type !== 'tower' && UNIT[type].domain === 'land' && this.hasTech(team, 'weapons') ? 1.15 : 1
-    const defense = 'queue' in target && this.hasTech(target.team, 'fortress') ? .85 : 1
-    const dealt=Math.max(1,Math.round(amount*bonus*techBonus*defense))
+    const buildingDefense = 'queue' in target && this.hasTech(target.team, 'fortress') ? .85 : 1
+    const infantryDefense = !('queue' in target) && target.type === 'infantry' && this.factions[target.team] === 'jianguo' && this.hasTech(target.team, 'ironwall') ? .8 : 1
+    const dealt=Math.max(1,Math.round(amount*bonus*techBonus*buildingDefense*infantryDefense))
     target.hp-=dealt
     this.effects.push({x:target.x,y:target.y,type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'||type==='armoredship'?42:19})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
@@ -839,7 +843,7 @@ export class RTSGame {
     for(const u of this.fairOrder(this.units)){
       if(u.embarkedOn!==null)continue
       if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),angle=builders.length?index/builders.length*Math.PI*2:0,offset=BUILDING[building.type].radius+24,point={x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset};this.move(u,point,dt,4);continue}
-      const stat=UNIT[u.type];u.attackTimer=Math.max(0,u.attackTimer-dt)
+      const stat=UNIT[u.type],range=stat.range*(this.factions[u.team]==='shiyou'&&this.hasTech(u.team,'tidewing')&&(UNIT[u.type].domain==='air'||NAVAL_COMBAT_TYPES.includes(u.type))?1.15:1);u.attackTimer=Math.max(0,u.attackTimer-dt)
       if(u.boardTargetId!==null){
         const ship=this.units.find(unit=>unit.id===u.boardTargetId&&unit.type==='transport'&&unit.team===u.team&&unit.embarkedOn===null)
         const cargo=ship?this.units.filter(unit=>unit.embarkedOn===ship.id).length:TRANSPORT_CAPACITY
@@ -877,22 +881,22 @@ export class RTSGame {
       }
       if(u.harvestId)u.harvestId=null
       if((u.attackMove||u.patrol||u.guardPoint)&&!u.targetId&&u.type!=='worker'&&u.type!=='transport'){
-        const radius=Math.max(130,stat.range+65)
-        const guardRadius=Math.max(180,stat.range+100)
+        const radius=Math.max(130,range+65)
+        const guardRadius=Math.max(180,range+100)
         const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)).sort((a,b)=>D(a,u)-D(b,u))[0]
         if(enemy)u.targetId=enemy.id
       }
       let target=this.units.find(v=>v.id===u.targetId&&v.embarkedOn===null&&!this.isAlly(v.team,u.team))??this.buildings.find(v=>v.id===u.targetId&&!this.isAlly(v.team,u.team))
       if(u.patrol&&target&&(!this.isVisible(u.team,target)||segmentDistance(target,u.patrol.origin,u.patrol.destination)>180)){u.targetId=null;target=undefined}
-      if(u.guardPoint&&target&&(!this.isVisible(u.team,target)||D(target,u.guardPoint)>Math.max(180,stat.range+100))){u.targetId=null;target=undefined}
-      if(target){const gap=stat.range+('progress'in target?BUILDING[target.type].radius*.5:0)
+      if(u.guardPoint&&target&&(!this.isVisible(u.team,target)||D(target,u.guardPoint)>Math.max(180,range+100))){u.targetId=null;target=undefined}
+      if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0)
         if(this.move(u,target,dt,gap)){
           if(u.attackTimer<=0){u.attackTimer=stat.cooldown; if(stat.range>50){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785'})}else this.damage(target,stat.damage,u.type,u.team)}
         }continue
       }
       if(u.targetId)u.targetId=null
       if(u.target){if(this.move(u,u.target,dt,5)){if(u.patrol){u.patrol.towardDestination=!u.patrol.towardDestination;u.target={...(u.patrol.towardDestination?u.patrol.destination:u.patrol.origin)}}else{u.target=null;u.attackMove=false}}continue}
-      if(this.tick%4===0&&u.type!=='worker'){const radius=u.behavior==='attack'?Math.max(360,stat.range+220):Math.max(130,stat.range+65);const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius).sort((a,b)=>D(a,u)-D(b,u))[0];if(enemy)u.targetId=enemy.id}
+      if(this.tick%4===0&&u.type!=='worker'){const radius=u.behavior==='attack'?Math.max(360,range+220):Math.max(130,range+65);const enemy=this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius).sort((a,b)=>D(a,u)-D(b,u))[0];if(enemy)u.targetId=enemy.id}
     }
     for(const p of this.fairOrder(this.projectiles)){const target=this.units.find(v=>v.id===p.targetId&&v.embarkedOn===null)??this.buildings.find(v=>v.id===p.targetId);if(!target){p.damage=0;continue}const d=D(p,target),step=Math.min(p.speed*dt,d);if(d>0){p.x+=(target.x-p.x)/d*step;p.y+=(target.y-p.y)/d*step}if(d<=step+4){this.damage(target,p.damage,p.type,p.fromTeam);p.damage=0}}
     this.projectiles=this.projectiles.filter(p=>p.damage>0)
@@ -953,7 +957,7 @@ export class RTSGame {
         if(current<target)this.train(type,team)
       }
     }
-    for(const tech of ['logistics','weapons','fortress','naval','aviation'] as TechId[]){const spec=TECHNOLOGIES[tech];if(this.era[team]>=spec.era&&!this.hasTech(team,tech)&&this.buildings.some(b=>b.team===team&&b.type===spec.building&&b.progress>=1)&&canSpendWithoutBlockingEra(spec.cost))this.research(tech,team)}
+    for(const tech of Object.keys(TECHNOLOGIES) as TechId[]){const spec=TECHNOLOGIES[tech];if(spec.faction&&spec.faction!==this.factions[team])continue;if(this.era[team]>=spec.era&&!this.hasTech(team,tech)&&this.buildings.some(b=>b.team===team&&b.type===spec.building&&b.progress>=1)&&canSpendWithoutBlockingEra(spec.cost))this.research(tech,team)}
     if(this.time>65&&this.era[team]<1)this.advance(team)
     if(this.time>150&&this.era[team]<2)this.advance(team)
     if(this.time>270&&this.era[team]<3)this.advance(team)
