@@ -4,6 +4,7 @@ const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
+const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.png',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.png',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.png',import.meta.url).href}
 
 export class Renderer {
   canvas:HTMLCanvasElement
@@ -32,10 +33,10 @@ export class Renderer {
   private fogTeam:Team=-1 as Team
   private terrainCache=new Map<MapId,HTMLCanvasElement>()
   private buildingAtlas=new Image()
-  private unitAtlas=new Image()
+  private unitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private fogCanvas:HTMLCanvasElement
   private fogCtx:CanvasRenderingContext2D
-  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href;this.unitAtlas.src=new URL('../assets/nanhai-units-atlas-v2.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
+  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.buildingAtlas.src=new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.resize();this.center(610,700)
     let seed=934752
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
     for(let i=0;i<300;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25);this.decorations.push({x,y,kind:rand()<.76?0:1,size:4+rand()*10})}
@@ -240,7 +241,8 @@ export class Renderer {
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction){
-    const image=this.unitAtlas
+    const image=this.unitAtlases[faction]
+    if(!image.src)image.src=UNIT_ATLAS_URL[faction]
     if(!image.complete||image.naturalWidth<4)return false
     const spriteIndex:Record<UnitType,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13}
     const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=spriteIndex[u.type],size=r*3.45,c=this.ctx
@@ -248,7 +250,7 @@ export class Renderer {
     c.save();c.translate(x,y+bob-attackLift)
     if(goal&&(domain==='sea'||domain==='air'))c.rotate(Math.atan2(goal.y-y,goal.x-x)+Math.PI/2)
     c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size)
-    // Faction-specific silhouettes stay visible even when the shared unit atlas is small.
+    // Faction trim reinforces each distinct atlas when unit sprites are small.
     c.save();c.globalAlpha=.96;c.lineWidth=1.5;c.lineJoin='round'
     if(domain==='land'&&u.type!=='worker'){
       if(faction==='jianguo'){

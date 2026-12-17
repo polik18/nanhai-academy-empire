@@ -14,14 +14,21 @@ try {
   await ready()
   browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] })
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  await page.addInitScript(() => {
+    window.__usedFactionAtlases = new Set()
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+      const match = image instanceof HTMLImageElement ? image.currentSrc.match(/nanhai-units-atlas-(jianguo|guoyu|shiyou)-v1/) : null
+      if (match) window.__usedFactionAtlases.add(match[1])
+      return drawImage.call(this, image, ...args)
+    }
+  })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v3'))
-  const unitAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-units-atlas-v2'))
   await page.goto(`http://127.0.0.1:${port}/`)
-  const [buildingAtlasResponse, unitAtlasResponse] = await Promise.all([buildingAtlasResponsePromise, unitAtlasResponsePromise])
+  const buildingAtlasResponse = await buildingAtlasResponsePromise
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
-  assert.equal(unitAtlasResponse.status(), 200, 'unit artwork atlas should load')
   await page.locator('#intro h1').waitFor()
   assert.equal(await page.locator('#music-volume').inputValue(), '46', 'fresh players should start with music enabled at a comfortable volume')
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
@@ -71,6 +78,8 @@ try {
   await page.locator('#play').click()
   await page.locator('#intro').waitFor({ state: 'hidden' })
   await page.locator('#top-hud').waitFor({ state: 'visible' })
+  await page.waitForFunction(() => ['guoyu', 'jianguo'].every(faction => window.__usedFactionAtlases.has(faction)))
+  assert.deepEqual((await page.evaluate(() => [...window.__usedFactionAtlases])).sort(), ['guoyu', 'jianguo'], 'the battlefield should load and draw only the two factions used in this match')
   assert.equal(await page.locator('#world').getAttribute('data-player-name'), '海風指揮官', 'the chosen nickname should be attached to the local player and rendered above the HQ')
   assert.match(await page.locator('#map-help').textContent(), /右鍵短按下令、拖曳平移.*滑鼠移到畫面邊緣可自動平移/, 'the map should explain how to pan and issue commands')
   await page.keyboard.press('Escape')
@@ -186,6 +195,13 @@ try {
   await page.locator('#intro').waitFor({ state: 'hidden' })
   await page.locator('#toast').filter({ hasText: '戰場：海峽' }).waitFor()
   assert.equal(await page.locator('#selection-name').textContent(), '未選取', 'replay should start a fresh solo match instead of returning to the intro screen')
+  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.locator('[data-faction="shiyou"]').click()
+  await page.locator('#play').click()
+  await page.locator('#top-hud').waitFor({ state: 'visible' })
+  await page.waitForFunction(() => ['shiyou', 'jianguo'].every(faction => window.__usedFactionAtlases.has(faction)))
+  assert.deepEqual((await page.evaluate(() => [...window.__usedFactionAtlases])).sort(), ['jianguo', 'shiyou'], 'the Shiyou match should load and draw its own unit atlas')
+  await page.screenshot({ path: 'test-results/v2-shiyou-atlas.png', fullPage: true })
   assert.equal(errors.length, 0, `瀏覽器錯誤：${errors.join('; ')}`)
   console.log('V2 E2E PASS：滿版畫面、建造訓練、checkpoint、重播暫停／倍速／跳轉／雜湊核對與四方 FFA／多地圖成功')
 } catch (error) {

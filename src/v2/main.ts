@@ -64,11 +64,11 @@ function hideToast(t:number){if(t>toastUntil)document.getElementById('toast')!.c
 function costText(data:Record<Resource,number>){return (Object.keys(RESOURCE_NAMES) as Resource[]).filter(k=>data[k]>0).map(k=>`${RESOURCE_NAMES[k]} ${data[k]}`).join(' · ')||'免費'}
 const unitSpriteIndex:Record<string,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13}
 const buildingSpriteCell:Record<string,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2],windfarm:[3,2]}
-const unitSheetUrl=new URL('../assets/nanhai-units-atlas-v2.png',import.meta.url).href
+const unitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.png',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.png',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.png',import.meta.url).href}
 const buildingSheetUrl=new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href
 function icon(type:string){
   if(type==='windfarm')return '<svg class="command-pictogram" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10v12M12 10 5 5m7 5 7-6m-7 1v7"/><circle cx="12" cy="10" r="2"/></svg>'
-  if(type in unitSpriteIndex){const index=unitSpriteIndex[type],x=-(index%4)*35,y=-Math.floor(index/4)*35;return `<span class="command-art unit-art" style="background-image:url('${unitSheetUrl}');background-position:${x}px ${y}px"></span>`}
+  if(type in unitSpriteIndex){const index=unitSpriteIndex[type],x=-(index%4)*35,y=-Math.floor(index/4)*35,faction=game?.factions[playerTeam]??chosen;return `<span class="command-art unit-art" style="background-image:url('${unitSheetUrls[faction]}');background-position:${x}px ${y}px"></span>`}
   if(type in buildingSpriteCell){const [column,row]=buildingSpriteCell[type];return `<span class="command-art building-art" style="background-image:url('${buildingSheetUrl}');background-position:${-column*35}px ${-row*35}px"></span>`}
   const art=type==='market'?'<path d="M4 8h13l3 4H7zM4 8l3 4v8h12v-8l2-4M9 15h6M11 3l3 3-3 3M14 5H8"/>':type==='research'?'<path d="M4 5h7a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H4zM20 5h-3a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h3z"/>':'<path d="M4 19V9l8-5 8 5v10M8 19v-6h8v6M12 4v5"/>'
   return `<svg class="command-pictogram" viewBox="0 0 24 24" aria-hidden="true">${art}</svg>`
