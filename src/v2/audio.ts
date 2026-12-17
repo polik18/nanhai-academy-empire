@@ -1,5 +1,7 @@
 import type { BattleEvent } from './sim'
 
+const BASE_URL=import.meta.env?.BASE_URL??'/'
+
 const BATTLE_SAMPLE_URLS:Record<string,string>={
   bowRelease:new URL('../assets/audio/sfx/bow-release.wav',import.meta.url).href,
   horseGround:new URL('../assets/audio/sfx/horse-hooves-ground.mp3',import.meta.url).href,
@@ -49,18 +51,22 @@ export class GameAudio {
       this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume
       this.musicOutput.connect(this.ctx.destination)
     }
-    if (this.ctx.state !== 'running') await this.ctx.resume()
-    void this.loadBattleSamples()
+    // Start both browser audio engines in the same call stack as the user's
+    // gesture. Mobile Safari may reject HTMLAudioElement.play() if it is only
+    // called after awaiting AudioContext.resume().
+    const resume = this.ctx.state !== 'running' ? this.ctx.resume() : Promise.resolve()
     if (!this.musicElement) {
-      this.musicElement = new Audio(`${import.meta.env.BASE_URL}assets/audio/The%20March%20of%20Kings.mp3`)
+      this.musicElement = new Audio(`${BASE_URL}assets/audio/The%20March%20of%20Kings.mp3`)
       this.musicElement.loop = true
       this.musicElement.preload = 'auto'
       this.musicElement.volume = this.muted ? 0 : this.musicVolume
       this.musicElement.addEventListener('error', () => this.startSynthFallback(), { once: true })
-      try { await this.musicElement.play() } catch { this.startSynthFallback() }
+      void this.musicElement.play().catch(() => this.startSynthFallback())
     } else if (this.musicElement.paused && !this.musicTimer) {
-      try { await this.musicElement.play() } catch { this.startSynthFallback() }
+      void this.musicElement.play().catch(() => this.startSynthFallback())
     }
+    await resume
+    void this.loadBattleSamples()
   }
   private loadBattleSamples(){
     if(this.battleSamplesPromise||!this.ctx)return this.battleSamplesPromise

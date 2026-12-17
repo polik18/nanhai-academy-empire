@@ -121,13 +121,16 @@ function broadcastLobby(room) {
   for (const seat of room.seats.values()) send(seat.socket, state)
 }
 
-function sendSnapshot(room, seat, forceFull = false) {
+function sendSnapshot(room, seat, forceFull = false, audioEvents = []) {
   const checkpoint = room.game.checkpointFor(seat.team)
   const previous = room.lastSnapshots.get(seat.team)
-  if (!forceFull && previous?.hash === checkpoint.hash) return
+  if (!forceFull && previous?.hash === checkpoint.hash) {
+    if (audioEvents.length) send(seat.socket, { type: 'battle-audio', events: audioEvents })
+    return
+  }
   const delta = previous && diffCheckpoint(previous, checkpoint)
-  if (!forceFull && delta && room.snapshotNumber % 40 !== 0) send(seat.socket, { type: 'snapshot-delta', delta })
-  else send(seat.socket, { type: 'snapshot', state: checkpoint })
+  if (!forceFull && delta && room.snapshotNumber % 40 !== 0) send(seat.socket, { type: 'snapshot-delta', delta, audioEvents })
+  else send(seat.socket, { type: 'snapshot', state: checkpoint, audioEvents })
   room.lastSnapshots.set(seat.team, checkpoint)
 }
 
@@ -182,7 +185,7 @@ function createRoom(socket, packet) {
   const id = clientId(packet.clientId)
   const seats = new Map()
   for (let team = 0; team < capacity; team++) seats.set(team, { team, socket: null, clientId: team === 0 ? id : null, reconnectToken: team === 0 ? randomBytes(32).toString('hex') : null, faction: team === 0 ? packet.faction : 'jianguo', ready: false, latency: null, lastSeen: Date.now() })
-  const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, seats, game: null, started: false, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map() }
+  const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, seats, game: null, started: false, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map(), pendingAudioEvents: [] }
   rooms.set(code, room)
   acceptSeat(socket, room, seats.get(0), true)
 }
@@ -328,11 +331,12 @@ setInterval(() => {
     if (!connectedCount(room) && now - room.lastActivity > EMPTY_ROOM_TTL) { rooms.delete(code); continue }
     if (!room.started || !room.game) continue
     room.game.update(.05)
-    room.game.drainEvents()
+    room.pendingAudioEvents.push(...room.game.drainEvents().filter(event => ['work', 'shot', 'hit', 'blast', 'hoof', 'recycle', 'air-raid', 'air-raid-clear'].includes(event.type)))
     if (now - room.lastSnapshot < 150) continue
     room.lastSnapshot = now
     room.snapshotNumber++
-    for (const seat of room.seats.values()) if (seat.socket) sendSnapshot(room, seat)
+    const audioEvents = room.pendingAudioEvents.splice(0)
+    for (const seat of room.seats.values()) if (seat.socket) sendSnapshot(room, seat, false, audioEvents)
   }
 }, 50).unref()
 

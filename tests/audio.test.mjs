@@ -2,6 +2,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GameAudio } from '../src/v2/audio.ts'
 
+test('music playback is requested synchronously with the first user gesture on suspended mobile audio contexts',async()=>{
+  const original={Audio:globalThis.Audio,AudioContext:globalThis.AudioContext,fetch:globalThis.fetch}
+  const order=[]
+  let resumeContext
+  class SuspendedAudioContext {
+    state='suspended';currentTime=0;sampleRate=8000;destination={}
+    createGain(){return{gain:{value:0},connect(){}}}
+    resume(){order.push('resume');return new Promise(resolve=>{resumeContext=()=>{this.state='running';order.push('resumed');resolve()}})}
+    decodeAudioData(){return Promise.resolve({})}
+  }
+  class FakeAudio {
+    paused=true;loop=false;preload='';volume=1
+    addEventListener(){}
+    play(){order.push('play');this.paused=false;return Promise.resolve()}
+    pause(){this.paused=true}
+  }
+  globalThis.AudioContext=SuspendedAudioContext
+  globalThis.Audio=FakeAudio
+  globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)})
+  try{
+    const audio=new GameAudio()
+    const unlock=audio.unlock()
+    assert.deepEqual(order,['resume','play'],'the music play request must happen before awaiting the suspended context resume')
+    resumeContext()
+    await unlock
+  }finally{
+    globalThis.Audio=original.Audio
+    globalThis.AudioContext=original.AudioContext
+    globalThis.fetch=original.fetch
+  }
+})
+
 test('combat events use bundled sword clash, bow release and horse hoof recordings',()=>{
   const started=[]
   const context={

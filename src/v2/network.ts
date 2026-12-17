@@ -190,6 +190,8 @@ export class V2Multiplayer {
           this.onPeerLeft(message.peerId)
         } else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) {
           this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        } else if (message.type === 'battle-audio' && Array.isArray(message.events)) {
+          this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
         } else if (message.type === 'action-accepted') {
           this.onPacket(message, 'authority')
         } else if (message.type === 'hello-accepted') {
@@ -331,6 +333,7 @@ export class V2Multiplayer {
         } else if (message.type === 'peer-joined' && typeof message.peerId === 'string') this.onPeerJoined(message.peerId, Number(message.team) || 0)
         else if (message.type === 'peer-left' && typeof message.peerId === 'string') this.onPeerLeft(message.peerId)
         else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        else if (message.type === 'battle-audio' && Array.isArray(message.events)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
         else if (message.type === 'action-accepted') this.onPacket(message, 'authority')
         else if (message.type === 'hello-accepted') this.onReady('authority')
       }
