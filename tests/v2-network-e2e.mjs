@@ -235,7 +235,7 @@ try {
   }, 'RTCDataChannel latency was not shown in the in-game HUD')))
   await gamePages[1].locator('[data-tab="research"]').click()
   await gamePages[1].locator('#command-grid button').filter({ hasText: '補給網' }).click()
-  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '已研發：補給網', 'guest did not receive confirmation that research was executed')
+  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '已開始研發：補給網', 'guest did not receive confirmation that research started')
   await waitFor(gamePages[1], () => [...document.querySelectorAll('#command-grid button')].some(button => button.textContent.includes('補給網') && button.textContent.includes('已研發')), 'guest research action did not reach and refresh from the host simulation')
   const [hostResearchFood, guestResearchFood] = await Promise.all([0, 1].map(i => gamePages[i].locator('#resource-hud .food strong').textContent()))
   assert.equal(hostResearchFood, '420', 'guest research changed the host wallet')

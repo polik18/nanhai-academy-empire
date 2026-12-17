@@ -39,6 +39,7 @@ try {
   assert.ok([200, 206].includes(musicResponse.status()), 'default licensed MP3 should load successfully')
   assert.match(musicResponse.headers()['content-type'] || '', /audio\/mpeg/i)
   await page.locator('#tutorial-title').filter({ hasText: '選取拓荒者' }).waitFor()
+  assert.equal(await page.locator('.faction-choice').evaluateAll(choices => choices.some(choice => /俊朗少年將領|優雅女將|童趣小隊長/.test(choice.textContent || ''))), false, 'faction selection should show portraits without role descriptor text')
   await page.locator('#top-hud').waitFor({ state: 'visible' })
   assert.equal(await page.locator('#tutorial-next').isDisabled(), true, 'tutorial step should require an in-game action')
   await page.locator('[data-tab="train"]').click()
@@ -71,8 +72,8 @@ try {
   await page.reload()
   assert.equal(await page.locator('.faction-portrait img.portrait-sheet').count(), 3, 'all three factions should show illustrated character portraits')
   assert.deepEqual(await page.locator('.portrait-sheet').evaluateAll(images => images.map(image => ({ loaded: image.complete && image.naturalWidth > 0, description: image.alt }))), [
-    { loaded: true, description: '俊朗少年將領' }, { loaded: true, description: '優雅女將' }, { loaded: true, description: '童趣小隊長' }
-  ], 'the three character portraits should load and have distinct accessible descriptions')
+    { loaded: true, description: '健國中學角色插畫' }, { loaded: true, description: '國語時小角色插畫' }, { loaded: true, description: '國語實幼角色插畫' }
+  ], 'the three character portraits should load with faction names as accessible image descriptions')
   await page.locator('[data-faction="guoyu"]').click()
   await page.locator('#player-nickname').fill('海風指揮官')
   await page.locator('#play').click()
@@ -82,6 +83,11 @@ try {
   assert.deepEqual((await page.evaluate(() => [...window.__usedFactionAtlases])).sort(), ['guoyu', 'jianguo'], 'the battlefield should load and draw only the two factions used in this match')
   assert.equal(await page.locator('#world').getAttribute('data-player-name'), '海風指揮官', 'the chosen nickname should be attached to the local player and rendered above the HQ')
   assert.match(await page.locator('#map-help').textContent(), /右鍵短按下令、拖曳平移.*滑鼠移到畫面邊緣可自動平移/, 'the map should explain how to pan and issue commands')
+  await page.locator('[data-tab="research"]').click()
+  const logisticsCard = page.locator('#command-grid button[aria-label^="補給網｜"]')
+  await logisticsCard.click()
+  await page.waitForFunction(() => { const bar=document.querySelector('#command-grid button[aria-label^="補給網"] [role=progressbar]'); return bar && Number(bar.getAttribute('aria-valuenow')) > 0 })
+  assert.match(await logisticsCard.textContent(), /研發中/, 'research should visibly take time and show an advancing card progress bar')
   await page.keyboard.press('Escape')
   await page.locator('#pause').waitFor({ state: 'visible' })
   const canvas = page.locator('#world')

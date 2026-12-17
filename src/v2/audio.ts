@@ -160,6 +160,7 @@ export class GameAudio {
     else if (eventType === 'build') { this.tone([247,260,294,330][variation],.12,'triangle',.1,0,1.35); this.tone([370,390,440,494][variation],.14,'sine',.06,.09,1.15) }
     else if (eventType === 'train') { this.tone([440,480,523,587][variation],.08,'triangle',.06); this.tone([587,660,698,784][variation],.13,'triangle',.05,.08) }
     else if (eventType === 'advance') { [220,277,330,440].forEach((f,i)=>this.tone(f,.55,'sine',.06,i*.13,1.01)) }
+    else if (eventType === 'research') { [440,554,659].forEach((f,i)=>this.tone(f,.22,'triangle',.045,i*.075,1.2)) }
     else if (eventType === 'warning') this.tone(180,.25,'square',.07,0,.7)
     else if (eventType === 'win') [330,415,495,660].forEach((f,i)=>this.tone(f,.8,'sine',.07,i*.17,1.02))
   }

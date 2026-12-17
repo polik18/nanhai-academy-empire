@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
+const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
+const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
 
 test('權威 checkpoint 差量可還原逐單位變動並拒絕錯誤基準', () => {
@@ -250,10 +252,7 @@ test('深層採礦、戰場回收、風力發電與交易科技能帶來持續�
   game.wallets[0]={food:2000,wood:2000,stone:2000,metal:2000,fuel:0}
   game.spawnBuilding(0,'forge',1550,450,true)
   assert.match(game.buildFailureReason('windfarm',1750,450,0,[]),/需要先研發「再生能源」/)
-  assert.equal(game.research('deepmining',0),true)
-  assert.equal(game.research('recycling',0),true)
-  assert.equal(game.research('renewables',0),true)
-  assert.equal(game.research('trade',0),true)
+  for(const tech of ['deepmining','recycling','renewables','trade']) { assert.equal(game.research(tech,0),true); finishResearch(game) }
   const beforeEnergy=game.wallets[0].fuel
   game.spawnBuilding(0,'windfarm',1800,800,true)
   game.update(10)
@@ -520,6 +519,7 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
   g.spawnBuilding(0, 'dock', x, coast, true)
   assert.equal(g.train('gunboat'), false, '開拓紀不能訓練武裝帆船')
   assert.equal(g.advance(), true)
+  finishEra(g)
   assert.equal(g.train('gunboat'), true)
   g.technologies[0].push('naval')
   const ship = g.spawnUnit(0, 'gunboat', x, coast + 60)
@@ -606,6 +606,8 @@ test('時代依序升級，兵種須解鎖且有對應生產建築', () => {
   const g = new RTSGame('jianguo')
   assert.equal(g.train('cavalry'), false)
   assert.equal(g.advance(), true)
+  assert.equal(g.era[0], 0, 'era should remain locked while its upgrade is in progress')
+  finishEra(g)
   assert.equal(g.era[0], 1)
   assert.equal(g.train('cavalry'), false)
   const worker=selectWorker(g)
@@ -850,15 +852,46 @@ test('2v2 任一隊友投降會使整個聯盟失去主城並判定另一隊勝�
   assert.equal(g.surrender(1), false)
 })
 
+test('研究、時代升級及訓練均需時間，未完成進度可存檔與同步',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  assert.equal(game.train('infantry',0),true)
+  assert.equal(game.research('logistics',0),true)
+  assert.equal(game.researchQueue[0].remaining,8)
+  assert.equal(game.hasTech(0,'logistics'),false)
+  game.update(2)
+  assert.ok(game.buildings.find(building=>building.team===0&&building.type==='barracks').queue[0].remaining<5)
+  assert.ok(game.researchQueue[0].remaining<8)
+  assert.equal(game.advance(),false,'同一勢力不能同時研究及升級')
+  const saved=new RTSGame('jianguo')
+  assert.equal(saved.restoreCheckpoint(game.checkpoint()),true)
+  assert.equal(saved.researchQueue[0].tech,'logistics')
+  assert.equal(saved.researchQueue[0].remaining,game.researchQueue[0].remaining)
+  const syncedTrainingRemaining=saved.buildings.find(building=>building.team===0&&building.type==='barracks').queue[0].remaining
+  assert.equal(syncedTrainingRemaining,game.buildings.find(building=>building.team===0&&building.type==='barracks').queue[0].remaining)
+  finishResearch(saved)
+  assert.equal(saved.hasTech(0,'logistics'),true)
+  assert.ok(saved.units.some(unit=>unit.team===0&&unit.type==='infantry'),'the queued unit should spawn only after its production timer')
+  const eraGame=new RTSGame('jianguo')
+  assert.equal(eraGame.advance(),true)
+  assert.equal(eraGame.era[0],0)
+  eraGame.update(2)
+  assert.ok(eraGame.eraQueue[0].remaining<14)
+  finishEra(eraGame)
+  assert.equal(eraGame.era[0],1)
+})
+
 test('研發需符合時代、建築與資源，效果和 checkpoint 會同步', () => {
   const g = new RTSGame('jianguo', 'guoyu', false)
   assert.equal(g.research('logistics', 0), true)
+  assert.equal(g.hasTech(0, 'logistics'), false, 'technology effects should wait for the research timer')
+  finishResearch(g)
   assert.equal(g.hasTech(0, 'logistics'), true)
   assert.equal(g.research('logistics', 0), false)
   assert.equal(g.research('weapons', 0), false)
   g.era[0] = 1
   g.buildings.push({ id: 9000, type: 'barracks', team: 0, x: 600, y: 700, hp: 430, maxHp: 430, progress: 1, queue: [] })
   assert.equal(g.research('weapons', 0), true)
+  finishResearch(g)
   const victim = g.units.find(u => u.team === 1 && u.type === 'infantry')
   const before = victim.hp
   g.damage(victim, 20, 'infantry', 0)
@@ -874,6 +907,7 @@ test('堡壘科技降低建築承傷且科技不可隔著多人視野洩漏', ()
   g.era[1] = 1
   g.buildings.push({ id: 9001, type: 'hq', team: 1, x: 1900, y: 730, hp: 1200, maxHp: 1200, progress: 1, queue: [] })
   assert.equal(g.research('fortress', 1), true)
+  finishResearch(g,1)
   const hq = g.buildings.find(b => b.id === 9001)
   g.damage(hq, 100, 'infantry', 0)
   assert.equal(hq.hp, 1115)
@@ -924,6 +958,7 @@ test('三勢力可研發專屬戰術，並影響步兵防禦、騎兵機動與�
   jianguo.era[0] = 1
   jianguo.buildings.push({ id: 9100, type: 'barracks', team: 0, x: 500, y: 500, hp: 430, maxHp: 430, progress: 1, queue: [] })
   assert.equal(jianguo.research('ironwall', 0), true)
+  finishResearch(jianguo)
   assert.equal(jianguo.research('swiftcavalry', 0), false)
   const guard = { id: 9101, type: 'infantry', team: 0, x: 700, y: 700, hp: 115, maxHp: 115, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
   jianguo.units.push(guard)
@@ -934,6 +969,7 @@ test('三勢力可研發專屬戰術，並影響步兵防禦、騎兵機動與�
   guoyu.era[0] = 1
   guoyu.buildings.push({ id: 9200, type: 'stable', team: 0, x: 500, y: 500, hp: 420, maxHp: 420, progress: 1, queue: [] })
   assert.equal(guoyu.research('swiftcavalry', 0), true)
+  finishResearch(guoyu)
   const rider = { id: 9201, type: 'cavalry', team: 0, x: 900, y: 500, hp: 170, maxHp: 170, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null }
   guoyu.units.push(rider)
   guoyu.command(1200, 500, 0, [rider.id])
@@ -952,7 +988,11 @@ test('三勢力可研發專屬戰術，並影響步兵防禦、騎兵機動與�
   const distant = { x: 1000, y: 1120 }
   assert.equal(shiyou.isVisible(0, distant), false)
   assert.equal(shiyou.research('tidewing', 0), true)
+  finishResearch(shiyou)
   assert.equal(shiyou.isVisible(0, distant), true, '潮翼偵察應提升偵察機視野')
+  interceptor.x=1500; interceptor.y=500; interceptor.hp=UNIT.interceptor.hp; interceptor.maxHp=UNIT.interceptor.hp; interceptor.targetId=enemy.id; interceptor.attackTimer=0; enemy.x=1760; enemy.y=500; enemy.hp=UNIT.infantry.hp
+  if(!shiyou.units.includes(enemy))shiyou.units.push(enemy)
+  if(!shiyou.units.includes(interceptor))shiyou.units.push(interceptor)
   shiyou.update(.05)
   shiyou.drainEvents()
   assert.ok(shiyou.projectiles.some(projectile => projectile.type === 'interceptor'), '潮翼協同應讓截擊機更早進入有效射程')
