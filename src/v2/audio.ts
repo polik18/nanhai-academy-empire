@@ -1,5 +1,17 @@
 import type { BattleEvent } from './sim'
 
+const BATTLE_SAMPLE_URLS:Record<string,string>={
+  bowRelease:new URL('../assets/audio/sfx/bow-release.wav',import.meta.url).href,
+  horseGround:new URL('../assets/audio/sfx/horse-hooves-ground.mp3',import.meta.url).href,
+  horseGrass:new URL('../assets/audio/sfx/horse-hooves-grass.mp3',import.meta.url).href,
+  ...Object.fromEntries([
+    new URL('../assets/audio/sfx/sword-clash-01.wav',import.meta.url).href,
+    new URL('../assets/audio/sfx/sword-clash-02.wav',import.meta.url).href,
+    new URL('../assets/audio/sfx/sword-clash-03.wav',import.meta.url).href,
+    new URL('../assets/audio/sfx/sword-clash-04.wav',import.meta.url).href
+  ].map((url,i)=>[`swordClash${i+1}`,url]))
+}
+
 export class GameAudio {
   private ctx: AudioContext | null = null
   private output: GainNode | null = null
@@ -10,6 +22,8 @@ export class GameAudio {
   private musicNext = 0
   private combatMix = 0
   private soundVariation = 0
+  private battleSamples = new Map<string,AudioBuffer>()
+  private battleSamplesPromise:Promise<void>|null=null
   private last: Record<string, number> = {}
   private musicVolume = this.savedVolume('nanhai-v2-music-volume', .46)
   private sfxVolume = this.savedVolume('nanhai-v2-sfx-volume', .82)
@@ -33,6 +47,7 @@ export class GameAudio {
       this.musicOutput.connect(this.ctx.destination)
     }
     if (this.ctx.state !== 'running') await this.ctx.resume()
+    void this.loadBattleSamples()
     if (!this.musicElement) {
       this.musicElement = new Audio(`${import.meta.env.BASE_URL}assets/audio/The%20March%20of%20Kings.mp3`)
       this.musicElement.loop = true
@@ -43,6 +58,28 @@ export class GameAudio {
     } else if (this.musicElement.paused && !this.musicTimer) {
       try { await this.musicElement.play() } catch { this.startSynthFallback() }
     }
+  }
+  private loadBattleSamples(){
+    if(this.battleSamplesPromise||!this.ctx)return this.battleSamplesPromise
+    const context=this.ctx
+    this.battleSamplesPromise=Promise.all(Object.entries(BATTLE_SAMPLE_URLS).map(async([name,url])=>{
+      try{
+        const response=await fetch(url)
+        if(!response.ok)throw new Error(`SFX ${name}: HTTP ${response.status}`)
+        this.battleSamples.set(name,await context.decodeAudioData(await response.arrayBuffer()))
+      }catch(error){console.warn(`戰鬥音效 ${name} 載入失敗，改用合成音效`,error)}
+    })).then(()=>undefined)
+    return this.battleSamplesPromise
+  }
+  private playSample(name:string,rate=1,level=.34){
+    if(!this.ctx||!this.output||this.muted)return false
+    const buffer=this.battleSamples.get(name)
+    if(!buffer)return false
+    const source=this.ctx.createBufferSource(),gain=this.ctx.createGain()
+    source.buffer=buffer;source.playbackRate.value=rate
+    gain.gain.setValueAtTime(level,this.ctx.currentTime)
+    source.connect(gain);gain.connect(this.output);source.start()
+    return true
   }
   private startSynthFallback() {
     if (!this.ctx || this.musicTimer) return
@@ -142,10 +179,14 @@ export class GameAudio {
     const unitType=typeof event==='string'?undefined:event.unitType
     const workKind=typeof event==='string'?undefined:event.workKind
     const now = performance.now()
-    const minGap = eventType === 'hit' ? 65 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 210 : eventType === 'shot' ? 100 : 150
-    if (now - (this.last[eventType] ?? 0) < minGap) return
+    const minGap = eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
+    if (this.last[eventType]!==undefined&&now-this.last[eventType]<minGap)return
     this.last[eventType] = now
     const variation = this.soundVariation++ % 4
+    const sample=eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
+      eventType==='shot'&&unitType==='archer'?'bowRelease':
+      eventType==='hit'&&(unitType==='infantry'||unitType==='cavalry')?`swordClash${(variation%4)+1}`:null
+    if(sample&&this.playSample(sample,.94+(variation%4)*.04,sample.startsWith('horse')?.23:.34))return
     if(eventType==='work'&&workKind==='build'){this.impactNoise(.065,.11,1650);this.tone([185,210,235,260][variation],.085,'triangle',.12,0,.52);this.tone([740,880,990,1120][variation],.045,'square',.035,.025,.35)}
     else if(eventType==='work'){this.impactNoise(.055,.075,980);this.tone([245,275,305,340][variation],.07,'triangle',.1,0,.48);this.tone([520,590,660,720][variation],.035,'sine',.03,.025,.62)}
     else if(eventType==='hoof'){for(let i=0;i<3;i++){this.impactNoise(.045,.095,180+i*18,i*.09);this.tone([92,102,110,122][(variation+i)%4],.07,'triangle',.12,i*.09,.58)}}

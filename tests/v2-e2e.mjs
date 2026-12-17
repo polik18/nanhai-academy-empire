@@ -34,10 +34,14 @@ try {
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
   assert.notEqual(await page.locator('#sound').textContent(), '♪̸', 'fresh players should not start muted')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
+  const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
+  const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
   await page.locator('#tutorial-start').click()
   const musicResponse = await musicResponsePromise
   assert.ok([200, 206].includes(musicResponse.status()), 'default licensed MP3 should load successfully')
   assert.match(musicResponse.headers()['content-type'] || '', /audio\/mpeg/i)
+  const battleSampleResponses=await battleSampleResponsesPromise
+  assert.ok(battleSampleResponses.every(response=>response.status()===200),'all bundled CC0 battle effects should load from the local game site')
   await page.locator('#tutorial-title').filter({ hasText: '選取拓荒者' }).waitFor()
   assert.equal(await page.locator('.faction-choice').evaluateAll(choices => choices.some(choice => /俊朗少年將領|優雅女將|童趣小隊長/.test(choice.textContent || ''))), false, 'faction selection should show portraits without role descriptor text')
   await page.locator('#top-hud').waitFor({ state: 'visible' })

@@ -26,30 +26,65 @@ export const MAPS: Record<MapId, typeof MapDefinition> = Object.fromEntries(Obje
   starts2: map.starts2.map(scalePoint), starts4: map.starts4.map(scalePoint), starts8: map.starts8.map(scalePoint),
   islands: map.islands.map(island => ({ ...scalePoint(island), rx: island.rx * MAP_SCALE, ry: island.ry * MAP_SCALE }))
 }])) as Record<MapId, typeof MapDefinition>
-export function coastlineAt(mapId: MapId, x: number) { const [a, f, b, g] = MAPS[mapId].coastWave; const centerOffset=x-WORLD.width/2; return MAPS[mapId].seaY + Math.cos(centerOffset * f) * a + Math.cos(centerOffset * g) * b }
+const SHORE_STEPS=720,TAU=Math.PI*2,shoreProfiles=new WeakMap<Landmass,Float32Array>()
+function shoreProfile(island:Landmass){
+  let profile=shoreProfiles.get(island)
+  if(profile)return profile
+  const seed=island.x*.019+island.y*.017
+  profile=Float32Array.from({length:SHORE_STEPS},(_,i)=>{
+    const angle=i/SHORE_STEPS*TAU
+    return 1+Math.sin(angle*3+seed)*.055+
+      Math.sin(angle*5-seed*.73)*.04+
+      Math.sin(angle*9+seed*1.31)*.028+
+      Math.sin(angle*15-seed*1.87)*.02+
+      Math.sin(angle*25+seed*2.23)*.014+
+      Math.sin(angle*39-seed*2.71)*.009
+  })
+  shoreProfiles.set(island,profile)
+  return profile
+}
+export function islandBoundaryRadius(island:Landmass,angle:number){
+  const profile=shoreProfile(island),position=((angle%TAU)+TAU)%TAU/TAU*SHORE_STEPS,index=Math.floor(position),fraction=position-index
+  return profile[index]+(profile[(index+1)%SHORE_STEPS]-profile[index])*fraction
+}
+function islandCoordinates(island:Landmass,x:number,y:number){
+  const nx=(x-island.x)/island.rx,ny=(y-island.y)/island.ry
+  return{nx,ny,radius:Math.hypot(nx,ny),angle:Math.atan2(ny,nx)}
+}
+export function coastlineAt(mapId: MapId, x: number) {
+  const [a, f, b, g] = MAPS[mapId].coastWave,centerOffset=x-WORLD.width/2
+  const broad=MAPS[mapId].seaY+Math.cos(centerOffset*f)*a+Math.cos(centerOffset*g)*b
+  const details=mapId==='strait'?[9,.019,5,.043,2.5,.091]:mapId==='lowland'?[7,.017,4,.051,2,.083]:[10,.022,6,.047,2,.107]
+  // Small, overlapping coastal inlets break up the old smooth wave silhouette.
+  const detail=MAP_SCALE*(details[0]*Math.cos(centerOffset*details[1]/MAP_SCALE)+
+    details[2]*Math.cos(centerOffset*details[3]/MAP_SCALE)+
+    details[4]*Math.cos(centerOffset*details[5]/MAP_SCALE))
+  return broad+detail
+}
 export function isLandAt(mapId: MapId, x: number, y: number) {
   const islands = MAPS[mapId].islands
-  return islands.length ? islands.some(island => ((x-island.x)/island.rx)**2 + ((y-island.y)/island.ry)**2 <= 1) : y < coastlineAt(mapId,x)
+  return islands.length ? islands.some(island => {const p=islandCoordinates(island,x,y);return p.radius<=islandBoundaryRadius(island,p.angle)}) : y < coastlineAt(mapId,x)
 }
 export function landRegionAt(mapId: MapId, x: number, y: number) {
   const islands=MAPS[mapId].islands
   if(!islands.length)return isLandAt(mapId,x,y)?0:-1
-  return islands.findIndex(island=>((x-island.x)/island.rx)**2+((y-island.y)/island.ry)**2<=1)
+  return islands.findIndex(island=>{const p=islandCoordinates(island,x,y);return p.radius<=islandBoundaryRadius(island,p.angle)})
 }
 export function coastDistance(mapId: MapId, x: number, y: number) {
   const islands = MAPS[mapId].islands
   if (!islands.length) return Math.abs(y-coastlineAt(mapId,x))
-  return Math.min(...islands.map(island => Math.abs(Math.hypot((x-island.x)/island.rx,(y-island.y)/island.ry)-1)*Math.min(island.rx,island.ry)))
+  return Math.min(...islands.map(island=>{const p=islandCoordinates(island,x,y);return Math.abs(p.radius-islandBoundaryRadius(island,p.angle))*Math.min(island.rx,island.ry)}))
 }
 export function coastalPoint(mapId: MapId, point: Point, domain: 'land'|'sea', margin = 40): Point {
   const islands = MAPS[mapId].islands
   if (!islands.length) return {x:clamp(point.x,25,WORLD.width-25),y:domain==='land'?coastlineAt(mapId,point.x)-margin:coastlineAt(mapId,point.x)+margin}
   let nearest: Point|null=null, best=Infinity
   for (const island of islands) {
-    let nx=(point.x-island.x)/island.rx, ny=(point.y-island.y)/island.ry
+    let {nx,ny,angle}=islandCoordinates(island,point.x,point.y)
     let length=Math.hypot(nx,ny)
-    if(length===0){nx=0;ny=1;length=1}
-    const radius=domain==='land'?Math.max(.1,1-margin/Math.min(island.rx,island.ry)):1+margin/Math.min(island.rx,island.ry)
+    if(length===0){nx=0;ny=1;length=1;angle=Math.PI/2}
+    const boundary=islandBoundaryRadius(island,angle)
+    const radius=domain==='land'?Math.max(.1,boundary-margin/Math.min(island.rx,island.ry)):boundary+margin/Math.min(island.rx,island.ry)
     const x=island.x+nx/length*island.rx*radius, y=island.y+ny/length*island.ry*radius
     const distance=Math.hypot(x-point.x,y-point.y)
     if(distance<best){best=distance;nearest={x,y}}

@@ -1,4 +1,4 @@
-import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
+import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, islandBoundaryRadius, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
@@ -54,7 +54,7 @@ export class Renderer {
   stepCamera(dt:number){const difference=this.targetZoom-this.camera.zoom;if(Math.abs(difference)<.0005){this.camera.zoom=this.targetZoom;this.zoomAnchor=null;return}this.camera.zoom+=(difference)*(1-Math.exp(-13*Math.max(0,dt)));if(this.zoomAnchor){this.camera.x=this.zoomAnchor.world.x-this.zoomAnchor.screen.x/this.camera.zoom;this.camera.y=this.zoomAnchor.world.y-this.zoomAnchor.screen.y/this.camera.zoom}this.clampCamera()}
   toWorld(x:number,y:number){return{x:this.camera.x+x/this.camera.zoom,y:this.camera.y+y/this.camera.zoom}}
   minimapRect(){return{x:22,y:this.height-405,w:224,h:146}}
-  private islandPath(c:CanvasRenderingContext2D,island:{x:number;y:number;rx:number;ry:number},scale=1){const steps=144;c.beginPath();for(let i=0;i<=steps;i++){const angle=i/steps*Math.PI*2,shape=1+Math.sin(angle*3+island.x*.004)*.085+Math.sin(angle*5+island.y*.006)*.055+Math.sin(angle*9+island.x*.011+island.y*.008)*.022,x=island.x+Math.cos(angle)*island.rx*scale*shape,y=island.y+Math.sin(angle)*island.ry*scale*shape;if(i===0)c.moveTo(x,y);else c.lineTo(x,y)}c.closePath()}
+  private islandPath(c:CanvasRenderingContext2D,island:{x:number;y:number;rx:number;ry:number},scale=1){const steps=720;c.beginPath();for(let i=0;i<=steps;i++){const angle=i/steps*Math.PI*2,shape=islandBoundaryRadius(island,angle)*scale,x=island.x+Math.cos(angle)*island.rx*shape,y=island.y+Math.sin(angle)*island.ry*shape;if(i===0)c.moveTo(x,y);else c.lineTo(x,y)}c.closePath()}
   minimapClick(x:number,y:number){const r=this.minimapRect();if(x<r.x||x>r.x+r.w||y<r.y||y>r.y+r.h)return false;this.center((x-r.x)/r.w*WORLD.width,(y-r.y)/r.h*WORLD.height);return true}
   private terrainBase(mapId:MapId){const c=this.ctx
     const sea=c.createLinearGradient(0,0,0,WORLD.height);sea.addColorStop(0,'#276277');sea.addColorStop(1,'#153e5e');c.fillStyle=sea;c.fillRect(0,0,WORLD.width,WORLD.height);if(this.terrainTiles){c.save();c.globalAlpha=.52;const water=c.createPattern(this.terrainTiles.sea,'repeat');if(water){c.fillStyle=water;c.fillRect(0,0,WORLD.width,WORLD.height)}c.restore()}

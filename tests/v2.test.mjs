@@ -745,6 +745,20 @@ test('海峽與大陸地圖的東西出生島海岸線對稱',()=>{
   }
 })
 
+test('群島岸線不再是橢圓，陸海判定與靠岸點共用自然海岸輪廓',()=>{
+  const island=MAPS.isles.islands[0],samples=Array.from({length:96},(_,i)=>{
+    const angle=i/96*Math.PI*2,x=island.x+Math.cos(angle)*island.rx,y=island.y+Math.sin(angle)*island.ry
+    return{angle,x,y,distance:coastDistance('isles',x,y),land:isLandAt('isles',x,y)}
+  })
+  assert.ok(Math.max(...samples.map(sample=>sample.distance))-Math.min(...samples.map(sample=>sample.distance))>12,'同一標準橢圓半徑上的海岸距離應有明顯起伏')
+  assert.ok(samples.some(sample=>sample.land)&&samples.some(sample=>!sample.land),'不規則海岸需同時形成外凸岸角與內凹海灣')
+  for(const sample of samples.filter((_,i)=>i%12===0)){
+    const shore=coastalPoint('isles',{x:sample.x,y:sample.y},'land',60),sea=coastalPoint('isles',{x:sample.x,y:sample.y},'sea',60)
+    assert.ok(isLandAt('isles',shore.x,shore.y)&&coastDistance('isles',shore.x,shore.y)>=59,`登陸點應在海岸內側：${sample.angle}`)
+    assert.ok(!isLandAt('isles',sea.x,sea.y)&&coastDistance('isles',sea.x,sea.y)>=59,`船隻目標應在海岸外側：${sample.angle}`)
+  }
+})
+
 test('海峽與大陸地圖的資源點沿東西出生點鏡像配置',()=>{
   for(const map of ['strait','lowland']){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,map)

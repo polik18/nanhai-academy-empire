@@ -40,7 +40,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 
 ## 背景音樂
 
-背景音樂預設播放專案內的《The March of Kings》MP3（使用者已確認擁有使用權），瀏覽器無法播放時會以 Web Audio 合成曲替代；戰鬥音效由獨立 Web Audio 音訊匯流排合成。戰場選單可分別調整音樂與音效音量，設定會保存在目前瀏覽器。
+背景音樂預設播放專案內的《The March of Kings》MP3（使用者已確認擁有使用權），瀏覽器無法播放時會以 Web Audio 合成曲替代；劍擊、弓箭與馬蹄聲使用隨遊戲打包的 CC0 錄音素材，載入失敗時退回 Web Audio 合成音效。戰場選單可分別調整音樂與音效音量，設定會保存在目前瀏覽器。
 
 ## 舊版兩人連線（`/legacy.html`）
 
