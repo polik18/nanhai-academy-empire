@@ -16,4 +16,5 @@
   - `nanhai-units-atlas-{jianguo,guoyu,shiyou}-v1.png`, `nanhai-units-atlas-{jianguo,guoyu,shiyou}-modern-v1.webp` — first added in `c6107f5` and `80937e8`.
   - `nanhai-faction-portraits-v1.png` — retained historical portrait sheet, no longer loaded by V2; first added in `3969531`. Its original generation prompt/source record is unavailable.
   - `nanhai-resource-atlas-v1.webp`, `nanhai-landscape-atlas-v1.webp`, `nanhai-terrain-texture-v1.webp` — first added in `80937e8`.
+- `nanhai-building-atlas-v3.png` was found to have a vivid magenta matte instead of transparent background. The renderer now removes only magenta pixels connected to the atlas edge before drawing; closed sprite details remain untouched. `tests/chroma-key.test.mjs` covers edge-connected matte, enclosed color, warm building pixels, and buffer validation. This is a runtime cleanup; the original source file and missing generation provenance remain unchanged.
 - Structural coverage is now regression-tested. Human review of visual quality, faction recognition, accessibility at game zoom, and per-file provenance is still open; passing the manifest test does not replace that review.
