@@ -268,6 +268,7 @@ try {
   await mobilePage.locator('#toast').filter({hasText:'已取消選取'}).waitFor()
   await mobilePage.touchscreen.tap(275,360)
   await mobilePage.locator('#selection-name').filter({hasText:'拓荒者'}).waitFor()
+  await mobilePage.waitForFunction(()=>document.querySelector('#selection-detail')?.textContent?.includes('按「取消選取」解除'))
   await mobilePage.waitForTimeout(400)
   await mobilePage.touchscreen.tap(290,360)
   await mobilePage.locator('#toast').filter({hasText:'移動命令已下達'}).waitFor()
