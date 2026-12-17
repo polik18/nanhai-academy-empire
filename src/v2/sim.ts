@@ -4,10 +4,11 @@ export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
 export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'aircraft' | 'interceptor' | 'bomber'
-export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'outpost' | 'tower'
+export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'outpost' | 'tower' | 'windfarm'
 export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
-export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation' | 'ironwall' | 'swiftcavalry' | 'tidewing'
+export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation' | 'ironwall' | 'swiftcavalry' | 'tidewing' | 'deepmining' | 'recycling' | 'renewables' | 'trade'
+export type TradeDeal = 'food-metal' | 'wood-energy' | 'metal-food'
 export type Landmass = { x: number; y: number; rx: number; ry: number }
 const MAP_SCALE = 1.4
 export const WORLD = { width: 2200 * MAP_SCALE, height: 1400 * MAP_SCALE, seaY: 1010 * MAP_SCALE }
@@ -71,9 +72,9 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
   guoyu: { name: '國語時小', color: '#e6b16b', slogan: '機動擴張 · 部隊移動速度 +2%', gather: 1, strategicGather: 1, armor: 1, mobility: 1.02, naval: 1 },
   shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '採集 +15% · 金屬燃料 +61% · 海空傷害 +25%', gather: 1.15, strategicGather: 1.4, armor: 1, mobility: 1, naval: 1.25 }
 }
-export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '燃料' }
+export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
 export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機' }
-export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', outpost: '前哨', tower: '防禦塔' }
+export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
 export const UNIT: Record<UnitType, { era: number; domain: Domain; home: BuildingType; cost: Wallet; hp: number; damage: number; range: number; speed: number; cooldown: number; pop: number }> = {
@@ -105,7 +106,8 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   house: { era: 0, cost: cost({ wood: 75 }), hp: 200, radius: 29, buildTime: 5 },
   farm: { era: 0, cost: cost({ wood: 95 }), hp: 250, radius: 32, buildTime: 7 },
   outpost: { era: 0, cost: cost({ wood: 90, stone: 50 }), hp: 290, radius: 27, buildTime: 7 },
-  tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 }
+  tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 },
+  windfarm: { era: 2, cost: cost({ wood: 170, stone: 90, metal: 120 }), hp: 320, radius: 36, buildTime: 16 }
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 })]
 export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string; faction?: Faction }> = {
@@ -116,7 +118,11 @@ export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building:
   aviation: { name: '升力翼型', era: 3, building: 'airfield', cost: cost({ metal: 120, fuel: 65 }), description: '空軍生命與傷害 +18%' },
   ironwall: { name: '鐵壁衛隊', era: 1, building: 'barracks', cost: cost({ stone: 110, metal: 70 }), description: '健國中學專屬：步兵承受傷害 -20%', faction: 'jianguo' },
   swiftcavalry: { name: '疾風騎隊', era: 1, building: 'stable', cost: cost({ food: 100, metal: 65 }), description: '國語時小專屬：騎兵移動速度 +25%', faction: 'guoyu' },
-  tidewing: { name: '潮翼偵察', era: 2, building: 'dock', cost: cost({ metal: 135, fuel: 60 }), description: '國語實幼專屬：海空射程 +15%、偵察機視野 +35%', faction: 'shiyou' }
+  tidewing: { name: '潮翼偵察', era: 2, building: 'dock', cost: cost({ metal: 135, fuel: 60 }), description: '國語實幼專屬：海空射程 +15%、偵察機視野 +35%', faction: 'shiyou' },
+  deepmining: { name: '深層採礦', era: 2, building: 'forge', cost: cost({ food: 90, metal: 100 }), description: '金屬與能源採集效率 +30%' },
+  recycling: { name: '戰場回收', era: 2, building: 'forge', cost: cost({ wood: 100, metal: 80 }), description: '建築被摧毀時回收部分材料' },
+  renewables: { name: '再生能源', era: 2, building: 'forge', cost: cost({ wood: 100, stone: 70, metal: 75 }), description: '解鎖風力發電站；每座每秒生產 0.4 能源' },
+  trade: { name: '區域貿易', era: 2, building: 'forge', cost: cost({ food: 90, wood: 90, stone: 45 }), description: '解鎖資源交換市場，將多餘物資換成急需資源' }
 }
 export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | BuildingType, number>>> = {
   worker: {},
@@ -142,7 +148,7 @@ export type BuildingState = Point & { id: number; type: BuildingType; team: Team
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number }
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
-export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win'; x?: number; y?: number; team?: Team; message?: string; unitType?: UnitType | 'tower' }
+export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; unitType?: UnitType | 'tower'; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
   alliances: number[]
@@ -249,6 +255,7 @@ type ReplayCommand =
   | { kind: 'advance'; team: Team }
   | { kind: 'build'; building: BuildingType; x: number; y: number; team: Team; ids: number[] }
   | { kind: 'research'; tech: TechId; team: Team }
+  | { kind: 'trade'; deal: TradeDeal; team: Team }
   | { kind: 'surrender'; team: Team }
 export type ReplayAction = ReplayCommand & { tick: number }
 export type GameReplay = { version: 1; initial: GameCheckpoint; endTick: number; actions: ReplayAction[]; finalHash: string }
@@ -509,6 +516,23 @@ export class RTSGame {
     this.recordReplay({ kind: 'research', tech, team })
     return true
   }
+  trade(deal: TradeDeal, team: Team = 0) {
+    if (!this.hasTech(team, 'trade') || this.winner !== null || this.draw) return false
+    const terms: Record<TradeDeal, { from: Resource; amount: number; to: Resource; receive: number }> = {
+      'food-metal': { from: 'food', amount: 180, to: 'metal', receive: 60 },
+      'wood-energy': { from: 'wood', amount: 180, to: 'fuel', receive: 45 },
+      'metal-food': { from: 'metal', amount: 70, to: 'food', receive: 170 }
+    }
+    const offer = terms[deal]
+    if (!offer || !this.canAfford(team, cost({ [offer.from]: offer.amount }))) {
+      this.alertOnce('trade-resources', '交易資源不足：請先採集或選擇其他交易。')
+      return false
+    }
+    this.wallets[team][offer.from] -= offer.amount
+    this.wallets[team][offer.to] += offer.receive
+    this.recordReplay({ kind: 'trade', deal, team })
+    return true
+  }
   private upgradeExistingUnits(team: Team, type: UnitType, multiplier: number) {
     for (const unit of this.units.filter(item => item.team === team && item.type === type)) {
       const extra = unit.maxHp * (multiplier - 1)
@@ -635,6 +659,7 @@ export class RTSGame {
   buildFailureReason(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
     if (this.winner !== null || this.draw) return '戰局已結束，不能再建造。'
     if (type === 'hq') return '主城不能在遊戲中建造。'
+    if (type === 'windfarm' && !this.hasTech(team, 'renewables')) return '需要先研發「再生能源」才能建造風力發電站。'
     if (this.era[team] < BUILDING[type].era) return `需要進入${ERAS[BUILDING[type].era]}才能建造${BUILDING_NAMES[type]}。`
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return '建造位置超出地圖範圍。'
     if (type === 'dock' ? coastDistance(this.mapId,x,y)>60 : !isLandAt(this.mapId,x,y)||coastDistance(this.mapId,x,y)<45) return type==='dock'?'港口必須建在海岸邊。':'建築必須建在離海岸至少 45 單位的陸地上。'
@@ -783,6 +808,7 @@ export class RTSGame {
       else if(blockedByBuilding(next))next=start
     }
     u.x=next.x;u.y=next.y
+    if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     return d-step<=gap+.05
   }
@@ -798,7 +824,13 @@ export class RTSGame {
     const buildingDefense = 'queue' in target && this.hasTech(target.team, 'fortress') ? .85 : 1
     const infantryDefense = !('queue' in target) && target.type === 'infantry' && this.factions[target.team] === 'jianguo' && this.hasTech(target.team, 'ironwall') ? .8 : 1
     const dealt=Math.max(1,Math.round(amount*bonus*techBonus*buildingDefense*infantryDefense))
+    const previousHp=target.hp
     target.hp-=dealt
+    if(previousHp>0&&target.hp<=0&&this.hasTech(target.team,'recycling')){
+      const materials='queue'in target?BUILDING[target.type].cost:UNIT[target.type].cost
+      const recovered=(Object.keys(materials) as Resource[]).filter(resource=>resource!=='food').reduce((sum,resource)=>{const amount=Math.floor(materials[resource]*.2);this.wallets[target.team][resource]+=amount;return sum+amount},0)
+      if(recovered>0)this.events.push({type:'recycle',x:target.x,y:target.y,team:target.team,message:`戰場回收：${recovered} 單位材料已返還`})
+    }
     this.effects.push({x:target.x,y:target.y,type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'||type==='armoredship'?42:19})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     if(!('queue' in target)&&target.hp<=0)this.effects.push({x:target.x,y:target.y,type:'blast',time:.48,maxTime:.48,color:'#c8c0a6',size:28})
@@ -812,6 +844,7 @@ export class RTSGame {
       case 'advance': this.advance(action.team); break
       case 'build': this.build(action.building, action.x, action.y, action.team, action.ids); break
       case 'research': this.research(action.tech, action.team); break
+      case 'trade': this.trade(action.deal, action.team); break
       case 'surrender': this.surrender(action.team); break
     }
   }
@@ -832,13 +865,14 @@ export class RTSGame {
     if(this.winner!==null||this.draw)return
     dt=Math.min(dt,.1);this.tick++;this.time+=dt;this.rebuildUnitBuckets()
     for(const b of this.fairOrder(this.buildings)){
-      if(b.progress<1){const builders=this.units.filter(unit=>unit.buildingId===b.id&&unit.hp>0&&unit.embarkedOn===null);const working=builders.filter(unit=>D(unit,b)<=BUILDING[b.type].radius+30).length;if(working)b.progress=Math.min(1,b.progress+dt*working/BUILDING[b.type].buildTime);if(b.progress>=1)for(const unit of builders)delete unit.buildingId;continue}
+      if(b.progress<1){const builders=this.units.filter(unit=>unit.buildingId===b.id&&unit.hp>0&&unit.embarkedOn===null);const workingBuilders=builders.filter(unit=>D(unit,b)<=BUILDING[b.type].radius+30);if(workingBuilders.length)b.progress=Math.min(1,b.progress+dt*workingBuilders.length/BUILDING[b.type].buildTime);for(const worker of workingBuilders)if(this.tick%20===worker.id%20)this.events.push({type:'work',x:worker.x,y:worker.y,team:worker.team,workKind:'build'});if(b.progress>=1)for(const unit of builders)delete unit.buildingId;continue}
       if(b.queue.length){const q=b.queue[0];q.remaining-=dt;if(q.remaining<=0){const sea=UNIT[q.type].domain==='sea';const direction=b.x<WORLD.width/2?1:-1;const spawnX=b.x+direction*60;const spawn=sea?coastalPoint(this.mapId,{x:spawnX,y:b.y},'sea',92):{x:spawnX,y:b.y+65};const u=this.spawnUnit(b.team,q.type,spawn.x,spawn.y);if(b.rallyPoint)u.target=UNIT[q.type].domain==='sea'?coastalPoint(this.mapId,b.rallyPoint,'sea',45):UNIT[q.type].domain==='land'?groundPoint(this.mapId,b.rallyPoint,40):{...b.rallyPoint};if(this.aiTeams.includes(b.team)&&q.type!=='worker'&&q.type!=='transport'&&this.aiShouldAssault(b.team)){const hq=this.buildings.filter(v=>v.type==='hq'&&!this.isAlly(v.team,b.team)).sort((a,c)=>D(a,u)-D(c,u))[0];if(hq){u.targetId=hq.id;u.target=null}}b.queue.shift();this.emit('train',b.x,b.y,b.team)}}
       if(b.type==='tower'){const enemy=this.units.find(u=>u.embarkedOn===null&&!this.isAlly(u.team,b.team)&&D(u,b)<210);if(enemy&&this.tick%25===0)this.damage(enemy,18,'tower',b.team)}
     }
     const livingBuildingIds=new Set(this.buildings.filter(b=>b.hp>0&&b.progress>=1).map(b=>b.id))
     for(const node of this.nodes)if(node.regrowthRate&&node.sourceBuildingId!==undefined&&livingBuildingIds.has(node.sourceBuildingId))node.amount=Math.min(node.maxAmount,node.amount+node.regrowthRate*dt)
     for(const node of this.nodes)if(node.regrowthRate&&node.type==='wood')node.amount=Math.min(node.maxAmount,node.amount+node.regrowthRate*dt)
+    for(const building of this.buildings)if(building.type==='windfarm'&&building.progress>=1&&building.hp>0)this.wallets[building.team].fuel+=.4*dt
     const buildingTeams=new Map(this.buildings.map(building=>[building.id,building.team]))
     for(const unit of this.units)if(unit.buildingId!==undefined&&(!buildingTeams.has(unit.buildingId)||buildingTeams.get(unit.buildingId)!==unit.team))delete unit.buildingId
     for(const u of this.fairOrder(this.units)){
@@ -869,8 +903,10 @@ export class RTSGame {
         u.carryResource=node.type
         const strategicGather=(node.type==='metal'||node.type==='fuel')?this.faction(u.team).strategicGather:1
         const baseGatherRate=node.type==='metal'||node.type==='fuel'?20:17
-        const amount=Math.min(node.amount,baseGatherRate*dt*this.faction(u.team).gather*strategicGather*(this.hasTech(u.team,'logistics')?1.2:1),50-u.carrying)
+        const miningBonus=this.hasTech(u.team,'deepmining')&&(node.type==='metal'||node.type==='fuel')?1.3:1
+        const amount=Math.min(node.amount,baseGatherRate*dt*this.faction(u.team).gather*strategicGather*(this.hasTech(u.team,'logistics')?1.2:1)*miningBonus,50-u.carrying)
         node.amount-=amount;u.carrying+=amount
+        if(this.tick%20===u.id%20)this.events.push({type:'work',x:u.x,y:u.y,team:u.team,workKind:'gather'})
       }continue}
       if(u.type==='worker'&&u.carrying>0){
         const depot=this.buildings.filter(b=>b.team===u.team&&b.progress>=1&&(b.type==='hq'||b.type==='outpost')).sort((a,b)=>D(u,a)-D(u,b))[0]
@@ -892,7 +928,7 @@ export class RTSGame {
       if(u.guardPoint&&target&&(!this.isVisible(u.team,target)||D(target,u.guardPoint)>Math.max(180,range+100))){u.targetId=null;target=undefined}
       if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0)
         if(this.move(u,target,dt,gap)){
-          if(u.attackTimer<=0){u.attackTimer=stat.cooldown; if(stat.range>50){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785'})}else this.damage(target,stat.damage,u.type,u.team)}
+          if(u.attackTimer<=0){u.attackTimer=stat.cooldown; if(stat.range>50){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785'});this.events.push({type:'shot',x:u.x,y:u.y,team:u.team,unitType:u.type})}else this.damage(target,stat.damage,u.type,u.team)}
         }continue
       }
       if(u.targetId)u.targetId=null
@@ -980,6 +1016,8 @@ export class RTSGame {
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable')){const site=this.landSite({x:hq.x+direction*260,y:hq.y+35},BUILDING.stable.radius+35);this.spawnBuilding(team,'stable',site.x,site.y,true)}
     if(this.era[team]>=1&&ai.length<30&&canSpendWithoutBlockingEra(UNIT.cavalry.cost))this.train('cavalry',team)
     if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='forge')){const site=this.landSite({x:hq.x+direction*270,y:hq.y-205},BUILDING.forge.radius+35);this.spawnBuilding(team,'forge',site.x,site.y,true)}
+    if(this.hasTech(team,'renewables')&&this.buildings.filter(b=>b.team===team&&b.type==='windfarm').length<2){const count=this.buildings.filter(b=>b.team===team&&b.type==='windfarm').length,site=this.landSite({x:hq.x-direction*(300+count*85),y:hq.y-255-count*50},BUILDING.windfarm.radius+35);this.spawnBuilding(team,'windfarm',site.x,site.y,true)}
+    if(this.hasTech(team,'trade')){if(this.wallets[team].metal<80&&this.wallets[team].food>420)this.trade('food-metal',team);if(this.wallets[team].fuel<50&&this.wallets[team].wood>420)this.trade('wood-energy',team)}
     if(this.era[team]===2&&ai.length<35&&canSpendWithoutBlockingEra(UNIT.cannon.cost))this.train('cannon',team)
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='dock')){const dock=coastalPoint(this.mapId,{x:hq.x+direction*55,y:hq.y},'land',0);this.spawnBuilding(team,'dock',dock.x,dock.y,true)}
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)
@@ -1128,6 +1166,7 @@ export function loadReplay(value: unknown): RTSGame | null {
     else if (action.kind === 'advance' || action.kind === 'surrender') actions.push(structuredClone(action))
     else if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
     else if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) actions.push(structuredClone(action))
+    else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food'].includes(action.deal)) actions.push(structuredClone(action))
     else return null
   }
   game.beginReplay(actions, replay.endTick as number, replay.finalHash)

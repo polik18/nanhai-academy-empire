@@ -140,12 +140,20 @@ export class GameAudio {
   play(event: BattleEvent | BattleEvent['type']) {
     const eventType=typeof event==='string'?event:event.type
     const unitType=typeof event==='string'?undefined:event.unitType
+    const workKind=typeof event==='string'?undefined:event.workKind
     const now = performance.now()
-    const minGap = eventType === 'hit' ? 65 : eventType === 'blast' ? 110 : 150
+    const minGap = eventType === 'hit' ? 65 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 210 : eventType === 'shot' ? 100 : 150
     if (now - (this.last[eventType] ?? 0) < minGap) return
     this.last[eventType] = now
     const variation = this.soundVariation++ % 4
-    if (eventType === 'hit' && unitType==='cavalry') { this.impactNoise(.11,.16,230);this.tone([125,140,150,165][variation],.1,'triangle',.18,0,.55);this.tone([185,205,220,245][variation],.12,'triangle',.1,.12,.5);this.tone(520,.035,'square',.045,.04,.55) }
+    if(eventType==='work'&&workKind==='build'){this.impactNoise(.065,.11,1650);this.tone([185,210,235,260][variation],.085,'triangle',.12,0,.52);this.tone([740,880,990,1120][variation],.045,'square',.035,.025,.35)}
+    else if(eventType==='work'){this.impactNoise(.055,.075,980);this.tone([245,275,305,340][variation],.07,'triangle',.1,0,.48);this.tone([520,590,660,720][variation],.035,'sine',.03,.025,.62)}
+    else if(eventType==='hoof'){for(let i=0;i<3;i++){this.impactNoise(.045,.095,180+i*18,i*.09);this.tone([92,102,110,122][(variation+i)%4],.07,'triangle',.12,i*.09,.58)}}
+    else if(eventType==='shot'&&unitType==='archer'){this.impactNoise(.07,.065,2300);this.tone([880,990,1100,1240][variation],.11,'triangle',.07,0,.28);this.tone(300,.045,'sine',.03,.035,.72)}
+    else if(eventType==='shot'&&(unitType==='cannon'||unitType==='warship'||unitType==='gunboat'||unitType==='fastboat'||unitType==='destroyer'||unitType==='armoredship')){this.impactNoise(.14,.14,420);this.tone([84,92,98,108][variation],.22,'sawtooth',.13,0,.34)}
+    else if(eventType==='shot'){this.impactNoise(.095,.07,730);this.tone([150,165,180,198][variation],.13,'sawtooth',.07,0,.3)}
+    else if(eventType==='recycle'){this.tone(392,.12,'triangle',.07);this.tone(587,.18,'sine',.05,.11,.9)}
+    else if (eventType === 'hit' && unitType==='cavalry') { this.impactNoise(.11,.16,230);this.tone([125,140,150,165][variation],.1,'triangle',.18,0,.55);this.tone([185,205,220,245][variation],.12,'triangle',.1,.12,.5);this.tone(520,.035,'square',.045,.04,.55) }
     else if(eventType==='hit'&&unitType==='archer'){this.impactNoise(.095,.1,1500);this.tone([660,740,820,920][variation],.1,'triangle',.09,0,.3);this.tone(180,.045,'square',.035,.07,.4)}
     else if(eventType==='hit'){this.impactNoise(.075,.14,1900);this.tone([520,590,650,720][variation],.075,'square',.075,0,.7);this.tone([210,245,270,300][variation],.11,'triangle',.12,.015,.45);this.tone(1050,.028,'sine',.04,.025,.85)}
     else if (eventType === 'blast') { this.impactNoise(.24,.19,310,.02);this.tone([110,123,130,146][variation],.36,'sawtooth',.19,0,.38); this.tone([55,62,65,73][variation],.46,'triangle',.13,.02,.65) }

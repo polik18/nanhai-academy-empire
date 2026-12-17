@@ -21,6 +21,11 @@ async function waitForUrl(url) {
 async function waitFor(page, expression, message) {
   await page.waitForFunction(expression, undefined, { timeout: 15000 }).catch(() => { throw new Error(message) })
 }
+async function joinRoomFromUi(page, code) {
+  await page.locator('#join-room-open').click()
+  await page.locator('#room-code').fill(code)
+  await page.locator('#join-room').click()
+}
 
 const signalPort = await freePort()
 const webPort = await freePort()
@@ -141,9 +146,15 @@ try {
   await eightPages[0].locator('#map-choice').selectOption('lowland')
   await eightPages[0].locator('#create-room').click()
   await waitFor(eightPages[0],()=>document.querySelector('#network-status')?.textContent?.includes('房間代碼：'),'eight-seat game room was not created')
-  const eightRoom=(await eightPages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
+  const eightRoom=(await eightPages[0].locator('#room-share-code').textContent())
   assert.ok(eightRoom,'eight-seat UI did not show a room code')
-  for(let i=1;i<8;i++){await eightPages[i].locator('#room-code').fill(eightRoom);await eightPages[i].locator('#join-room').click()}
+  assert.equal(await eightPages[0].locator('#join-room-panel').isVisible(),false,'join code should stay hidden until the player chooses Join')
+  assert.equal(await eightPages[0].locator('#room-share-code').isVisible(),true,'created room code should be prominently visible')
+  assert.equal(await eightPages[0].locator('#copy-room-code').isVisible(),true,'created room should offer a copy button')
+  await eightPages[0].evaluate(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedRoomCode=text}}}))
+  await eightPages[0].locator('#copy-room-code').click()
+  assert.equal(await eightPages[0].evaluate(() => window.__copiedRoomCode),eightRoom,'copy button should put the exact room code on the clipboard')
+  for(let i=1;i<8;i++)await joinRoomFromUi(eightPages[i],eightRoom)
   await waitFor(eightPages[0],()=>document.querySelector('#network-status')?.textContent?.includes('真人 8/8'),'seven game guests did not connect')
   await waitFor(eightPages[0],()=>{const rows=[...document.querySelectorAll('#room-roster [data-seat]')];return rows.length===8&&rows.filter(row=>row.classList.contains('connected')).length===8&&rows.some(row=>row.textContent?.includes(' ms'))},'eight-seat lobby did not show connected seats and measured latency')
   await Promise.all(eightPages.map(page=>page.locator('#ready-online').waitFor({state:'visible'})))
@@ -190,13 +201,12 @@ try {
   await gamePages[0].locator('#map-choice').selectOption('lowland')
   await gamePages[0].locator('#create-room').click()
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'game UI host room was not created')
-  const roomCode = (await gamePages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
+  const roomCode = (await gamePages[0].locator('#room-share-code').textContent())
   assert.ok(roomCode, 'game UI did not show a room code')
   for (let i = 1; i < 4; i++) {
     if (i === 1) await gamePages[i].locator('[data-faction="guoyu"]').click()
     if (i === 2) await gamePages[i].locator('[data-faction="shiyou"]').click()
-    await gamePages[i].locator('#room-code').fill(roomCode)
-    await gamePages[i].locator('#join-room').click()
+    await joinRoomFromUi(gamePages[i],roomCode)
   }
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人 4/4'), 'three game UI guests did not connect')
   await waitFor(gamePages[0], () => { const rows=[...document.querySelectorAll('#room-roster [data-seat]')]; return rows.length===4&&rows.filter(row=>row.classList.contains('connected')).length===4 }, 'four-seat roster did not show all connected players')
@@ -236,8 +246,7 @@ try {
   rejoinPage.on('pageerror', error => { throw error })
   await rejoinPage.goto('http://127.0.0.1:' + webPort + '/')
   await rejoinPage.locator('[data-faction="shiyou"]').click()
-  await rejoinPage.locator('#room-code').fill(roomCode)
-  await rejoinPage.locator('#join-room').click()
+  await joinRoomFromUi(rejoinPage,roomCode)
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已透過 RTCDataChannel 連線'), 'returning player did not reclaim the open seat')
   await rejoinPage.locator('#top-hud').waitFor({ state: 'visible' })
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
