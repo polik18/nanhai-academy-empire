@@ -297,6 +297,23 @@ test('建築工人會走到工地並投入施工，多人施工較快且忙碌�
   assert.ok(single.g.selected.has(firstWorker.id),'建築完成後原先選取的拓荒者仍應保持選取')
 })
 
+test('工人重疊時點選距離最近者，避免誤選正在施工的工人',()=>{
+  const game=new RTSGame('jianguo')
+  const workers=game.units.filter(unit=>unit.team===0&&unit.type==='worker').slice(0,2)
+  const [available,busy]=workers
+  available.x=500;available.y=500
+  busy.x=509;busy.y=500
+  busy.buildingId=game.buildings.find(building=>building.team===0).id
+  // Make the busy villager last in array order, as in the old hit-test failure.
+  game.units=game.units.filter(unit=>unit.id!==busy.id)
+  game.units.push(busy)
+  game.select(501,500)
+  assert.deepEqual([...game.selected],[available.id])
+  assert.equal(game.build('house',480,1200,0,[...game.selected]),true)
+  assert.ok(available.buildingId!==undefined,'可用工人應被派去新工地')
+  assert.equal(busy.buildingId!==undefined,true,'已在施工的工人不應被重新派工')
+})
+
 test('訓練佇列保留可顯示的剩餘時間並回報具體資源短缺',()=>{
   const g=new RTSGame('jianguo')
   g.spawnBuilding(0,'barracks',500,400,true)

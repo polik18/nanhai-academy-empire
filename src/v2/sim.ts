@@ -745,13 +745,16 @@ export class RTSGame {
   }
   select(x: number, y: number, add = false, team: Team = 0) {
     if (!add) this.selected.clear()
-    const u = [...this.units].reverse().find(v => v.team === team && v.embarkedOn===null && D(v,{x,y})<24)
+    // Units often overlap while gathering or building. Pick the closest hit,
+    // using draw order only to break ties, instead of whichever unit happens
+    // to be last in the simulation array.
+    const u = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&hit.unit.embarkedOn===null&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
     if (u) { this.selected.add(u.id); return }
     const b = [...this.buildings].reverse().find(v => v.team === team && D(v,{x,y})<BUILDING[v.type].radius+9)
     if (b) this.selected.add(b.id)
   }
   selectSameTypeVisible(x: number, y: number, team: Team, view: { left: number; top: number; right: number; bottom: number }) {
-    const clicked = [...this.units].reverse().find(unit => unit.team === team && unit.embarkedOn === null && D(unit, { x, y }) < 24)
+    const clicked = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&hit.unit.embarkedOn===null&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
     if (!clicked) return 0
     const ids = this.units.filter(unit => unit.team === team && unit.type === clicked.type && unit.embarkedOn === null && unit.x >= view.left && unit.x <= view.right && unit.y >= view.top && unit.y <= view.bottom && this.isVisible(team, unit)).map(unit => unit.id)
     this.selected = new Set(ids)
