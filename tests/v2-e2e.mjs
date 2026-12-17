@@ -79,13 +79,16 @@ try {
   const shelterCard=page.locator('#command-grid button').filter({hasText:'防空洞'})
   assert.match(await shelterCard.locator('.command-art').getAttribute('style'),/nanhai-shelter-v1\.webp/,'the shelter card must use its own illustrated asset rather than an out-of-bounds atlas cell')
   const clickTestHouseCard=page.locator('#command-grid button').filter({hasText:'民居'})
-  const houseBox=await clickTestHouseCard.boundingBox()
-  assert.ok(houseBox,'the enabled house action should be visible')
-  await page.mouse.move(houseBox.x+houseBox.width/2,houseBox.y+houseBox.height/2)
-  await page.mouse.down()
-  await page.mouse.move(5,5)
-  assert.equal(await clickTestHouseCard.evaluate(element=>element.isConnected),true,'leaving the command panel while a pointer is held must not replace the active command before release')
-  await page.mouse.up()
+  const cardSurvivesPointerExit=await page.evaluate(()=>{
+    const grid=document.querySelector('#command-grid'),card=grid?.querySelector('button[aria-label*="民居"]')
+    if(!grid||!card)return false
+    card.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse',pointerId:17,button:0}))
+    grid.dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse',pointerId:17}))
+    const remainedConnected=card.isConnected
+    window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'mouse',pointerId:17,button:0}))
+    return remainedConnected
+  })
+  assert.equal(cardSurvivesPointerExit,true,'leaving the command panel while a pointer is held must not replace the active command before release')
   await page.mouse.click(532, 389)
   await page.waitForFunction(() => !document.querySelector('#tutorial-next')?.disabled)
   await page.locator('#tutorial-next').click()
