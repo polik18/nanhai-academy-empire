@@ -54,6 +54,7 @@ try {
   await host.locator('#create-room').click()
   await host.waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'))
   const code = (await host.locator('#network-status').textContent()).match(/[A-HJ-NP-Z2-9]{6}/)[0]
+  await guest.locator('#join-room-open').click()
   await guest.locator('#room-code').fill(code)
   await guest.locator('#join-room').click()
   await Promise.all([host, guest].map(page => page.locator('#ready-online').waitFor({ state: 'visible' })))
