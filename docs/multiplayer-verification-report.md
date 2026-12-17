@@ -32,6 +32,12 @@ Date: 2026-12-17
 - Local two-browser integration E2E created a real WebRTC room, observed host deltas, deliberately requested resynchronization, and verified that the guest received a full checkpoint. One recorded smoke captured 148 bytes of deltas versus a 2,362-byte initial checkpoint; this is an example match snapshot, not a universal compression ratio. Pages CI runs the same regression.
 - This reduces normal snapshot traffic and verifies application-level recovery. WebRTC's ordered reliable channel still handles packet retransmission; the test does not establish multi-hour stability, severe packet-loss tolerance, or TURN connectivity.
 
+## Local P2P continuity soak
+
+- Command: `P2P_LOCAL_SOAK_MINUTES=2 npm run test:v2-p2p-soak-e2e`.
+- PASS, local Chromium host and guest joined through the local signaling process; eight consecutive 15-second checks passed. The guest DataChannel stayed open and a fresh host checkpoint arrived in every interval; no ICE recovery was needed.
+- Scope: both browser contexts share one computer and network. This catches local app/channel stalls but does not verify external NAT paths, packet-loss tolerance, TURN, multi-hour reliability, or separate ISP connectivity. The cross-network 120-minute soak remains outstanding on the current code revision.
+
 ## Optional server-authoritative experiment (not the public game mode)
 
 - Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`.

@@ -25,7 +25,8 @@
     "authority": "node server/authority.mjs",
     "signal": "node server/signaling.mjs",
     "signal:worker:dev": "wrangler dev --config server/signal-worker/wrangler.toml --ip 127.0.0.1 --port 8790",
-    "signal:worker:deploy": "wrangler deploy --config server/signal-worker/wrangler.toml"
+    "signal:worker:deploy": "wrangler deploy --config server/signal-worker/wrangler.toml",
+    "test:v2-p2p-soak-e2e": "node tests/v2-p2p-soak-e2e.mjs"
   },
   "dependencies": {
     "werift": "^0.29.4",
