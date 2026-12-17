@@ -41,6 +41,8 @@ try {
   await page.locator('#tutorial-title').filter({ hasText: '選取拓荒者' }).waitFor()
   assert.equal(await page.locator('.faction-choice').evaluateAll(choices => choices.some(choice => /俊朗少年將領|優雅女將|童趣小隊長/.test(choice.textContent || ''))), false, 'faction selection should show portraits without role descriptor text')
   await page.locator('#top-hud').waitFor({ state: 'visible' })
+  assert.equal(await page.locator('#resource-hud svg').count(), 0, 'resource cards should use illustrated art rather than geometric SVG pictograms')
+  assert.match(await page.locator('#resource-hud .resource-art').first().getAttribute('style'), /nanhai-resource-atlas-v1/, 'resource cards should load the illustrated resource atlas')
   assert.equal(await page.locator('#tutorial-next').isDisabled(), true, 'tutorial step should require an in-game action')
   await page.locator('[data-tab="train"]').click()
   for (const ship of ['魚雷艇', '鐵甲戰艦']) {
@@ -82,7 +84,28 @@ try {
   await page.waitForFunction(() => ['guoyu', 'jianguo'].every(faction => window.__usedFactionAtlases.has(faction)))
   assert.deepEqual((await page.evaluate(() => [...window.__usedFactionAtlases])).sort(), ['guoyu', 'jianguo'], 'the battlefield should load and draw only the two factions used in this match')
   assert.equal(await page.locator('#world').getAttribute('data-player-name'), '海風指揮官', 'the chosen nickname should be attached to the local player and rendered above the HQ')
+  assert.match(await page.locator('#command-context').textContent(), /拓荒者|選取單位或建築/, 'the bottom command panel should explain the current selection context')
   assert.match(await page.locator('#map-help').textContent(), /右鍵短按下令、拖曳平移.*滑鼠移到畫面邊緣可自動平移/, 'the map should explain how to pan and issue commands')
+  const evolvedAssets = await page.evaluate(async () => {
+    const [{ RTSGame }, { Renderer }] = await Promise.all([import('/src/v2/sim.ts'), import('/src/v2/render.ts')])
+    const used = new Set()
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+      if (image instanceof HTMLImageElement && /modern-v1\.webp/.test(image.currentSrc || image.src)) used.add(image.currentSrc || image.src)
+      return drawImage.call(this, image, ...args)
+    }
+    const match = new RTSGame('jianguo', 'guoyu', false)
+    match.era[0] = 2
+    const canvas = document.createElement('canvas')
+    const evolvedRenderer = new Renderer(canvas)
+    evolvedRenderer.render(match, 1, 0)
+    await Promise.all([evolvedRenderer.modernUnitAtlases.jianguo.decode(), evolvedRenderer.buildingAtlases[2].decode()])
+    evolvedRenderer.render(match, 2, 0)
+    CanvasRenderingContext2D.prototype.drawImage = drawImage
+    return [...used]
+  })
+  assert.ok(evolvedAssets.some(url => url.includes('building-atlas-modern-v1')), 'modern-era buildings should use the evolved illustrated atlas')
+  assert.ok(evolvedAssets.some(url => url.includes('units-atlas-jianguo-modern-v1')), 'modern-era units should use their faction-specific evolved atlas')
   await page.locator('[data-tab="research"]').click()
   const logisticsCard = page.locator('#command-grid button[aria-label^="補給網｜"]')
   await logisticsCard.click()
