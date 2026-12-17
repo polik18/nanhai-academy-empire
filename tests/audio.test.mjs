@@ -5,10 +5,11 @@ import { GameAudio } from '../src/v2/audio.ts'
 test('music playback is requested synchronously with the first user gesture on suspended mobile audio contexts',async()=>{
   const original={Audio:globalThis.Audio,AudioContext:globalThis.AudioContext,fetch:globalThis.fetch}
   const order=[]
+  const gains=[]
   let resumeContext
   class SuspendedAudioContext {
     state='suspended';currentTime=0;sampleRate=8000;destination={}
-    createGain(){return{gain:{value:0},connect(){}}}
+    createGain(){const node={gain:{value:0},connect(){}};gains.push(node.gain);return node}
     resume(){order.push('resume');return new Promise(resolve=>{resumeContext=()=>{this.state='running';order.push('resumed');resolve()}})}
     decodeAudioData(){return Promise.resolve({})}
   }
@@ -27,6 +28,9 @@ test('music playback is requested synchronously with the first user gesture on s
     assert.deepEqual(order,['resume','play'],'the music play request must happen before awaiting the suspended context resume')
     resumeContext()
     await unlock
+    assert.ok(Math.abs(gains[0].value-.68*.82)<1e-9,'default battle effects should be audible at normal device volume')
+    audio.setSfxVolume(.5)
+    assert.equal(gains[0].value,.34,'the SFX volume control should scale the clearer default output')
   }finally{
     globalThis.Audio=original.Audio
     globalThis.AudioContext=original.AudioContext

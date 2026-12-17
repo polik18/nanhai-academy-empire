@@ -205,7 +205,7 @@ function renderLobbyControls(){
   roomRoster.classList.toggle('hidden',!canShow)
   chatDock.classList.toggle('hidden',!online||!roomReady)
   chatDock.classList.toggle('in-match',started)
-  if(!started&&roomReady)document.querySelector('.network-panel')?.append(chatDock)
+  if(lobbyActive)document.getElementById('app')?.append(chatDock)
   if(!online||started)return
   readyButton.textContent=localReady?'取消準備':'準備開戰'
   if(!canShow){status(`已加入房間 ${network.code}，正在建立直連；可先按「準備開戰」`);return}

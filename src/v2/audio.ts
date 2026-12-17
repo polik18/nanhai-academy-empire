@@ -45,7 +45,7 @@ export class GameAudio {
     if (!this.ctx) {
       this.ctx = new AudioContext()
       this.output = this.ctx.createGain()
-      this.output.gain.value = .23 * this.sfxVolume
+      this.output.gain.value = .68 * this.sfxVolume
       this.output.connect(this.ctx.destination)
       this.musicOutput = this.ctx.createGain()
       this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume
@@ -170,10 +170,10 @@ export class GameAudio {
   setSfxVolume(value: number) {
     this.sfxVolume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
     try { localStorage.setItem('nanhai-v2-sfx-volume', String(this.sfxVolume)) } catch {}
-    if (this.output) this.output.gain.value = this.muted ? 0 : .23 * this.sfxVolume
+    if (this.output) this.output.gain.value = this.muted ? 0 : .68 * this.sfxVolume
   }
   get volumes() { return { music: this.musicVolume, sfx: this.sfxVolume } }
-  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted ? 0 : .23 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume; if (this.musicElement) this.musicElement.volume = this.muted ? 0 : this.musicVolume; return this.muted }
+  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted ? 0 : .68 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted ? 0 : this.musicVolume; if (this.musicElement) this.musicElement.volume = this.muted ? 0 : this.musicVolume; return this.muted }
   private tone(freq: number, duration: number, kind: OscillatorType, volume: number, delay = 0, fall = .05) {
     if (!this.ctx || !this.output || this.muted) return
     const at = this.ctx.currentTime + delay
