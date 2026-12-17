@@ -95,8 +95,43 @@ try {
     }
     throw new Error(`P2P peer did not connect before lobby readiness; diagnostics=${JSON.stringify(details)}`)
   })
-  if (networkProfile === 'udp-blocked') assert.equal(ready, false, 'direct P2P unexpectedly connected while all guest UDP egress was blocked')
-  else {
+  if (networkProfile === 'udp-blocked') {
+    if (ready) {
+      const route = await page.evaluate(async () => {
+        const peer = window.__p2pSmoke.peers[0]
+        if (!peer) return null
+        const stats = await peer.getStats()
+        const pair = [...stats.values()]
+          .filter(item => item.type === 'candidate-pair' && item.state === 'succeeded' && item.nominated && item.bytesSent > 0 && item.bytesReceived > 0)
+          .sort((a, b) => (b.bytesSent + b.bytesReceived) - (a.bytesSent + a.bytesReceived))[0]
+        if (!pair) return { connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, pairs: [...stats.values()].filter(item => item.type === 'candidate-pair') }
+        const local = stats.get(pair.localCandidateId), remote = stats.get(pair.remoteCandidateId)
+        return {
+          connectionState: peer.connectionState,
+          iceConnectionState: peer.iceConnectionState,
+          pair: {
+            protocol: pair.protocol,
+            localCandidateType: local?.candidateType,
+            localProtocol: local?.protocol,
+            localTcpType: local?.tcpType,
+            remoteCandidateType: remote?.candidateType,
+            remoteProtocol: remote?.protocol,
+            remoteTcpType: remote?.tcpType,
+            bytesSent: pair.bytesSent,
+            bytesReceived: pair.bytesReceived
+          }
+        }
+      })
+      assert.ok(route?.pair, `lobby became ready without a nominated ICE route: ${JSON.stringify(route)}`)
+      assert.ok(
+        route.pair.protocol === 'tcp' || route.pair.localProtocol === 'tcp' || route.pair.remoteProtocol === 'tcp' || route.pair.localCandidateType === 'relay' || route.pair.remoteCandidateType === 'relay',
+        `UDP-blocked guest connected on a non-TCP, non-relay path; verify the firewall actually blocked UDP: ${JSON.stringify(route)}`
+      )
+      console.log(`UDP-BLOCKED P2P ALTERNATE ROUTE PASS：UDP egress blocked but the game connected over TCP/relay ICE; ${JSON.stringify(route)}`)
+    } else {
+      console.log('UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, and the player was shown the no-TURN network error')
+    }
+  } else {
   await page.locator('#ready-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible', timeout: 360_000 })
 

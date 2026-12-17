@@ -101,3 +101,8 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - PASS, Actions run `49894874494`, room `A7R9SW`: the GitHub guest runner's UDP egress was rejected on `eth0`; TCP WebSocket signaling still reached the room and created an RTC peer, but ICE only gathered a `host` candidate and no game DataChannel opened.
 - The guest UI explicitly reported that WebRTC direct connection failed, the network may restrict UDP/NAT traversal, and this version has no TURN relay. The guest workflow completed successfully only after asserting this exact supported-boundary message; its cleanup removed the temporary firewall rule.
 - This is a controlled UDP-egress-block experiment, not a test of every symmetric/restricted NAT implementation. The current public build cannot carry a match through this path until a TURN service is configured and tested.
+
+## UDP-restricted retest on deployed SHA `349da9e`
+
+- Actions run `50075153324` applied an `iptables` UDP egress rejection, but the guest reached the ready lobby. The prior test treated any lobby readiness as a failure without recording the nominated ICE path, so this result does not yet prove whether ICE-TCP worked or whether the runner firewall failed to block the selected route.
+- `tests/cross-network-p2p-guest.mjs` now inspects the nominated candidate pair. It accepts the alternate path only when ICE reports TCP or a relayed candidate, and fails with full route details if the connected path is non-TCP and non-relay. Rerun on the latest workflow commit before claiming UDP-restricted support.
