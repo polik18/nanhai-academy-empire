@@ -133,6 +133,15 @@ try {
       )
       console.log(`UDP-BLOCKED P2P ALTERNATE ROUTE PASS：UDP egress blocked but the game connected over TCP/relay ICE; ${JSON.stringify(route)}`)
     } else {
+      const failure = await page.evaluate(() => ({
+        status: document.querySelector('#network-status')?.textContent ?? '',
+        peerCount: window.__p2pSmoke.peers.length,
+        openGameChannels: window.__p2pSmoke.channels.filter(channel => channel.label.startsWith('game-') && channel.state === 'open').length
+      }))
+      assert.ok(failure.peerCount > 0, `UDP-blocked test did not create a WebRTC peer: ${JSON.stringify(failure)}`)
+      assert.equal(failure.openGameChannels, 0, `UDP-blocked guest unexpectedly opened a game DataChannel: ${JSON.stringify(failure)}`)
+      assert.match(failure.status, /無法建立 WebRTC 直連/, `UDP-blocked UI should explain the direct-connection failure: ${JSON.stringify(failure)}`)
+      assert.match(failure.status, /此版本未設定 TURN 中繼/, `UDP-blocked UI should explain that no TURN relay is configured: ${JSON.stringify(failure)}`)
       console.log('UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, and the player was shown the no-TURN network error')
     }
   } else {
