@@ -189,7 +189,7 @@ export type BuildingState = Point & { id: number; type: BuildingType; team: Team
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number }
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
-export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'air-raid' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
+export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'air-raid' | 'air-raid-clear' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
   playerNames?: string[]
@@ -217,6 +217,7 @@ export type GameSnapshot = {
   alarmClock?: number
   alarmClearClock?: number
   airRaidActive?: boolean
+  airRaidTeams?: Team[]
   aiEnabled: boolean
   aiTeams: Team[]
   warnings: string[]
@@ -362,6 +363,7 @@ export class RTSGame {
   private alarmClock = 0
   private alarmClearClock = 0
   private airRaidActive = false
+  private airRaidTeams = new Set<Team>()
   private aiEnabled: boolean
   private aiTeams: Team[]
   aiDifficulty: AIDifficulty = 'standard'
@@ -478,6 +480,7 @@ export class RTSGame {
     if(this.alarmClock)state.alarmClock=this.alarmClock
     if(this.alarmClearClock)state.alarmClearClock=this.alarmClearClock
     if(this.airRaidActive)state.airRaidActive=true
+    if(this.airRaidTeams.size)state.airRaidTeams=[...this.airRaidTeams].sort()
     if (this.draw) state.draw = true
     return state
   }
@@ -499,6 +502,7 @@ export class RTSGame {
     state.researchQueue = state.researchQueue?.map((queue, index) => index === team ? queue : null)
     state.eraQueue = state.eraQueue?.map((queue, index) => index === team ? queue : null)
     state.selected = []
+    state.airRaidTeams=state.airRaidTeams?.filter(value=>this.isAlly(team,value))
     state.aiEnabled = false
     state.aiTeams = []
     return { version: 9, hash: hashText(stableStringify(state)), state }
@@ -516,6 +520,7 @@ export class RTSGame {
     if (state.researchQueue !== undefined && (!Array.isArray(state.researchQueue) || state.researchQueue.length !== state.factions.length || state.researchQueue.some(queue => queue !== null && (!queue || !(queue.tech in TECHNOLOGIES) || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (state.eraQueue !== undefined && (!Array.isArray(state.eraQueue) || state.eraQueue.length !== state.factions.length || state.eraQueue.some(queue => queue !== null && (!queue || !Number.isInteger(queue.target) || queue.target < 1 || queue.target > 3 || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
+    if(state.airRaidTeams!==undefined&&(!Array.isArray(state.airRaidTeams)||state.airRaidTeams.some(team=>!Number.isInteger(team)||team<0||team>=state.factions.length)||new Set(state.airRaidTeams).size!==state.airRaidTeams.length))return false
     if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.aiTeams) || !Array.isArray(state.warnings)) return false
     if (state.units.some(unit => !unit || !Number.isInteger(unit.id) || unit.id < 1 || !(unit.type in UNIT) || !Number.isInteger(unit.team) || unit.team < 0 || unit.team >= state.factions.length || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.hp) || !Number.isFinite(unit.maxHp) || !Number.isFinite(unit.carrying) || (unit.embarkedOn !== null && !Number.isInteger(unit.embarkedOn)) || (unit.boardTargetId !== null && !Number.isInteger(unit.boardTargetId)) || (unit.buildingId !== undefined && !Number.isInteger(unit.buildingId)))) return false
     if (state.units.some(unit => unit.embarkedOn !== null && !state.units.some(ship => ship.id === unit.embarkedOn && ship.type === 'transport' && ship.team === unit.team && ship.embarkedOn === null))) return false
@@ -554,7 +559,7 @@ export class RTSGame {
     this.id = state.id
     this.aiClock = state.aiClock
     this.aiDifficulty = state.aiDifficulty ?? 'standard'
-    this.alarmClock=state.alarmClock??0;this.alarmClearClock=state.alarmClearClock??0;this.airRaidActive=state.airRaidActive??false
+    this.alarmClock=state.alarmClock??0;this.alarmClearClock=state.alarmClearClock??0;this.airRaidActive=state.airRaidActive??false;this.airRaidTeams=new Set(state.airRaidTeams??[])
     this.aiEnabled = state.aiEnabled
     this.aiTeams = [...state.aiTeams]
     this.warnings = new Set(state.warnings)
@@ -1083,8 +1088,8 @@ export class RTSGame {
     const bombers=this.units.filter(unit=>unit.type==='bomber'&&unit.embarkedOn===null&&unit.shelteredIn===undefined)
     const threatenedTeams=this.factions.map((_,i)=>i as Team).filter(team=>bombers.some(bomber=>!this.isAlly(team,bomber.team)&&(this.buildings.some(building=>building.team===team&&D(building,bomber)<520)||this.units.some(unit=>unit.team===team&&unit.type==='worker'&&unit.shelteredIn===undefined&&D(unit,bomber)<520))))
     const threatened=threatenedTeams.length>0
-    if(threatened){this.alarmClearClock=0;this.alarmClock+=dt;if(!this.airRaidActive||this.alarmClock>=18){this.airRaidActive=true;this.alarmClock=0;for(const team of threatenedTeams)this.events.push({type:'air-raid',team,message:'空襲警報：附近有敵機威脅，請疏散人員！'})}}
-    else if(this.airRaidActive){this.alarmClearClock+=dt;if(this.alarmClearClock>=5){this.airRaidActive=false;this.alarmClock=0;this.alarmClearClock=0}}
+    if(threatened){this.alarmClearClock=0;this.airRaidActive=true;this.alarmClock+=dt;for(const team of threatenedTeams)if(!this.airRaidTeams.has(team)){this.airRaidTeams.add(team);this.events.push({type:'air-raid',team,message:'空襲警報：附近有敵機威脅，請疏散人員！'})}}
+    else if(this.airRaidActive){this.alarmClearClock+=dt;if(this.alarmClearClock>=5){for(const team of this.airRaidTeams)this.events.push({type:'air-raid-clear',team,message:'空襲警報解除'});this.airRaidTeams.clear();this.airRaidActive=false;this.alarmClock=0;this.alarmClearClock=0}}
     if(this.aiEnabled){this.aiClock+=dt;if(this.aiClock>=(this.aiDifficulty==='easy'?10:this.aiDifficulty==='hard'?2:4)){this.aiClock=0;for(const team of this.fairOrder(this.aiTeams))this.aiTurn(team)}}
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }

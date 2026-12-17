@@ -5,6 +5,7 @@ const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
 const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.png',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.png',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.png',import.meta.url).href}
+const AA_VEHICLE_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-aa-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-aa-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-aa-shiyou-v1.webp',import.meta.url).href}
 const MODERN_UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
 
 export class Renderer {
@@ -39,6 +40,7 @@ export class Renderer {
   private landscapeAtlas=new Image()
   private resourceAtlas=new Image()
   private terrainTiles:{sea:HTMLCanvasElement;land:HTMLCanvasElement}|null=null
+  private aaVehicleImages:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private unitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private modernUnitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private fogCanvas:HTMLCanvasElement
@@ -258,7 +260,7 @@ export class Renderer {
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number){
-    if(u.type==='aa-vehicle')return false
+    if(u.type==='aa-vehicle'){const image=this.aaVehicleImages[faction];if(!image.src)image.src=AA_VEHICLE_URL[faction];if(!image.complete||image.naturalWidth===0)return false;const c=this.ctx;c.save();c.globalAlpha=.24;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.48,r*1.28,r*.44,0,0,Math.PI*2);c.fill();c.restore();c.save();c.translate(x,y+bob-attackLift);c.drawImage(image,-r*2.15,-r*1.72,r*4.3,r*3.44);c.restore();return true}
     const image=era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
     if(!image.src)image.src=era>=2?MODERN_UNIT_ATLAS_URL[faction]:UNIT_ATLAS_URL[faction]
     if(!image.complete||image.naturalWidth<4)return false

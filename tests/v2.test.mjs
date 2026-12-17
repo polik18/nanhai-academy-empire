@@ -1154,4 +1154,21 @@ test('防空洞不保護地面部隊攻擊，敵轟炸機靠近會觸發警報',
   game.units.push(bomber)
   game.update(.05)
   assert.ok(game.drainEvents().some(event => event.type === 'air-raid' && event.team === 0))
+  assert.deepEqual(game.checkpointFor(0).state.airRaidTeams,[0],'警報狀態要同步給受威脅玩家，不洩漏其他席位')
+  game.units=game.units.filter(unit=>unit.id!==bomber.id)
+  for(let i=0;i<101;i++)game.update(.05)
+  assert.ok(game.drainEvents().some(event=>event.type==='air-raid-clear'&&event.team===0),'威脅消失五秒後應解除警報')
+})
+
+test('困難 AI 遭遇敵空軍會以公平費用生產防空砲車', () => {
+  const game = new RTSGame('jianguo', 'guoyu', true, 2, [1], undefined, 'strait', 'hard')
+  game.era[1] = 2
+  game.wallets[1] = { food: 2000, wood: 2000, stone: 2000, metal: 2000, fuel: 1000 }
+  const forge = { ...game.buildings.find(building => building.team === 1 && building.type === 'range'), id: 9998, type: 'forge', progress: 1, queue: [] }
+  game.buildings.push(forge)
+  const base = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+  game.units.push({ ...base, id: 9999, type: 'bomber', x: forge.x + 120, y: forge.y, hp: 230, maxHp: 230 })
+  game.aiTurn(1)
+  assert.ok(forge.queue.some(item => item.type === 'aa-vehicle'))
+  assert.equal(game.wallets[1].metal < 2000, true, 'AI 必須支付正常單位費用')
 })
