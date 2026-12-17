@@ -24,6 +24,11 @@ async function waitFor(page, expression, message) {
     throw new Error(`${message}; diagnostics=${JSON.stringify(details)}`)
   })
 }
+async function clickLiveCommand(page, text) {
+  const button=page.locator('#command-grid button').filter({hasText:text}).first()
+  await button.waitFor({state:'visible'})
+  await button.evaluate(element=>element.click())
+}
 async function joinRoomFromUi(page, code) {
   await page.locator('#join-room-open').click()
   await page.locator('#room-code').fill(code)
@@ -197,7 +202,7 @@ try {
   await eightPages[0].mouse.click(worldBox.x+worldBox.width*.6,worldBox.y+worldBox.height*.6,{button:'right'})
   await waitFor(eightPages[0],()=>document.querySelector('#selection-detail')?.textContent?.includes('守衛中'),'P2P guard order was not applied to the selected force')
   await eightPages[7].locator('[data-tab="train"]').click()
-  await eightPages[7].locator('#command-grid button').filter({hasText:'步兵'}).click()
+  await clickLiveCommand(eightPages[7], '步兵')
   await waitFor(eightPages[7],()=>Number(document.querySelector('#resource-hud .food strong')?.textContent)<420,'eighth-seat training order did not reach the host simulation')
   assert.equal(await eightPages[7].locator('#resource-hud .food strong').textContent(),'365','eighth seat resource change was not reflected')
   assert.equal(await eightPages[0].locator('#resource-hud .food strong').textContent(),'420','eighth seat action changed the host wallet')
@@ -255,14 +260,14 @@ try {
     return badge && !badge.classList.contains('hidden') && /p\d+ \d+ ms/.test(badge.textContent)
   }, 'RTCDataChannel latency was not shown in the in-game HUD')))
   await gamePages[1].locator('[data-tab="research"]').click()
-  await gamePages[1].locator('#command-grid button').filter({ hasText: '補給網' }).click()
+  await clickLiveCommand(gamePages[1], '補給網')
   await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '已開始研發：補給網', 'guest did not receive confirmation that research started')
   await waitFor(gamePages[1], () => [...document.querySelectorAll('#command-grid button')].some(button => button.textContent.includes('補給網') && button.textContent.includes('已研發')), 'guest research action did not reach and refresh from the host simulation')
   const [hostResearchFood, guestResearchFood] = await Promise.all([0, 1].map(i => gamePages[i].locator('#resource-hud .food strong').textContent()))
   assert.equal(hostResearchFood, '420', 'guest research changed the host wallet')
   assert.equal(guestResearchFood, '355', 'guest research cost was not synced from the host')
   await gamePages[1].locator('[data-tab="train"]').click()
-  await gamePages[1].locator('#command-grid button').filter({ hasText: '步兵' }).click()
+  await clickLiveCommand(gamePages[1], '步兵')
   await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '步兵已加入訓練佇列', 'guest did not receive confirmation that training was accepted')
   await gamePages[0].bringToFront()
   await waitFor(gamePages[1], () => Number(document.querySelector('#resource-hud .food strong')?.textContent) <= 300, 'guest unit training action did not reach and refresh from the host simulation')
