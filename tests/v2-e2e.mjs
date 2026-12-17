@@ -16,10 +16,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
   await page.addInitScript(() => {
     window.__usedFactionAtlases = new Set()
+    window.__archerPoints = []
     const drawImage = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
       const match = image instanceof HTMLImageElement ? image.currentSrc.match(/nanhai-units-atlas-(jianguo|guoyu|shiyou)-v1/) : null
       if (match) window.__usedFactionAtlases.add(match[1])
+      if (match?.[1] === 'guoyu' && args.length === 8 && Math.abs(args[0] - image.naturalWidth / 2) < 1 && args[1] < image.naturalHeight / 4) {
+        const transform=this.getTransform(),scale=devicePixelRatio
+        window.__archerPoints.push({x:transform.e/scale,y:transform.f/scale})
+        if(window.__archerPoints.length>256)window.__archerPoints.shift()
+      }
       return drawImage.call(this, image, ...args)
     }
   })
@@ -190,7 +196,9 @@ try {
   await page.locator('#selection-detail').filter({ hasText: '右鍵地圖設定集合點' }).waitFor()
   await page.mouse.click(700, 500, { button: 'right' })
   await page.locator('#selection-detail').filter({ hasText: '集合點' }).waitFor()
-  await page.mouse.dblclick(715, 402)
+  await page.waitForFunction(() => window.__archerPoints.length > 0)
+  const visibleArcherPoint=await page.evaluate(()=>window.__archerPoints.at(-1))
+  await page.mouse.dblclick(visibleArcherPoint.x,visibleArcherPoint.y)
   await page.locator('#toast').filter({ hasText: '已全選畫面內可見的同兵種' }).waitFor()
   await page.locator('#behavior-controls').waitFor({ state: 'visible' })
   await page.locator('[data-behavior="defense"]').click()
