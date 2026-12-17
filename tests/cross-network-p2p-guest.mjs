@@ -79,7 +79,11 @@ try {
   await page.locator('#join-room-open').click()
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
-  const ready = await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: networkProfile === 'udp-blocked' ? 90_000 : 120_000 }).then(() => true).catch(async () => {
+  const dataChannelReady = await page.waitForFunction(udpBlocked => {
+    const channelOpen = window.__p2pSmoke.channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open')
+    const directConnectionFailed = /無法建立 WebRTC 直連/.test(document.querySelector('#network-status')?.textContent || '')
+    return channelOpen || (udpBlocked && directConnectionFailed)
+  }, networkProfile === 'udp-blocked', { timeout: networkProfile === 'udp-blocked' ? 90_000 : 120_000 }).then(() => page.evaluate(() => window.__p2pSmoke.channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open'))).catch(async () => {
     const details = await page.evaluate(async () => ({
       status: document.querySelector('#network-status')?.textContent,
       peers: window.__p2pSmoke.peers.map(peer => ({ connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState, iceGatheringState: peer.iceGatheringState, signalingState: peer.signalingState, localDescriptionSet: Boolean(peer.localDescription), remoteDescriptionSet: Boolean(peer.remoteDescription) })),
@@ -93,10 +97,10 @@ try {
       console.log(`UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, player was shown the no-TURN network error; ${JSON.stringify(details)}`)
       return false
     }
-    throw new Error(`P2P peer did not connect before lobby readiness; diagnostics=${JSON.stringify(details)}`)
+    throw new Error(`P2P DataChannel did not open before timeout; diagnostics=${JSON.stringify(details)}`)
   })
   if (networkProfile === 'udp-blocked') {
-    if (ready) {
+    if (dataChannelReady) {
       const route = await page.evaluate(async () => {
         const peer = window.__p2pSmoke.peers[0]
         if (!peer) return null
@@ -132,6 +136,7 @@ try {
       console.log('UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, and the player was shown the no-TURN network error')
     }
   } else {
+  await page.locator('#ready-online').waitFor({ state: 'visible' })
   await page.locator('#ready-online').click()
   await page.locator('#top-hud').waitFor({ state: 'visible', timeout: 360_000 })
 

@@ -104,5 +104,5 @@ That recorded run verifies two physical devices using server-authoritative DataC
 
 ## UDP-restricted retest on deployed SHA `349da9e`
 
-- Actions run `50075153324` applied an `iptables` UDP egress rejection, but the guest reached the ready lobby. The prior test treated any lobby readiness as a failure without recording the nominated ICE path, so this result does not yet prove whether ICE-TCP worked or whether the runner firewall failed to block the selected route.
-- `tests/cross-network-p2p-guest.mjs` now inspects the nominated candidate pair. It accepts the alternate path only when ICE reports TCP or a relayed candidate, and fails with full route details if the connected path is non-TCP and non-relay. Rerun on the latest workflow commit before claiming UDP-restricted support.
+- Actions run `50075153324` applied an `iptables` UDP egress rejection, but the guest reached a visible “準備開戰” button. That button is intentionally shown while the P2P connection is still negotiating, so its visibility did not prove a data channel had opened. Run `50076006719` added route inspection but confirmed the measurement error: the lobby looked ready while no nominated ICE candidate pair existed.
+- Commit `e25076f` added nominated ICE route inspection. The follow-up now waits for an open `game-*` RTCDataChannel or the explicit no-TURN error before classifying the UDP-blocked result. Re-run this corrected measurement before claiming UDP-restricted support.
