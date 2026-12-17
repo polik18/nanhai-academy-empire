@@ -76,6 +76,7 @@ try {
     execFileSync('sudo', ['iptables', '-I', 'OUTPUT', '1', '-o', udpBlockedDevice, '-p', 'udp', '-j', 'REJECT'])
     console.log(`UDP egress blocked on guest interface ${udpBlockedDevice}; WebSocket signaling remains on TCP`)
   }
+  await page.locator('#join-room-open').click()
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
   const ready = await page.waitForFunction(() => !document.querySelector('#ready-online')?.classList.contains('hidden'), undefined, { timeout: networkProfile === 'udp-blocked' ? 90_000 : 120_000 }).then(() => true).catch(async () => {
