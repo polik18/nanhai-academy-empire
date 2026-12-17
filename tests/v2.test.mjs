@@ -208,7 +208,7 @@ test('守衛部隊只在守點範圍接敵，擊退後仍守住指定位置', ()
 })
 
 test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
-  assert.deepEqual(ERAS, ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'])
+  assert.deepEqual(ERAS, ['拓荒時代', '工業時代', '現代時代', '新能源時代'])
   assert.equal(UNIT.infantry.domain, 'land')
   assert.equal(UNIT.warship.domain, 'sea')
   assert.equal(UNIT.destroyer.domain, 'sea')

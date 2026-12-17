@@ -2,8 +2,6 @@ import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, U
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
-const unitGlyph:Record<UnitType,string>={worker:'工',infantry:'兵',archer:'弓',cavalry:'騎',cannon:'炮',transport:'運',gunboat:'炮',fastboat:'快',warship:'艦',destroyer:'驅',armoredship:'甲',aircraft:'機',interceptor:'截',bomber:'轟'}
-const buildingGlyph:Record<BuildingType,string>={hq:'主',barracks:'兵',range:'弓',stable:'馬',forge:'鐵',dock:'港',airfield:'機',house:'居',farm:'田',outpost:'哨',tower:'塔',windfarm:'風'}
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
 
@@ -13,7 +11,9 @@ export class Renderer {
   width=0
   height=0
   dpr=1
-  camera={x:0,y:0,zoom:1}
+  camera={x:0,y:0,zoom:1.22}
+  private targetZoom=1.22
+  private zoomAnchor:{screen:Point;world:Point}|null=null
   hover:Point|null=null
   buildGhost:BuildingType|null=null
   drag: {a:Point;b:Point}|null=null
@@ -44,7 +44,8 @@ export class Renderer {
   center(x:number,y:number){this.camera.x=x-this.width/(2*this.camera.zoom);this.camera.y=y-this.height/(2*this.camera.zoom);this.clampCamera()}
   clampCamera(){const maxX=Math.max(0,WORLD.width-this.width/this.camera.zoom),maxY=Math.max(0,WORLD.height-this.height/this.camera.zoom);this.camera.x=clamp(this.camera.x,0,maxX);this.camera.y=clamp(this.camera.y,0,maxY)}
   pan(dx:number,dy:number){this.camera.x+=dx/this.camera.zoom;this.camera.y+=dy/this.camera.zoom;this.clampCamera()}
-  zoomAt(amount:number,x:number,y:number){const p=this.toWorld(x,y);this.camera.zoom=clamp(this.camera.zoom*amount,.65,1.8);this.camera.x=p.x-x/this.camera.zoom;this.camera.y=p.y-y/this.camera.zoom;this.clampCamera()}
+  zoomAt(amount:number,x:number,y:number){const p=this.toWorld(x,y);this.targetZoom=clamp(this.targetZoom*amount,.65,1.9);this.zoomAnchor={screen:{x,y},world:p}}
+  stepCamera(dt:number){const difference=this.targetZoom-this.camera.zoom;if(Math.abs(difference)<.0005){this.camera.zoom=this.targetZoom;this.zoomAnchor=null;return}this.camera.zoom+=(difference)*(1-Math.exp(-13*Math.max(0,dt)));if(this.zoomAnchor){this.camera.x=this.zoomAnchor.world.x-this.zoomAnchor.screen.x/this.camera.zoom;this.camera.y=this.zoomAnchor.world.y-this.zoomAnchor.screen.y/this.camera.zoom}this.clampCamera()}
   toWorld(x:number,y:number){return{x:this.camera.x+x/this.camera.zoom,y:this.camera.y+y/this.camera.zoom}}
   minimapRect(){return{x:22,y:this.height-405,w:224,h:146}}
   minimapClick(x:number,y:number){const r=this.minimapRect();if(x<r.x||x>r.x+r.w||y<r.y||y>r.y+r.h)return false;this.center((x-r.x)/r.w*WORLD.width,(y-r.y)/r.h*WORLD.height);return true}
@@ -64,7 +65,34 @@ export class Renderer {
   }
   private terrain(time:number,mapId:MapId){let cached=this.terrainCache.get(mapId);if(!cached){cached=document.createElement('canvas');cached.width=WORLD.width;cached.height=WORLD.height;const visibleCtx=this.ctx;this.ctx=cached.getContext('2d')!;this.terrainBase(mapId);this.ctx=visibleCtx;this.terrainCache.set(mapId,cached)}this.ctx.drawImage(cached,0,0);const c=this.ctx;c.strokeStyle='#ffffff16';c.lineWidth=2;for(let y=45;y<WORLD.height;y+=52)for(let x=30;x<WORLD.width;x+=120){if(isLandAt(mapId,x,y))continue;c.beginPath();const offset=Math.sin(time*1.2+x*.01+y*.03)*10;c.moveTo(x+offset,y);c.quadraticCurveTo(x+36+offset,y-5,x+67+offset,y);c.stroke()}}
   private territories(game:RTSGame,team:Team){const c=this.ctx;for(const b of game.buildings){if(b.progress<1||!['hq','outpost'].includes(b.type))continue;const r=b.type==='hq'?420:320;c.fillStyle=game.isAlly(b.team,team)?'#87d5d008':'#ef8d7e08';c.strokeStyle=game.isAlly(b.team,team)?'#87d5d025':'#ef8d7e25';c.lineWidth=2;c.beginPath();c.arc(b.x,b.y,r,0,Math.PI*2);c.fill();c.stroke()}}
-  private resources(game:RTSGame){const c=this.ctx;for(const n of game.nodes){if(n.amount<=0&&n.type!=='wood')continue;const col=resourceColor[n.type];c.fillStyle='#182a2880';c.beginPath();c.ellipse(n.x,n.y+12,27,11,0,0,Math.PI*2);c.fill();c.fillStyle=n.amount<=0?'#5a5945':col;c.beginPath();if(n.type==='wood'){c.arc(n.x,n.y,17,0,Math.PI*2)}else if(n.type==='food'){c.ellipse(n.x,n.y,19,14,0,0,Math.PI*2)}else{c.moveTo(n.x,n.y-19);c.lineTo(n.x+20,n.y+10);c.lineTo(n.x-20,n.y+10);c.closePath()}c.fill();c.strokeStyle='#f9ebbe75';c.lineWidth=2;c.stroke();T(c,n.type==='food'?'✿':n.type==='wood'?(n.amount<=0?'♟':'♣'):n.type==='fuel'?'◉':'◆',n.x,n.y,16,'#1a3435');c.fillStyle='#152d31';c.fillRect(n.x-20,n.y+22,40,4);c.fillStyle=col;c.fillRect(n.x-20,n.y+22,40*n.amount/n.maxAmount,4)}}
+  private resources(game:RTSGame){
+    const c=this.ctx
+    for(const n of game.nodes){
+      if(n.amount<=0&&n.type!=='wood')continue
+      const exhausted=n.amount<=0,col=exhausted?'#65645a':resourceColor[n.type]
+      c.fillStyle='#182a2870';c.beginPath();c.ellipse(n.x,n.y+20,28,10,0,0,Math.PI*2);c.fill()
+      c.save();c.translate(n.x,n.y)
+      if(n.type==='wood'){
+        c.fillStyle=exhausted?'#695a45':'#654b32';c.fillRect(-3,2,6,19)
+        if(!exhausted)for(let layer=0;layer<3;layer++){const y=-4-layer*10,w=17-layer*3;c.fillStyle=['#335a3a','#47734a','#608c55'][layer];c.beginPath();c.moveTo(0,y-16);c.lineTo(w,y+5);c.lineTo(-w,y+5);c.closePath();c.fill();c.strokeStyle='#d2df9a55';c.lineWidth=1;c.stroke()}
+        else{c.fillStyle='#866b45';c.beginPath();c.ellipse(0,6,8,5,0,0,Math.PI*2);c.fill()}
+      }else if(n.type==='food'){
+        c.fillStyle='#617a43';c.fillRect(-18,10,36,8)
+        for(let row=0;row<3;row++)for(let stalk=-2;stalk<=2;stalk++){const x=stalk*7+row*2,y=6-row*5;c.strokeStyle=row===1?'#d9ba67':'#9cac59';c.lineWidth=2;c.beginPath();c.moveTo(x,y+6);c.lineTo(x-2,y-4);c.stroke();c.fillStyle='#dfc46f';c.beginPath();c.ellipse(x-2,y-5,2.2,4,-.25,0,Math.PI*2);c.fill()}
+      }else if(n.type==='stone'||n.type==='metal'){
+        const ore=n.type==='metal';c.fillStyle=ore?'#555e60':'#8b9692';c.strokeStyle=ore?'#c2d0c8':'#ded8c3';c.lineWidth=1.5
+        for(const [x,y,rx,ry] of [[-12,5,11,9],[1,1,13,12],[13,7,9,8],[-3,12,12,7]] as Array<[number,number,number,number]>){c.beginPath();c.moveTo(x-rx,y+ry*.35);c.lineTo(x-rx*.62,y-ry*.55);c.lineTo(x+rx*.1,y-ry);c.lineTo(x+rx,y-ry*.1);c.lineTo(x+rx*.63,y+ry*.7);c.closePath();c.fill();c.stroke()}
+        if(ore){c.strokeStyle='#9bd0d9';c.lineWidth=2;c.beginPath();c.moveTo(-9,3);c.lineTo(-3,-1);c.lineTo(0,4);c.lineTo(6,-3);c.stroke();c.strokeStyle='#d2b279';c.beginPath();c.moveTo(7,8);c.lineTo(13,4);c.stroke()}
+      }else{
+        // A clearly shaped oil derrick marks fuel deposits before renewable power is researched.
+        c.strokeStyle='#d3b07c';c.lineWidth=3;c.beginPath();c.moveTo(-12,17);c.lineTo(-2,-17);c.lineTo(9,17);c.moveTo(-8,5);c.lineTo(6,5);c.moveTo(-5,-5);c.lineTo(4,-5);c.moveTo(-14,17);c.lineTo(12,17);c.stroke()
+        c.strokeStyle='#f0d9a8';c.lineWidth=2;c.beginPath();c.moveTo(-2,-17);c.lineTo(13,-21);c.lineTo(17,-16);c.lineTo(6,-12);c.stroke()
+        c.fillStyle='#28383b';c.fillRect(11,-17,5,8);c.fillStyle='#ddaa79';c.beginPath();c.moveTo(13,-8);c.bezierCurveTo(7,-1,9,3,13,3);c.bezierCurveTo(18,3,18,-2,13,-8);c.fill()
+      }
+      c.restore()
+      c.fillStyle='#152d31';c.fillRect(n.x-20,n.y+25,40,5);c.fillStyle=col;c.fillRect(n.x-20,n.y+25,40*clamp(n.amount/n.maxAmount,0,1),5)
+    }
+  }
   private buildingSprite(b:BuildingState,game:RTSGame,team:Team){
     const image=this.buildingAtlas
     if(!image.complete||image.naturalWidth<4)return false
@@ -81,6 +109,8 @@ export class Renderer {
     const label=BUILDING_NAMES[b.type],labelWidth=Math.max(42,c.measureText(label).width+16),labelX=b.x,labelY=b.y+7
     R(c,labelX-labelWidth/2,labelY-9,labelWidth,18,8,'#10212bea');R(c,labelX-labelWidth/2,labelY-9,3,18,2,teamColor)
     T(c,label,labelX+2,labelY,10,'#fff2d5',800);c.restore()
+    this.factionTrim(b,game)
+    if(b.type==='hq')this.hqName(b,game,team,b.y-size*.94)
     if(b.progress<1){c.fillStyle='#111e25ad';c.fillRect(x,y,size,size);T(c,`${Math.floor(b.progress*100)}%`,b.x,b.y,15,'#ffdfa3')}
     this.hpBar(b.x,b.y-size*.94-9,Math.max(size*.64,BUILDING[b.type].radius*1.65),b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-7,y-7,size+14,size+14)}
@@ -88,7 +118,8 @@ export class Renderer {
   }
   private building(b:BuildingState,game:RTSGame,team:Team){
     const c=this.ctx,r=BUILDING[b.type].radius,col=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#e17c6d'
-    if(this.buildingSprite(b,game,team))return
+    const era=game.era[b.team]
+    if(era===0&&this.buildingSprite(b,game,team))return
     c.save();c.translate(b.x,b.y);c.scale(1.12,1.12);c.translate(-b.x,-b.y)
     const polygon=(points:Array<[number,number]>,fill:string,stroke='#f2dfb8')=>{
       c.fillStyle=fill;c.strokeStyle=stroke;c.lineWidth=2;c.beginPath();c.moveTo(points[0][0],points[0][1])
@@ -97,18 +128,18 @@ export class Renderer {
     }
     c.fillStyle='#16252688';c.beginPath();c.ellipse(b.x,b.y+24,r+12,18,0,0,Math.PI*2);c.fill()
     R(c,b.x-r-5,b.y+r*.45,r*2+10,r*.42,5,'#283c3c')
-    R(c,b.x-r,b.y-r*.25,r*2,r*1.05,5,'#766a52')
-    const roof='#40585a'
+    R(c,b.x-r,b.y-r*.25,r*2,r*1.05,5,era===0?'#766a52':era===1?'#6c706d':era===2?'#889590':'#5d7b80')
+    const roof=era===0?'#40585a':era===1?'#4b585c':era===2?'#536e78':'#39777c'
     if(b.type==='hq'){
       R(c,b.x-r*.72,b.y-r*.2,r*1.44,r*.9,3,roof)
-      polygon([[b.x-r*.82,b.y-r*.2],[b.x,b.y-r*.88],[b.x+r*.82,b.y-r*.2]],col)
-      R(c,b.x-r*.27,b.y-r*.83,r*.54,r*.62,3,'#627876')
-      polygon([[b.x-r*.36,b.y-r*.83],[b.x,b.y-r*1.2],[b.x+r*.36,b.y-r*.83]],'#e0c283')
+      if(era<2){polygon([[b.x-r*.82,b.y-r*.2],[b.x,b.y-r*.88],[b.x+r*.82,b.y-r*.2]],col);R(c,b.x-r*.27,b.y-r*.83,r*.54,r*.62,3,'#627876');polygon([[b.x-r*.36,b.y-r*.83],[b.x,b.y-r*1.2],[b.x+r*.36,b.y-r*.83]],'#e0c283')}
+      else{R(c,b.x-r*.82,b.y-r*.72,r*1.64,r*.2,3,col);R(c,b.x-r*.28,b.y-r*.52,r*.56,r*.8,3,era===2?'#52818a':'#38a6a6');R(c,b.x-r*.74,b.y-r*.45,r*.25,r*.56,3,'#70a3a5');R(c,b.x+r*.49,b.y-r*.45,r*.25,r*.56,3,'#70a3a5');R(c,b.x-r*.2,b.y+r*.25,r*.4,r*.42,2,'#243b43')}
       R(c,b.x-r*.12,b.y+r*.25,r*.24,r*.45,2,'#263439')
       for(const side of [-1,1]){R(c,b.x+side*r*.75-r*.17,b.y-r*.52,r*.34,r*.72,3,'#5b706d');polygon([[b.x+side*r*.9,b.y-r*.52],[b.x+side*r*.75,b.y-r*.82],[b.x+side*r*.6,b.y-r*.52]],col)}
     }else if(b.type==='barracks'||b.type==='range'||b.type==='stable'){
       const roofY=b.y-r*.35
-      polygon([[b.x-r*.95,roofY],[b.x,b.y-r*.95],[b.x+r*.95,roofY]],b.type==='stable'?'#805d44':roof)
+      if(era<2)polygon([[b.x-r*.95,roofY],[b.x,b.y-r*.95],[b.x+r*.95,roofY]],b.type==='stable'?'#805d44':roof)
+      else{R(c,b.x-r*.94,b.y-r*.65,r*1.88,r*.32,3,era===3?'#68b6b0':'#b3c1bd');for(const side of [-1,1])R(c,b.x+side*r*.57,b.y-r*.3,r*.12,r*.92,2,'#455c63');R(c,b.x-r*.87,b.y-r*.5,r*1.74,r*.11,2,col)}
       if(b.type==='barracks'){R(c,b.x-r*.2,b.y+r*.18,r*.4,r*.55,2,'#29383a');for(const x of [-.55,.55])R(c,b.x+x*r-r*.11,b.y-r*.05,r*.22,r*.27,2,'#d2bd8c')}
       if(b.type==='range'){c.strokeStyle='#d6b77c';c.lineWidth=3;c.beginPath();c.arc(b.x,b.y-r*.02,r*.28,0,Math.PI*2);c.stroke();c.beginPath();c.arc(b.x,b.y-r*.02,r*.14,0,Math.PI*2);c.stroke()}
       if(b.type==='stable'){R(c,b.x-r*.22,b.y+r*.12,r*.44,r*.6,2,'#392f29');R(c,b.x-r*.79,b.y-r*.05,r*.19,r*.18,2,'#e0c283')}
@@ -126,7 +157,8 @@ export class Renderer {
       R(c,b.x-r*.05,b.y-r*.58,r*.3,r*.38,2,'#27373a')
     }else if(b.type==='house'){
       R(c,b.x-r*.65,b.y-r*.22,r*1.3,r*.95,3,'#a78c62')
-      polygon([[b.x-r*.82,b.y-r*.2],[b.x,b.y-r*.8],[b.x+r*.82,b.y-r*.2]],col)
+      if(era<2)polygon([[b.x-r*.82,b.y-r*.2],[b.x,b.y-r*.8],[b.x+r*.82,b.y-r*.2]],col)
+      else{R(c,b.x-r*.74,b.y-r*.55,r*1.48,r*.22,3,era===3?'#42aeb0':'#697c83');R(c,b.x-r*.48,b.y-r*.19,r*.34,r*.45,2,'#92c9d0');R(c,b.x+r*.12,b.y-r*.19,r*.34,r*.45,2,'#92c9d0')}
       R(c,b.x-r*.14,b.y+r*.22,r*.28,r*.48,2,'#373b34');R(c,b.x-r*.49,b.y+r*.02,r*.19,r*.2,2,'#d2d9c3')
     }else if(b.type==='windfarm'){
       R(c,b.x-r*.18,b.y-r*.1,r*.36,r*.95,3,'#b9c4b5');c.strokeStyle='#e9e4ce';c.lineWidth=5;c.beginPath();c.arc(b.x,b.y-r*.52,r*.13,0,Math.PI*2);c.stroke();const angle=performance.now()*.0012;for(let blade=0;blade<3;blade++){const a=angle+blade*Math.PI*2/3;c.beginPath();c.moveTo(b.x,b.y-r*.52);c.lineTo(b.x+Math.cos(a)*r*.1,b.y-r*.52+Math.sin(a)*r*.1);c.lineTo(b.x+Math.cos(a+.18)*r*.1,b.y-r*.52+Math.sin(a+.18)*r*.1);c.closePath();c.fillStyle='#ede9d5';c.fill()}
@@ -179,13 +211,31 @@ export class Renderer {
       for(const yy of [-.52,-.2,.12])beam(b.x-r*.2,b.y+yy*r,b.x+r*.2,b.y+yy*r,'#d0c6a6',1.3)
       R(c,b.x-r*.08,b.y-r*.7,r*.16,r*.2,2,'#172c35')
     }
+    if(era>=1){
+      // Industrial steel, modern glazing and renewable equipment visibly replace old timberwork.
+      if(era===1){R(c,b.x+r*.42,b.y-r*.95,r*.22,r*.52,3,'#59666a');R(c,b.x+r*.39,b.y-r*1.04,r*.28,r*.1,2,'#c5c4b5');for(const side of [-1,1]){c.fillStyle='#f0cf75';c.fillRect(b.x+side*r*.5-3,b.y+r*.05,6,8)}}
+      if(era===2){c.strokeStyle='#a6d4dd';c.lineWidth=2;c.beginPath();c.moveTo(b.x,b.y-r*.78);c.lineTo(b.x,b.y-r*1.25);c.moveTo(b.x-r*.16,b.y-r*1.1);c.lineTo(b.x+r*.16,b.y-r*1.1);c.stroke();for(let i=-1;i<=1;i++)R(c,b.x+i*r*.34-r*.1,b.y-r*.72,r*.2,r*.08,2,'#5a8090')}
+      if(era===3){R(c,b.x-r*.52,b.y-r*.82,r*.42,r*.1,2,'#1e5962');R(c,b.x+r*.12,b.y-r*.82,r*.42,r*.1,2,'#1e5962');c.strokeStyle='#7af1df';c.lineWidth=2;c.beginPath();c.moveTo(b.x-r*.42,b.y-r*.77);c.lineTo(b.x+r*.42,b.y-r*.77);c.stroke();c.fillStyle='#5af4d988';c.beginPath();c.arc(b.x,b.y-r*1.22,4+Math.sin(performance.now()*.004)*1.5,0,Math.PI*2);c.fill()}
+    }
     c.restore()
-    c.fillStyle='#10232c';c.beginPath();c.arc(b.x+r*.73,b.y+r*.48,Math.max(9,r*.22),0,Math.PI*2);c.fill();c.strokeStyle='#e4c47b';c.lineWidth=1.5;c.stroke()
-    T(c,buildingGlyph[b.type],b.x+r*.73,b.y+r*.48,Math.max(11,r*.28),'#f4e9cc')
     c.restore()
+    this.factionTrim(b,game)
+    if(b.type==='hq')this.hqName(b,game,team,b.y-r*1.38)
     if(b.progress<1){c.fillStyle='#111e25ad';c.fillRect(b.x-r,b.y-r,r*2,r*2);T(c,`${Math.floor(b.progress*100)}%`,b.x,b.y,15,'#ffdfa3')}
     this.hpBar(b.x,b.y-r-28,r*1.65,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(b.x-r-10,b.y-r-28,r*2+20,r*2+40)}
+  }
+  private hqName(b:BuildingState,game:RTSGame,team:Team,y:number){
+    const c=this.ctx,name=game.playerNames[b.team]||`玩家 ${b.team+1}`,color=FACTIONS[game.factions[b.team]].color
+    c.save();c.font='800 12px system-ui,sans-serif';const width=Math.min(180,Math.max(62,c.measureText(name).width+24));R(c,b.x-width/2,y-11,width,22,8,'#07171deF');R(c,b.x-width/2,y-11,4,22,2,color);T(c,name,b.x+2,y,11,'#fff0cf',800);c.restore()
+  }
+  private factionTrim(b:BuildingState,game:RTSGame){
+    const c=this.ctx,faction=game.factions[b.team],color=FACTIONS[faction].color,x=b.x+BUILDING[b.type].radius*.66,y=b.y-BUILDING[b.type].radius*.72
+    c.save();c.strokeStyle='#e4d6af';c.lineWidth=2;c.beginPath();c.moveTo(x,y+17);c.lineTo(x,y-4);c.stroke();c.fillStyle=color;c.beginPath()
+    if(faction==='jianguo'){c.moveTo(x,y-4);c.lineTo(x+15,y);c.lineTo(x+13,y+8);c.lineTo(x,y+6)}
+    else if(faction==='guoyu'){c.moveTo(x,y-4);c.quadraticCurveTo(x+18,y-7,x+13,y+7);c.quadraticCurveTo(x+7,y+10,x,y+6)}
+    else{c.moveTo(x,y-4);c.lineTo(x+14,y-1);c.lineTo(x+11,y+7);c.lineTo(x+5,y+5);c.lineTo(x,y+8)}
+    c.closePath();c.fill();c.restore()
   }
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
@@ -255,7 +305,6 @@ export class Renderer {
       if(swing<-.82){c.globalAlpha=.8;c.fillStyle=u.buildingId!==undefined?'#ffd988':'#d9e59a';for(let chip=0;chip<3;chip++){const drift=(time*29+u.id*7+chip*13)%11;c.beginPath();c.arc(toolX+(chip-1)*4+drift*.3,toolY+4+drift,1.4,0,Math.PI*2);c.fill()}}
       c.restore()
     }
-    c.save();c.fillStyle='#101d24f2';c.beginPath();c.arc(x+r*.78,y-r*.52,Math.max(8,r*.56),0,Math.PI*2);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();T(c,unitGlyph[u.type],x+r*.78,y-r*.52,Math.max(10,r*.67),'#fff4d6',800);c.restore()
     if(hitFlash>0){c.globalAlpha=hitFlash*.65;c.fillStyle='#fff2d5';c.beginPath();c.arc(x,y+bob,r*.72,0,Math.PI*2);c.fill();c.globalAlpha=1}
     if(u.hp<u.maxHp||u.team!==0)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,game.isAlly(u.team,team)?team:(team===0?1:0),team)
     if(game.selected.has(u.id)){c.strokeStyle='#ffe6a4';c.lineWidth=2;c.beginPath();c.ellipse(x,y,r+8,r+5,0,0,Math.PI*2);c.stroke()}
@@ -267,7 +316,7 @@ export class Renderer {
     for(const b of game.buildings)if(game.isAlly(b.team,team)&&b.progress>=1)reveal(b.x,b.y,b.type==='hq'?380:b.type==='outpost'?300:b.type==='tower'?260:160)
     c.globalCompositeOperation='source-over';this.fogGame=game;this.fogTick=game.tick;this.fogTeam=team;this.ctx.drawImage(this.fogCanvas,0,0)
   }
-  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,buildingGlyph[this.buildGhost],x,y,28,'#12333d');c.globalAlpha=1}
+  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800);c.globalAlpha=1}
   private selection(){if(!this.drag)return;const c=this.ctx,a=this.drag.a,b=this.drag.b;c.strokeStyle='#ffe2a0';c.lineWidth=2;c.setLineDash([9,5]);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.setLineDash([])}
   private hoverLabel(game:RTSGame,team:Team){
     if(!this.hover)return

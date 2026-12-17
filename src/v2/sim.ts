@@ -66,7 +66,7 @@ function groundPoint(mapId:MapId,point:Point,margin=40):Point {
 }
 
 export const TRANSPORT_CAPACITY = 4
-export const ERAS = ['開拓紀', '城塞紀', '火器紀', '蒼穹紀'] as const
+export const ERAS = ['拓荒時代', '工業時代', '現代時代', '新能源時代'] as const
 export const FACTIONS: Record<Faction, { name: string; color: string; slogan: string; gather: number; strategicGather: number; armor: number; mobility: number; naval: number }> = {
   jianguo: { name: '健國中學', color: '#60b8e8', slogan: '重裝防線 · 建築與部隊護甲 +2%', gather: 1, strategicGather: 1, armor: 1.02, mobility: 1, naval: 1 },
   guoyu: { name: '國語時小', color: '#e6b16b', slogan: '機動擴張 · 部隊移動速度 +2%', gather: 1, strategicGather: 1, armor: 1, mobility: 1.02, naval: 1 },
@@ -151,6 +151,7 @@ export type Projectile = Point & { targetId: number; fromTeam: Team; damage: num
 export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; unitType?: UnitType | 'tower'; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
+  playerNames?: string[]
   alliances: number[]
   mapId: MapId
   technologies: TechId[][]
@@ -289,6 +290,7 @@ function hashText(value: string): string {
 
 export class RTSGame {
   factions: Faction[]
+  playerNames: string[]
   alliances: number[]
   mapId: MapId
   technologies: TechId[][]
@@ -332,6 +334,7 @@ export class RTSGame {
     const count = Math.max(2, Math.min(8, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.mapId = mapId in MAPS ? mapId : 'strait'
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
+    this.playerNames = Array.from({ length: count }, (_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
     this.era = Array.from({ length: count }, () => 0)
     this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 200, fuel: 0 }))
@@ -408,7 +411,7 @@ export class RTSGame {
   }
   private snapshotState(): GameSnapshot {
     const state: GameSnapshot = {
-      factions: [...this.factions], alliances: [...this.alliances], mapId: this.mapId, technologies: structuredClone(this.technologies), era: [...this.era], wallets: structuredClone(this.wallets),
+      factions: [...this.factions], playerNames: [...this.playerNames], alliances: [...this.alliances], mapId: this.mapId, technologies: structuredClone(this.technologies), era: [...this.era], wallets: structuredClone(this.wallets),
       units: structuredClone(this.units), buildings: structuredClone(this.buildings), nodes: structuredClone(this.nodes),
       effects: structuredClone(this.effects), projectiles: structuredClone(this.projectiles), events: structuredClone(this.events),
       selected: [...this.selected].sort((a, b) => a - b), tick: this.tick, time: this.time, winner: this.winner,
@@ -443,6 +446,7 @@ export class RTSGame {
     if (checkpoint.version !== 9 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
     if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 8 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
+    if (state.playerNames !== undefined && (!Array.isArray(state.playerNames) || state.playerNames.length !== state.factions.length || state.playerNames.some(name => typeof name !== 'string' || name.length > 16))) return false
     if (typeof state.mapId !== 'string' || !(state.mapId in MAPS)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
     if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !(tech in TECHNOLOGIES)))) return false
@@ -458,6 +462,7 @@ export class RTSGame {
     if (hashText(stableStringify(state)) !== checkpoint.hash) return false
 
     this.factions = [...state.factions]
+    this.playerNames = state.playerNames ? [...state.playerNames] : this.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
     this.alliances = [...state.alliances]
     this.mapId = state.mapId
     this.technologies = structuredClone(state.technologies)
@@ -559,6 +564,14 @@ export class RTSGame {
       building.maxHp = BUILDING[building.type].hp * this.faction(team).armor
       building.hp = building.maxHp
     }
+    return true
+  }
+  setPlayerName(team: Team, name: string) {
+    if (this.tick !== 0 || team < 0 || team >= this.playerNames.length || typeof name !== 'string') return false
+    const clean = name.trim().replace(/[<>]/g, '').slice(0, 16) || `玩家 ${team + 1}`
+    this.playerNames[team] = clean
+    this.replayStart = this.checkpoint()
+    this.replayActions = []
     return true
   }
   /** Stable digest for replay checkpoints and future peer desync diagnostics. */
@@ -897,7 +910,7 @@ export class RTSGame {
         continue
       }
       if(u.type==='worker'&&this.nodes.some(n=>n.id===u.harvestId&&n.type==='fuel'&&n.amount>0&&this.era[u.team]<2)){
-        this.alertOnce('fuel-locked','燃料須進入火器紀後才能採集');u.harvestId=null;continue
+        this.alertOnce('fuel-locked','燃料須進入現代時代後才能採集');u.harvestId=null;continue
       }
       if(node){if(u.type==='worker'&&this.move(u,node,dt,31)){
         u.carryResource=node.type

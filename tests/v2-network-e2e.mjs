@@ -163,8 +163,9 @@ try {
   await eightPages[0].evaluate(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedRoomCode=text}}}))
   await eightPages[0].locator('#copy-room-code').click()
   assert.equal(await eightPages[0].evaluate(() => window.__copiedRoomCode),eightRoom,'copy button should put the exact room code on the clipboard')
-  for(let i=1;i<8;i++)await joinRoomFromUi(eightPages[i],eightRoom)
+  for(let i=1;i<8;i++){await eightPages[i].locator('#player-nickname').fill(`南海玩家${i+1}`);await joinRoomFromUi(eightPages[i],eightRoom)}
   await waitFor(eightPages[0],()=>document.querySelector('#network-status')?.textContent?.includes('真人 8/8'),'seven game guests did not connect')
+  await waitFor(eightPages[0],()=>document.querySelector('[data-seat="8"]')?.textContent?.includes('南海玩家8'),'guest nickname did not synchronize to the host lobby')
   await waitFor(eightPages[0],()=>{const rows=[...document.querySelectorAll('#room-roster [data-seat]')];return rows.length===8&&rows.filter(row=>row.classList.contains('connected')).length===8&&rows.some(row=>row.textContent?.includes(' ms'))},'eight-seat lobby did not show connected seats and measured latency')
   await Promise.all(eightPages.map(page=>page.locator('#ready-online').waitFor({state:'visible'})))
   await Promise.all(eightPages.map(page=>page.locator('#ready-online').click()))
@@ -172,6 +173,7 @@ try {
   await waitFor(eightPages[0],()=>{const button=document.querySelector('#start-online');return button&&!button.disabled},'eight-seat host should start after all humans are ready')
   await eightPages[0].locator('#start-online').click()
   await Promise.all(eightPages.map(page=>page.locator('#top-hud').waitFor({state:'visible'})))
+  assert.equal(await eightPages[7].locator('#world').getAttribute('data-player-name'),'南海玩家8','nickname should remain attached to the guest seat after checkpoint sync')
   await Promise.all(eightPages.map(async(page,index)=>{
     try { await page.locator('#battle-info').filter({hasText:'我方 24'}).waitFor({timeout:30_000}) }
     catch (error) { throw new Error(`eight-seat HUD did not synchronize on seat ${index}: info=${await page.locator('#battle-info').textContent().catch(()=>'<missing>')}; status=${await page.locator('#network-status').textContent().catch(()=>'<missing>')}; cause=${error.message}`) }

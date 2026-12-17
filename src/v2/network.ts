@@ -1,7 +1,7 @@
 export type V2NetworkRole = 'host' | 'guest'
 export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'ping' | 'pong' | 'error'
 export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
-export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; latency?: number | null }
+export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; nickname?: string; latency?: number | null }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
 const PEER_DISCONNECT_GRACE_MS = 20_000
 
