@@ -66,11 +66,15 @@ let commandContextKey=''
 let commandGridDeferred=false
 let commandGridPointerReleased=false
 let commandGridPointerInside=false
+let commandGridPointerDown=false
 const commandGrid=document.getElementById('command-grid')!
 commandGrid.addEventListener('pointerenter',()=>{commandGridPointerInside=true;commandGridDeferred=true})
-commandGrid.addEventListener('pointerleave',()=>{commandGridPointerInside=false;if(commandGridDeferred){commandGridDeferred=false;updateHud()}})
+commandGrid.addEventListener('pointerleave',()=>{commandGridPointerInside=false;if(commandGridDeferred&&!commandGridPointerDown&&!commandGridPointerReleased){commandGridDeferred=false;updateHud()}})
 commandGrid.addEventListener('focusout',event=>{if(!commandGrid.contains(event.relatedTarget as Node|null)&&commandGridDeferred){commandGridDeferred=false;updateHud()}})
-commandGrid.addEventListener('pointerup',event=>setTimeout(()=>{if(event.pointerType==='touch')commandGridPointerInside=false;commandGridPointerReleased=true;if(commandGrid.contains(document.activeElement))(document.activeElement as HTMLElement).blur();if(commandGridDeferred){commandGridDeferred=false;updateHud()}},0))
+commandGrid.addEventListener('pointerdown',()=>{commandGridPointerDown=true})
+function finishCommandGridPointer(event:PointerEvent){if(!commandGridPointerDown)return;commandGridPointerDown=false;commandGridPointerReleased=true;setTimeout(()=>{if(event.pointerType==='touch')commandGridPointerInside=false;if(commandGrid.contains(document.activeElement))(document.activeElement as HTMLElement).blur();if(commandGridDeferred){commandGridDeferred=false;updateHud()}},0)}
+window.addEventListener('pointerup',finishCommandGridPointer)
+window.addEventListener('pointercancel',finishCommandGridPointer)
 let dragging:Point|null=null
 let edgePointer:Point={x:-100,y:-100}
 let pointerOnWorld=false
