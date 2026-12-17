@@ -366,7 +366,7 @@ export class RTSGame {
   private airRaidTeams = new Set<Team>()
   private aiEnabled: boolean
   private aiTeams: Team[]
-  aiDifficulty: AIDifficulty = 'standard'
+  aiDifficulty: AIDifficulty = 'easy'
   private warnings = new Set<string>()
   private replayStart: GameCheckpoint | null = null
   private replayActions: ReplayAction[] = []
@@ -386,19 +386,19 @@ export class RTSGame {
 
   private fairOrder<T>(items:T[]):T[]{return this.tick%2===0?[...items].reverse():items}
 
-  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'standard') {
+  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'easy') {
     const count = Math.max(2, Math.min(8, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.mapId = mapId in MAPS ? mapId : 'strait'
     this.factions = [faction, enemy, ...Array.from({ length: count - 2 }, () => 'jianguo' as Faction)]
     this.playerNames = Array.from({ length: count }, (_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
     this.alliances = alliances?.length === count ? [...alliances] : Array.from({ length: count }, (_, team) => team)
     this.era = Array.from({ length: count }, () => 0)
-    this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 200, fuel: 0 }))
+    this.wallets = Array.from({ length: count }, () => ({ food: 420, wood: 480, stone: 240, metal: 220, fuel: 0 }))
     this.technologies = Array.from({ length: count }, () => [])
     this.researchQueue = Array.from({ length: count }, () => null)
     this.eraQueue = Array.from({ length: count }, () => null)
     this.aiEnabled = aiEnabled
-    this.aiDifficulty = ['easy','standard','hard'].includes(aiDifficulty)?aiDifficulty:'standard'
+    this.aiDifficulty = ['easy','standard','hard'].includes(aiDifficulty)?aiDifficulty:'easy'
     this.aiTeams = (aiTeams ?? (aiEnabled ? Array.from({ length: count - 1 }, (_, i) => (i + 1) as Team) : [])).filter(team => team >= 0 && team < count)
     const starts = count === 2 ? MAPS[this.mapId].starts2 : count <= 4 ? MAPS[this.mapId].starts4 : MAPS[this.mapId].starts8
     for (let team = 0; team < count; team++) {
@@ -414,13 +414,13 @@ export class RTSGame {
       ['food',360,440,850],['food',860,670,800],['food',1340,670,800],['food',1840,440,850],['food',1100,400,700],
       ['wood',470,320,1100],['wood',770,880,1000],['wood',1430,880,1000],['wood',1730,320,1100],['wood',1100,800,900],
       ['stone',630,520,900],['stone',1570,520,900],['stone',1100,620,1000],
-      ['metal',700,250,850],['metal',1500,250,850],['metal',1100,950,950],
+      ['metal',700,250,900],['metal',1500,250,900],['metal',1100,950,1000],
       ['fuel',630,940,800],['fuel',1570,940,800],['fuel',1100,905,750]
     ]
     const islesResources: Array<[Resource,number,number,number]> = BASE_MAPS.isles.islands.flatMap((island,index)=>(['food','wood','stone','metal','fuel'] as Resource[]).map((type,resourceIndex):[Resource,number,number,number]=>{
       const baseAngle=[-2.5,-1.1,.25,1.55,2.75][resourceIndex]
       const angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.48
-      const amount=type==='food'?2100:type==='wood'?1600:type==='stone'?1100:type==='metal'?1200:800
+      const amount=type==='food'?2100:type==='wood'?1600:type==='stone'?1100:type==='metal'?1300:800
       return [type,island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,amount]
     }))
     const mapResources=this.mapId==='isles'?islesResources:resourceData
@@ -558,7 +558,7 @@ export class RTSGame {
     this.draw = state.draw === true
     this.id = state.id
     this.aiClock = state.aiClock
-    this.aiDifficulty = state.aiDifficulty ?? 'standard'
+    this.aiDifficulty = state.aiDifficulty ?? 'easy'
     this.alarmClock=state.alarmClock??0;this.alarmClearClock=state.alarmClearClock??0;this.airRaidActive=state.airRaidActive??false;this.airRaidTeams=new Set(state.airRaidTeams??[])
     this.aiEnabled = state.aiEnabled
     this.aiTeams = [...state.aiTeams]
@@ -1006,7 +1006,7 @@ export class RTSGame {
     for(const unit of this.units)if(unit.buildingId!==undefined&&(!buildingTeams.has(unit.buildingId)||buildingTeams.get(unit.buildingId)!==unit.team))delete unit.buildingId
     for(const u of this.fairOrder(this.units)){
       if(u.embarkedOn!==null||u.shelteredIn!==undefined)continue
-      if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),angle=builders.length?index/builders.length*Math.PI*2:0,offset=BUILDING[building.type].radius+24,point={x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset};this.move(u,point,dt,4);continue}
+      if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),angle=builders.length?index/builders.length*Math.PI*2:0,offset=BUILDING[building.type].radius+24,point=building.type==='dock'?coastalPoint(this.mapId,building,'land',BUILDING.dock.radius+20):{x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset};this.move(u,point,dt,4);continue}
       const stat=UNIT[u.type],range=stat.range*(this.factions[u.team]==='shiyou'&&this.hasTech(u.team,'tidewing')&&(UNIT[u.type].domain==='air'||NAVAL_COMBAT_TYPES.includes(u.type))?1.15:1);u.attackTimer=Math.max(0,u.attackTimer-dt)
       if(u.boardTargetId!==null){
         const ship=this.units.find(unit=>unit.id===u.boardTargetId&&unit.type==='transport'&&unit.team===u.team&&unit.embarkedOn===null)

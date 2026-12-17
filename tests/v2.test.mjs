@@ -234,6 +234,7 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
   assert.equal(UNIT.aircraft.domain, 'air')
   for (const faction of ['jianguo', 'guoyu', 'shiyou']) {
     const g = new RTSGame(faction)
+    assert.equal(g.aiDifficulty, 'easy', '新戰局預設應採容易難度')
     assert.equal(g.era[0], 0)
     assert.equal(g.buildings.filter(b => b.type === 'hq').length, 2)
     assert.equal(g.nodes.some(n => n.type === 'fuel' && n.y < WORLD.seaY), true)
@@ -242,11 +243,11 @@ test('V2 三種族均有獨立特色並共享完整陸海空兵種', () => {
 
 test('金屬與燃料有較充足的起始存量、礦點儲量與每趟產出',()=>{
   const mainland=new RTSGame('jianguo','guoyu',false,2,[],undefined,'strait')
-  assert.equal(mainland.wallets[0].metal,200)
-  assert.equal(mainland.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),2650)
+  assert.equal(mainland.wallets[0].metal,220)
+  assert.equal(mainland.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),2800)
   assert.equal(mainland.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),2350)
   const islands=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
-  assert.equal(islands.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),4800)
+  assert.equal(islands.nodes.filter(node=>node.type==='metal').reduce((sum,node)=>sum+node.amount,0),5200)
   assert.equal(islands.nodes.filter(node=>node.type==='fuel').reduce((sum,node)=>sum+node.amount,0),3200)
 })
 
@@ -418,9 +419,21 @@ test('群島地圖的運輸船能從島岸接兵並在島上卸載', () => {
   assert.ok(!isLandAt('isles',ship.x,ship.y)&&ship.y<690*1.4,'北側島礁附近的水道不可被舊式水平海岸線截斷')
 })
 
+test('工人會從陸地一側完成海岸港口施工，不會卡在海上',()=>{
+  const g=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  const island=MAPS.isles.islands[0],dockSite=coastalPoint('isles',island,'land',0),worker=g.units.find(unit=>unit.team===0&&unit.type==='worker')
+  assert.ok(worker)
+  assert.equal(g.build('dock',dockSite.x,dockSite.y,0,[worker.id]),true)
+  const dock=g.buildings.find(building=>building.type==='dock'&&building.team===0)
+  assert.ok(dock)
+  for(let i=0;i<1800&&dock.progress<1;i++)g.update(.05)
+  assert.equal(dock.progress,1,'港口應能在合理時間內完成，施工工人須能抵達海岸側工作點')
+  assert.equal(worker.buildingId,undefined,'完工後工人解除施工狀態')
+})
+
 test('群島地圖的 AI 會把陸軍建築部署在島上並把港口放到岸邊', () => {
   const g = new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
-  g.aiEnabled=true;g.aiTeams=[1];g.aiClock=3.95;g.time=300;g.era[1]=3
+  g.aiEnabled=true;g.aiTeams=[1];g.aiClock=9.95;g.time=300;g.era[1]=3
   g.wallets[1]={food:5000,wood:5000,stone:5000,metal:5000,fuel:5000}
   g.update(.05)
   const aiBuildings=g.buildings.filter(building=>building.team===1)
@@ -522,7 +535,7 @@ test('國語實幼的金屬採集加成提高海空科技資源收入',()=>{
 })
 
 test('AI 會將敵方主城設為攻擊目標並終結無操作對手',()=>{
-  const g=new RTSGame('jianguo','guoyu',true,2,[1])
+  const g=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'strait','standard')
   for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
   assert.ok(g.time>=840,'AI 應先發展高階軍種再發動主城攻勢')
   assert.equal(g.era[1],3,'AI 應進入蒼穹紀後才完成攻城')
@@ -532,7 +545,7 @@ test('AI 會將敵方主城設為攻擊目標並終結無操作對手',()=>{
 
 test('四方 AI 混戰能在三張地圖完成主城殲滅勝利',()=>{
   for(const map of ['strait','lowland','isles']){
-    const g=new RTSGame('jianguo','guoyu',true,4,[0,1,2,3],undefined,map)
+    const g=new RTSGame('jianguo','guoyu',true,4,[0,1,2,3],undefined,map,'standard')
     for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
     assert.ok(g.time>=840,`${map}: AI 不應在高階軍種部署前 rush 主城`)
     assert.notEqual(g.winner,null,`${map}: 四方混戰應能產生勝者`)

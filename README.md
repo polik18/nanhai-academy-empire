@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 只交換 WebRTC 建連訊息，不接收玩家指令、不運算戰局。訪客透過 hash 驗證的差量快照同步；不同步時會要求房主補送完整快照。雙設備區網、異地網路 P2P，以及訪客出口 2% 丟包／80±20 ms 延遲下的房間、指令同步均已通過單次驗收；TURN／UDP 受限網路、多小時連線、正式素材與真人長局平衡仍待驗收。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。**舊版 `/legacy.html` 保留早期 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材；角色立繪、陸海空單位造型和戰略被動能力皆不同，AI 矩陣校準結果記於 `docs/balance-report.md`，真人長局仍待驗收。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS 切片**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 交換建連訊息，並以 Durable Object 儲存玩家自願公開的邀請清單與最近十場賽果，不接收玩家指令、不運算戰局。訪客透過 hash 驗證的差量快照同步；不同步時會要求房主補送完整快照。雙設備區網、異地網路 P2P，以及訪客出口 2% 丟包／80±20 ms 延遲下的房間、指令同步均已通過單次驗收；TURN／UDP 受限網路、多小時連線、正式素材與真人長局平衡仍待驗收。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。**舊版 `/legacy.html` 保留早期 WebRTC 原型**。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材；角色立繪、陸海空單位造型和戰略被動能力皆不同，AI 矩陣校準結果記於 `docs/balance-report.md`，真人長局仍待驗收。
 
 ## 執行
 
@@ -9,9 +9,9 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。多人戰局由 WebRTC DataChannel 在玩家之間直接傳送；房主瀏覽器負責遊戲模擬。公開版的 Cloudflare Worker 只提供房間訊號與交換 WebRTC offer／ICE 資訊，不處理遊戲狀態或玩家指令；STUN 協助玩家穿越一般 NAT，受限網路可能需要 TURN 中繼。區網測試可在本機啟動 `npm run signal`；GitHub Pages 透過 `VITE_SIGNAL_URL` 連到公開訊號 Worker。Node／Cloudflare 權威伺服器模式是保留的實驗模式，設定 `VITE_AUTH_SERVER_URL` 才會啟用，不屬於公開版預設玩法。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。多人戰局由 WebRTC DataChannel 在玩家之間直接傳送；房主瀏覽器負責遊戲模擬。公開版的 Cloudflare Worker 提供房間訊號，並用 Durable Object 儲存可選公開、30 分鐘自動失效的邀請及最近十場公開邀請戰績；Worker 不處理遊戲狀態或玩家指令。加入公開邀請房會公開保留參賽暱稱、戰場地圖與勝負；所在地預設不公開，玩家可自行同意顯示 Cloudflare 依網路推估的城市，遊戲不讀取 GPS。STUN 協助玩家穿越一般 NAT，受限網路可能需要 TURN 中繼。區網測試可在本機啟動 `npm run signal`；GitHub Pages 透過 `VITE_SIGNAL_URL` 連到公開訊號 Worker。Node／Cloudflare 權威伺服器模式是保留的實驗模式，設定 `VITE_AUTH_SERVER_URL` 才會啟用，不屬於公開版預設玩法。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
-Cloudflare Worker 同時包含公開版使用的訊號轉接與非預設的權威模式，兩者使用獨立 Durable Object。以 `npm run signal:worker:dev` 啟動本機 Worker；`npm run test:signal-worker-e2e` 驗收 WebRTC 訊號交換。`npm run test:authority-worker-e2e` 僅驗收實驗用權威模式。登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。Worker 不提供 TURN 中繼。
+Cloudflare Worker 同時包含公開版使用的訊號轉接／公開邀請／戰績紀錄與非預設的權威模式，兩者使用獨立 Durable Object。以 `npm run signal:worker:dev` 啟動本機 Worker；`npm run test:signal-worker-e2e` 驗收 WebRTC 訊號、邀請清單與公開賽果。`npm run test:authority-worker-e2e` 僅驗收實驗用權威模式。登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。Worker 不提供 TURN 中繼。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `dist/`。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 
@@ -70,7 +70,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 執行測試、建置並發布 `d
 - [x] P2P／權威房間全員準備狀態與未準備拒絕開戰
 - [x] 訪客離線後由 AI 接手，玩家可重回原房間還原權威快照（四遊戲頁 E2E 通過）
 - [x] 8 席權威伺服器、指令驗證、AI 補位與席位重連；八瀏覽器 4v4 E2E 通過
-- [x] GitHub Pages 公開版採 WebRTC RTCDataChannel 玩家直連；Cloudflare Worker 僅提供建連訊號
+- [x] GitHub Pages 公開版採 WebRTC RTCDataChannel 玩家直連；Cloudflare Worker 提供建連訊號、Durable Object 公開邀請與最近十場戰績紀錄，不模擬戰局
 - [x] 兩台實體設備區網 2v2、ICE 連線與 DataChannel 封包驗收
 - [x] Mac 與 GitHub Actions 外部網路 WSS 權威對戰；遠端玩家收到權威勝負快照
 - [x] 異地網路 WebRTC P2P/STUN 驗收（Mac ↔ GitHub Actions Chrome，`srflx/srflx`、指令同步）；TURN／受限 NAT 中繼尚未驗收

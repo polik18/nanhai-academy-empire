@@ -4,6 +4,10 @@ import { AuthorityLobby } from './authority.mjs'
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const MAX_MESSAGE_BYTES = 32 * 1024
 const MAX_ROOM_AGE = 2 * 60 * 60 * 1000
+const MAX_INVITE_AGE = 30 * 60 * 1000
+const INVITE_PREFIX = 'public-invite:'
+const MATCH_HISTORY_KEY = 'public-match-history'
+const MAP_NAMES = { strait: '海峽', lowland: '大陸', isles: '群島' }
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
@@ -26,6 +30,15 @@ function payloadText(message) {
   return ''
 }
 
+function publicLocation(value) {
+  if (!value || typeof value.city !== 'string' || !value.city.trim()) return null
+  const countries = { TW: '台灣', US: '美國', CA: '加拿大', GB: '英國', AU: '澳洲', JP: '日本', KR: '韓國', SG: '新加坡', HK: '香港' }
+  const cityNames = { Taipei: '台北', Taichung: '台中', Tainan: '台南', Kaohsiung: '高雄', 'New York': '紐約', 'Los Angeles': '洛杉磯', Seattle: '西雅圖', Boston: '波士頓', Chicago: '芝加哥', 'San Francisco': '舊金山' }
+  const city = String(value.city).trim().slice(0, 48)
+  const country = typeof value.country === 'string' ? value.country.slice(0, 2).toUpperCase() : ''
+  return { country: countries[country] || country, city: cityNames[city] || city }
+}
+
 export class SignalLobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
@@ -35,6 +48,8 @@ export class SignalLobby extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url)
     if (url.pathname === '/health') return json({ ok: true, sockets: this.ctx.getWebSockets().length })
+    if (url.pathname === '/invites') return this.invitesRequest(request)
+    if (url.pathname === '/matches') return this.matchesRequest(request)
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket connection', { status: 426 })
     const origin = request.headers.get('Origin')
     const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
@@ -46,8 +61,46 @@ export class SignalLobby extends DurableObject {
     const client = pair[0]
     const server = pair[1]
     this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ code: '', role: '', peerId: '', created: 0, count: 0, windowStart: Date.now(), closing: false })
+    const cf = request.cf || {}
+    const requestedCity = url.searchParams.get('shareCity') === '1'
+    server.serializeAttachment({ code: '', role: '', peerId: '', created: 0, count: 0, windowStart: Date.now(), closing: false, pendingLocation: requestedCity ? publicLocation({ city: cf.city, country: cf.country }) : null })
     return new Response(null, { status: 101, webSocket: client })
+  }
+
+  async invitesRequest(request) {
+    const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
+    const origin = request.headers.get('Origin') || ''
+    const allowed = origin === allowedOrigin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    const headers = { 'access-control-allow-origin': allowed ? (origin || allowedOrigin) : allowedOrigin, 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'cache-control': 'no-store', vary: 'Origin' }
+    if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers })
+    if (!allowed) return json({ error: 'Origin is not allowed' }, 403)
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers })
+    const now = Date.now()
+    const stored = await this.ctx.storage.list({ prefix: INVITE_PREFIX, limit: 100 })
+    const invites = []
+    for (const [key, invite] of stored) {
+      const { host, guests } = this.room(invite.code)
+      const available = host && !host.state.started ? host.state.capacity - 1 - guests.length : 0
+      if (!host || available <= 0 || invite.expiresAt <= now) {
+        await this.ctx.storage.delete(key)
+        continue
+      }
+      invites.push({ code: invite.code, nickname: invite.nickname, capacity: host.state.capacity, players: guests.length + 1, available, createdAt: invite.createdAt, expiresAt: invite.expiresAt })
+    }
+    invites.sort((a, b) => a.createdAt - b.createdAt)
+    return new Response(JSON.stringify({ invites }), { status: 200, headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } })
+  }
+
+  async matchesRequest(request) {
+    const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
+    const origin = request.headers.get('Origin') || ''
+    const allowed = origin === allowedOrigin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    const headers = { 'access-control-allow-origin': allowed ? (origin || allowedOrigin) : allowedOrigin, 'access-control-allow-methods': 'GET, OPTIONS', 'cache-control': 'no-store', vary: 'Origin' }
+    if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers })
+    if (!allowed) return json({ error: 'Origin is not allowed' }, 403)
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers })
+    const matches = await this.ctx.storage.get(MATCH_HISTORY_KEY) || []
+    return new Response(JSON.stringify({ matches: matches.slice(0, 10).map(({ id, ...match }) => match) }), { status: 200, headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } })
   }
 
   sockets() {
@@ -117,7 +170,8 @@ export class SignalLobby extends DurableObject {
       for (let tries = 0; this.room(code).host && tries < 8; tries++) code = roomCode()
       if (this.room(code).host) { send(socket, { type: 'error', message: '房間代碼暫時無法建立' }); return }
       const capacity = [2, 4, 6, 8].includes(msg.capacity) ? msg.capacity : 2
-      Object.assign(state, { code, role: 'host', peerId: '', capacity, created: now, started: false, members: [], banned: [] })
+      Object.assign(state, { code, role: 'host', peerId: '', capacity, created: now, started: false, publicInvite: false, publicMatch: false, publicLocation: state.pendingLocation, members: [], banned: [] })
+      delete state.pendingLocation
       socket.serializeAttachment(state)
       await this.scheduleExpiry()
       send(socket, { type: 'created', code, capacity })
@@ -140,7 +194,8 @@ export class SignalLobby extends DurableObject {
       const occupied = new Set(guests.map(({ state: guest }) => Number(guest.peerId.slice(1))))
       while (occupied.has(seat)) seat++
       const peerId = `p${seat}`
-      Object.assign(state, { code, role: 'guest', peerId, capacity: host.state.capacity, created: host.state.created, clientId })
+      Object.assign(state, { code, role: 'guest', peerId, capacity: host.state.capacity, created: host.state.created, clientId, publicLocation: (host.state.publicInvite || host.state.publicMatch) && msg.shareCity === true ? state.pendingLocation : null })
+      delete state.pendingLocation
       if (clientId && !(host.state.members || []).includes(clientId)) {
         host.state.members = [...(host.state.members || []), clientId]
         host.socket.serializeAttachment(host.state)
@@ -154,8 +209,67 @@ export class SignalLobby extends DurableObject {
     if (msg.type === 'lock-room') {
       if (state.code && state.role === 'host') {
         state.started = true
+        state.publicMatch = state.publicInvite === true
+        state.publicMatchStartedAt = Date.now()
         socket.serializeAttachment(state)
+        await this.ctx.storage.delete(INVITE_PREFIX + state.code)
       }
+      return
+    }
+    if (msg.type === 'publish-invite' || msg.type === 'unpublish-invite') {
+      if (!state.code || state.role !== 'host') { send(socket, { type: 'invite-status', ok: false, message: '只有房主可以管理公開邀請' }); return }
+      const { host, guests } = this.room(state.code)
+      if (!host || host.socket !== socket || state.started) {
+        await this.ctx.storage.delete(INVITE_PREFIX + state.code)
+        state.publicInvite = false
+        socket.serializeAttachment(state)
+        send(socket, { type: 'invite-status', ok: false, message: '房間已開戰或已關閉，無法管理公開邀請' })
+        return
+      }
+      if (msg.type === 'unpublish-invite') {
+        await this.ctx.storage.delete(INVITE_PREFIX + state.code)
+        state.publicInvite = false
+        socket.serializeAttachment(state)
+        send(socket, { type: 'invite-status', ok: true, published: false, message: '公開邀請已取消' })
+        return
+      }
+      if (guests.length >= state.capacity - 1) { send(socket, { type: 'invite-status', ok: false, message: '房間已滿，無法公開邀請' }); return }
+      const nickname = typeof msg.nickname === 'string' ? msg.nickname.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) || '匿名房主' : '匿名房主'
+      const invite = { code: state.code, nickname, createdAt: Date.now(), expiresAt: Date.now() + MAX_INVITE_AGE }
+      await this.ctx.storage.put(INVITE_PREFIX + state.code, invite, { expirationTtl: MAX_INVITE_AGE / 1000 })
+      state.publicInvite = true
+      state.publicLocation = state.pendingLocation || null
+      socket.serializeAttachment(state)
+      send(socket, { type: 'invite-status', ok: true, published: true, expiresAt: invite.expiresAt, message: '公開邀請已上架，30 分鐘後自動失效' })
+      return
+    }
+    if (msg.type === 'record-match') {
+      if (!state.code || state.role !== 'host' || !state.started || !state.publicMatch || !msg.result || typeof msg.result !== 'object') {
+        send(socket, { type: 'match-recorded', ok: false, message: '這場戰局不是公開邀請戰局，未加入公開紀錄' })
+        return
+      }
+      const result = msg.result
+      const map = typeof result.map === 'string' && MAP_NAMES[result.map] ? result.map : ''
+      const names = Array.isArray(result.players) ? result.players.slice(0, 8).map(value => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) || '匿名玩家' : '匿名玩家') : []
+      const winnerTeam = Number.isInteger(result.winnerTeam) && result.winnerTeam >= 0 && result.winnerTeam < names.length ? result.winnerTeam : null
+      if (!map || names.length < 2 || (result.draw !== true && winnerTeam === null)) {
+        send(socket, { type: 'match-recorded', ok: false, message: '公開戰績資料不完整，未能保存' })
+        return
+      }
+      const alliances = Array.isArray(result.alliances) && result.alliances.length === names.length ? result.alliances : names.map((_, team) => team)
+      const winningAlliance = winnerTeam === null ? null : alliances[winnerTeam]
+      const winners = winningAlliance === null ? [] : names.filter((_, team) => alliances[team] === winningAlliance)
+      const defeated = winningAlliance === null ? [] : names.filter((_, team) => alliances[team] !== winningAlliance)
+      const { host: matchHost, guests: matchGuests } = this.room(state.code)
+      const locations = new Map([[0, matchHost?.state.publicLocation || null], ...matchGuests.map(member => [Number(member.state.peerId.slice(1)), member.state.publicLocation || null])])
+      const players = names.map((name, team) => ({ name, city: locations.get(team) || null }))
+      const entry = { id: state.code, playedAt: state.publicMatchStartedAt || Date.now(), endedAt: Date.now(), map: MAP_NAMES[map], players, winner: result.draw === true ? null : winners.join('、'), defeated: result.draw === true ? [] : defeated, draw: result.draw === true, durationSeconds: Number.isFinite(result.durationSeconds) ? Math.max(0, Math.min(86400, Math.floor(result.durationSeconds))) : null }
+      await this.ctx.storage.transaction(async storage => {
+        const stored = await storage.get(MATCH_HISTORY_KEY) || []
+        const history = [entry, ...stored.filter(item => item.id !== entry.id)].slice(0, 10)
+        await storage.put(MATCH_HISTORY_KEY, history)
+      })
+      send(socket, { type: 'match-recorded', ok: true, message: '公開戰績已加入最近十場紀錄' })
       return
     }
     if (msg.type === 'reject-peer') {
@@ -212,6 +326,7 @@ export class SignalLobby extends DurableObject {
   async disconnect(socket) {
     const state = socket.deserializeAttachment() || {}
     if (!state.code || state.closing) { await this.scheduleExpiry(); return }
+    if (state.role === 'host') await this.ctx.storage.delete(INVITE_PREFIX + state.code)
     const { host, guests } = this.room(state.code)
     if (state.role === 'host') {
       for (const guest of guests) {
@@ -231,6 +346,14 @@ export default {
     if (url.pathname.startsWith('/authority')) {
       const id = env.AUTHORITY_LOBBY.idFromName('authority-v2')
       return env.AUTHORITY_LOBBY.get(id).fetch(request)
+    }
+    if (url.pathname === '/invites' || url.pathname === '/health') {
+      const id = env.SIGNAL_LOBBY.idFromName('global')
+      return env.SIGNAL_LOBBY.get(id).fetch(request)
+    }
+    if (url.pathname === '/matches') {
+      const id = env.SIGNAL_LOBBY.idFromName('global')
+      return env.SIGNAL_LOBBY.get(id).fetch(request)
     }
     const id = env.SIGNAL_LOBBY.idFromName('global')
     return env.SIGNAL_LOBBY.get(id).fetch(request)

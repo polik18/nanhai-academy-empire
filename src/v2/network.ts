@@ -1,8 +1,10 @@
 export type V2NetworkRole = 'host' | 'guest'
-export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'reject-peer' | 'ping' | 'pong' | 'error'
+export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'reject-peer' | 'ping' | 'pong' | 'error' | 'invite-status' | 'match-recorded'
 export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
 export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; nickname?: string; latency?: number | null }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
+export type V2PublicInvite = { code: string; nickname: string; capacity: number; players: number; available: number; createdAt: number; expiresAt: number }
+export type V2PublicMatch = { playedAt: number; map: string; players: { name: string; city: { country: string; city: string } | null }[]; winner: string | null; defeated: string[]; draw: boolean; durationSeconds: number | null }
 const PEER_DISCONNECT_GRACE_MS = 20_000
 
 type Peer = { connection: RTCPeerConnection; channel: RTCDataChannel | null; candidates: RTCIceCandidateInit[]; closing: boolean; restartAttempts: number; restartTimer: ReturnType<typeof setTimeout> | null }
@@ -52,6 +54,8 @@ function signalUrl() {
   return proto + '//' + location.hostname + ':8787'
 }
 
+function workerApiUrl(path: 'invites' | 'matches') { return signalUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '') + '/' + path }
+
 export class V2Multiplayer {
   role: V2NetworkRole | null = null
   code = ''
@@ -65,6 +69,8 @@ export class V2Multiplayer {
   onPacket: (packet: unknown, peerId: string) => void = () => {}
   onDisconnect: (peerId?: string) => void = () => {}
   onLatency: (peerId: string, milliseconds: number) => void = () => {}
+  onInviteStatus: (result: { ok: boolean; published?: boolean; expiresAt?: number; message: string }) => void = () => {}
+  onMatchStatus: (result: { ok: boolean; message: string }) => void = () => {}
   private socket: WebSocket | null = null
   private roomLocked = false
   private admittedPeerIds = new Set<string>()
@@ -330,12 +336,30 @@ export class V2Multiplayer {
     })
   }
 
-  async create(capacity: 2 | 4 | 6 | 8 = 2) {
-    await this.openSignal('host', '', capacity)
+  async create(capacity: 2 | 4 | 6 | 8 = 2, shareCity = false) {
+    await this.openSignal('host', '', capacity, shareCity)
   }
 
-  async join(code: string) {
-    await this.openSignal('guest', code)
+  async join(code: string, shareCity = false) {
+    await this.openSignal('guest', code, 2, shareCity)
+  }
+
+  async publicInvites(): Promise<V2PublicInvite[]> {
+    const response = await fetch(workerApiUrl('invites'), { headers: { accept: 'application/json' }, cache: 'no-store' })
+    if (!response.ok) throw new Error(`邀請清單讀取失敗（HTTP ${response.status}）`)
+    const data = await response.json() as { invites?: V2PublicInvite[] }
+    return Array.isArray(data.invites) ? data.invites.filter(invite => invite && /^[A-HJ-NP-Z2-9]{6}$/.test(invite.code) && Number.isFinite(invite.expiresAt) && invite.expiresAt > Date.now()) : []
+  }
+
+  private sendSignalControl(packet: unknown) { if (this.socket?.readyState !== WebSocket.OPEN) return false; this.socket.send(JSON.stringify(packet)); return true }
+  publishInvite(nickname: string) { return this.sendSignalControl({ type: 'publish-invite', nickname: nickname.slice(0, 24) }) }
+  unpublishInvite() { return this.sendSignalControl({ type: 'unpublish-invite' }) }
+  recordPublicMatch(result: { map: string; players: string[]; winnerTeam: number | null; draw: boolean; durationSeconds: number; alliances: number[] }) { return this.sendSignalControl({ type: 'record-match', result }) }
+  async publicMatches(): Promise<V2PublicMatch[]> {
+    const response = await fetch(workerApiUrl('matches'), { headers: { accept: 'application/json' }, cache: 'no-store' })
+    if (!response.ok) throw new Error(`南海風雲錄讀取失敗（HTTP ${response.status}）`)
+    const data = await response.json() as { matches?: V2PublicMatch[] }
+    return Array.isArray(data.matches) ? data.matches.filter(match => match && Number.isFinite(match.playedAt) && Array.isArray(match.players)).slice(0, 10) : []
   }
 
   kickPeer(peerId: string) {
@@ -350,7 +374,7 @@ export class V2Multiplayer {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'lock-room' }))
   }
 
-  private openSignal(role: V2NetworkRole, code = '', capacity = 2): Promise<void> {
+  private openSignal(role: V2NetworkRole, code = '', capacity = 2, shareCity = false): Promise<void> {
     this.close()
     this.intentionalClose = false
     this.clientId = localStorage.getItem('nanhai-v2-client-id') || this.clientId || crypto.randomUUID()
@@ -363,7 +387,9 @@ export class V2Multiplayer {
     this.capacity = capacity
     return new Promise((resolve, reject) => {
       let settled = false
-      const socket = new WebSocket(signalUrl())
+      const socketUrl = new URL(signalUrl())
+      if (shareCity) socketUrl.searchParams.set('shareCity', '1')
+      const socket = new WebSocket(socketUrl)
       this.socket = socket
       const timeout = setTimeout(() => {
         if (settled) return
@@ -372,7 +398,7 @@ export class V2Multiplayer {
         socket.close()
       }, 8000)
       socket.onopen = () => {
-        const request = role === 'host' ? { type: 'create', capacity: this.capacity, clientId: this.clientId } : { type: 'join', code: this.code, clientId: this.clientId }
+        const request = role === 'host' ? { type: 'create', capacity: this.capacity, clientId: this.clientId } : { type: 'join', code: this.code, clientId: this.clientId, shareCity }
         socket.send(JSON.stringify(request))
         this.signalHeartbeat = setInterval(() => {
           if (this.socket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', nonce: Date.now() }))
@@ -426,6 +452,8 @@ export class V2Multiplayer {
     try {
       if (typeof raw !== 'string') return
       const message = JSON.parse(raw) as V2SignalMessage
+      if ((message as V2SignalMessage & { type: string }).type === 'invite-status') { this.onInviteStatus(message as V2SignalMessage & { ok: boolean; published?: boolean; expiresAt?: number; message: string }); return }
+      if ((message as V2SignalMessage & { type: string }).type === 'match-recorded') { this.onMatchStatus(message as V2SignalMessage & { ok: boolean; message: string }); return }
       if (message.type === 'created' || message.type === 'joined') {
         this.code = message.code || this.code
         this.capacity = message.capacity || this.capacity

@@ -285,10 +285,10 @@ try {
   await rejoinPage.evaluate(clientId => localStorage.setItem('nanhai-v2-client-id', clientId), rejoiningClientId)
   await rejoinPage.locator('[data-faction="shiyou"]').click()
   await joinRoomFromUi(rejoinPage,roomCode)
-  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已透過 RTCDataChannel 連線'), 'returning player did not reclaim the open seat')
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已重連，正在同步戰局'), 'host did not send the active match checkpoint to the returning player')
   await rejoinPage.locator('#top-hud').waitFor({ state: 'visible' })
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
-  await waitFor(rejoinPage, () => document.querySelector('#network-status')?.textContent?.includes('席位 4'), 'returning player did not receive the current game snapshot')
+  assert.equal(await rejoinPage.locator('#intro').isVisible(), false, 'returning player should remain in the active battle after restoring the match snapshot')
 
   await leaveMatchForMenu(gamePages[1])
   await leaveMatchForMenu(gamePages[2])
