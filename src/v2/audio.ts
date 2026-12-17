@@ -25,6 +25,7 @@ export class GameAudio {
   private battleSamples = new Map<string,AudioBuffer>()
   private battleSamplesPromise:Promise<void>|null=null
   private last: Record<string, number> = {}
+  private lastCommandFeedback = 0
   private musicVolume = this.savedVolume('nanhai-v2-music-volume', .46)
   private sfxVolume = this.savedVolume('nanhai-v2-sfx-volume', .82)
   muted = false
@@ -173,6 +174,13 @@ export class GameAudio {
     const source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.ctx.createGain(),at=this.ctx.currentTime+delay
     source.buffer=buffer;filter.type='bandpass';filter.frequency.setValueAtTime(center,at);filter.Q.setValueAtTime(.8,at);gain.gain.setValueAtTime(volume,at);gain.gain.exponentialRampToValueAtTime(.001,at+duration)
     source.connect(filter);filter.connect(gain);gain.connect(this.output);source.start(at);source.stop(at+duration+.01)
+  }
+  commandFeedback(mode:'move'|'attack-move'|'patrol'|'rally'='move'){
+    if(!this.ctx||!this.output||this.muted)return
+    const now=performance.now();if(now-this.lastCommandFeedback<100)return;this.lastCommandFeedback=now
+    const base=mode==='attack-move'?470:mode==='patrol'?620:mode==='rally'?540:720
+    this.tone(base,.055,'triangle',.045,0,.62)
+    this.tone(base*1.42,.09,'sine',.026,.045,.9)
   }
   play(event: BattleEvent | BattleEvent['type']) {
     const eventType=typeof event==='string'?event:event.type

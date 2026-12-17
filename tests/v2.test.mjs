@@ -1,9 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
+import { minimapRectForViewport } from '../src/v2/layout.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
+
+test('小螢幕小地圖縮小並避開 HUD，桌面尺寸維持既有配置', () => {
+  const portrait=minimapRectForViewport(390,844)
+  assert.ok(portrait.w<160&&portrait.w/390<.41,'手機直向小地圖不可佔據過多寬度')
+  assert.ok(portrait.x>=0&&portrait.x+portrait.w<=390,'手機直向小地圖需完整留在畫面內')
+  assert.ok(portrait.y>=0&&portrait.y+portrait.h<=590,'手機直向小地圖需留在底部操作 HUD 上方')
+  const landscape=minimapRectForViewport(844,390)
+  assert.ok(landscape.y>=78&&landscape.y+landscape.h<=230,'手機橫向小地圖需避開頂部與底部 HUD')
+  assert.deepEqual(minimapRectForViewport(1280,900),{x:22,y:495,w:224,h:146})
+})
 
 test('權威 checkpoint 差量可還原逐單位變動並拒絕錯誤基準', () => {
   const game = new RTSGame('jianguo', 'guoyu', false)
@@ -102,7 +113,9 @@ test('可指定生產兵營訓練，並設定新兵集合點且保存在重播',
   assert.equal(game.train('infantry', 0, secondBarracks.id), true)
   assert.equal(firstBarracks.queue.length, 0, '指定兵營外的同類建築不可接收這筆佇列')
   assert.equal(secondBarracks.queue[0].type, 'infantry')
-  for (let i = 0; i < 105; i++) { game.update(.05); game.drainEvents() }
+  const trainingEvents=[]
+  for (let i = 0; i < 105; i++) { game.update(.05); trainingEvents.push(...game.drainEvents()) }
+  assert.ok(trainingEvents.some(event=>event.type==='train'&&event.producerId===secondBarracks.id),'完成事件應指出實際生產兵營')
   const trained = game.units.filter(unit => unit.team === 0 && unit.type === 'infantry').at(-1)
   assert.ok(trained && (trained.target || Math.hypot(trained.x-rallyPoint.x,trained.y-rallyPoint.y)<70), '新兵應自動前往所屬兵營設定的集合點')
   assert.ok(trained.x > secondBarracks.x, '新兵必須從指定兵營附近出現')
