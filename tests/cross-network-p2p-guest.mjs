@@ -102,7 +102,7 @@ try {
 
   await page.locator('[data-tab="train"]').click()
   await page.locator('#command-grid button').filter({ hasText: '步兵' }).click()
-  await page.locator('#toast').filter({ hasText: '已送出步兵訓練命令' }).waitFor()
+  await page.locator('#toast').filter({ hasText: '步兵已送至兵營佇列' }).waitFor()
   await page.waitForFunction(() => document.querySelector('#resource-hud .food strong')?.textContent === '365', undefined, { timeout: 45_000 })
 
   const channels = await page.evaluate(() => window.__p2pSmoke.channels)
