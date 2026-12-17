@@ -588,6 +588,36 @@ test('AI 會將敵方主城設為攻擊目標並終結無操作對手',()=>{
   assert.equal(g.buildings.some(building=>building.team===0&&building.type==='hq'),false)
 })
 
+test('標準 AI 會先打海空遭遇戰，主城總攻前仍保留發展時間',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,[0,1],undefined,'strait','standard')
+  let navalShots=0,airShots=0,firstNavalShot=null,firstAirShot=null
+  for(let i=0;i<8000&&g.winner===null;i++){
+    g.update(.1)
+    for(const event of g.drainEvents())if(event.type==='shot'){
+      if(['gunboat','fastboat','warship','destroyer','armoredship'].includes(event.unitType)){navalShots++;firstNavalShot??=g.time}
+      if(['aircraft','interceptor','bomber'].includes(event.unitType)){airShots++;firstAirShot??=g.time}
+    }
+  }
+  assert.ok(navalShots>0&&firstNavalShot<840,'艦隊應在陸軍主城總攻前於海上交戰')
+  assert.ok(airShots>0&&firstAirShot<840,'空軍應在陸軍主城總攻前出擊')
+  for(const team of [0,1]){const hq=g.buildings.find(building=>building.team===team&&building.type==='hq');assert.equal(hq?.hp,hq?.maxHp,'早期海空出擊不得傷害主城')}
+})
+
+test('群島 AI 會先建立登陸灘頭，等待主城總攻時機',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'isles','standard')
+  const enemyHq=g.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.ok(enemyHq)
+  const enemyIsland=landRegionAt('isles',enemyHq.x,enemyHq.y)
+  let landed=false
+  for(let i=0;i<8400&&g.winner===null;i++){
+    g.update(.1)
+    if(g.units.some(unit=>unit.team===1&&unit.embarkedOn===null&&unit.type!=='worker'&&unit.type!=='transport'&&landRegionAt('isles',unit.x,unit.y)===enemyIsland))landed=true
+    if(g.time<840){const hq=g.buildings.find(building=>building.team===0&&building.type==='hq');assert.equal(hq?.hp,hq?.maxHp,'灘頭部隊應等待總攻時機，不得提前攻擊主城')}
+  }
+  assert.equal(landed,true,'標準 AI 應在總攻前把部隊送上敵方島嶼')
+  assert.equal(g.winner,null,'建立灘頭不應讓對局在總攻前結束')
+})
+
 test('四方 AI 混戰能在三張地圖完成主城殲滅勝利',()=>{
   for(const map of ['strait','lowland','isles']){
     const g=new RTSGame('jianguo','guoyu',true,4,[0,1,2,3],undefined,map,'standard')

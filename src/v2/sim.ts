@@ -1104,6 +1104,16 @@ export class RTSGame {
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
   private aiShouldAssault(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840)}
+  private aiShouldNavalSortie(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?660:this.aiDifficulty==='hard'?360:480)}
+  private aiShouldAirSortie(team:Team){return this.era[team]>=3&&this.time>(this.aiDifficulty==='easy'?900:this.aiDifficulty==='hard'?540:660)}
+  private aiShouldLandOnIsles(team:Team){return this.mapId==='isles'&&this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?900:this.aiDifficulty==='hard'?540:660)}
+  private aiSeaRallyPoint(team:Team):Point{
+    if(this.mapId==='isles')return{x:WORLD.width/2,y:WORLD.height/2}
+    const hq=this.buildings.find(building=>building.type==='hq'&&building.team===team)
+    const enemy=this.buildings.filter(building=>building.type==='hq'&&!this.isAlly(building.team,team)).sort((a,b)=>D(hq??{x:WORLD.width/2,y:WORLD.height/2},a)-D(hq??{x:WORLD.width/2,y:WORLD.height/2},b))[0]
+    const x=hq&&enemy?(hq.x+enemy.x)/2:WORLD.width/2
+    return coastalPoint(this.mapId,{x,y:coastlineAt(this.mapId,x)+100},'sea',55)
+  }
   private aiTurn(team:Team){
     this.runningAi = true
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker')
@@ -1169,9 +1179,9 @@ export class RTSGame {
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='dock')){const dock=coastalPoint(this.mapId,{x:hq.x+direction*55,y:hq.y},'land',0);this.spawnBuilding(team,'dock',dock.x,dock.y,true)}
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)
     const queuedNavalCount=(type:UnitType)=>ai.filter(unit=>unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type===type).length,0)
-    const transportTarget=this.mapId==='isles'&&this.aiShouldAssault(team)?2:1
+    const transportTarget=this.aiShouldLandOnIsles(team)?2:1
     if(this.era[team]>=1&&transportCount<transportTarget&&canSpendWithoutBlockingEra(UNIT.transport.cost))this.train('transport',team)
-    if(this.mapId==='isles'&&this.aiShouldAssault(team)){const transports=ai.filter(unit=>unit.type==='transport').sort((a,b)=>a.id-b.id);if(transports.length>=2)transports.at(-1)!.aiArmyTransport=true}
+    if(this.aiShouldLandOnIsles(team)){const transports=ai.filter(unit=>unit.type==='transport').sort((a,b)=>a.id-b.id);if(transports.length>=2)transports.at(-1)!.aiArmyTransport=true}
     if(this.era[team]>=1&&transportCount>0&&queuedNavalCount('gunboat')<2&&canSpendWithoutBlockingEra(UNIT.gunboat.cost))this.train('gunboat',team)
     if(this.era[team]>=1&&transportCount>0&&queuedNavalCount('fastboat')<2&&canSpendWithoutBlockingEra(UNIT.fastboat.cost))this.train('fastboat',team)
     if(this.era[team]>=2&&queuedNavalCount('warship')<3&&canSpendWithoutBlockingEra(UNIT.warship.cost))this.train('warship',team)
@@ -1179,12 +1189,24 @@ export class RTSGame {
     if(this.era[team]>=3&&queuedNavalCount('armoredship')<1&&canSpendWithoutBlockingEra(UNIT.armoredship.cost))this.train('armoredship',team)
     if(this.era[team]>=3&&!this.buildings.some(b=>b.team===team&&b.type==='airfield')){const site=this.landSite({x:hq.x+direction*315,y:hq.y-255},BUILDING.airfield.radius+35);this.spawnBuilding(team,'airfield',site.x,site.y,true)}
     const target=this.buildings.filter(b=>b.type==='hq'&&!this.isAlly(b.team,team)).sort((a,b)=>D(hq,a)-D(hq,b))[0]
-    if(this.aiShouldAssault(team)&&target)for(const u of ai.filter(u=>u.type!=='worker'&&u.type!=='transport'&&!u.targetId&&!u.target))u.targetId=target.id
+    if(target)for(const u of ai.filter(u=>u.type!=='worker'&&u.type!=='transport'&&!u.targetId&&!u.target)){
+      if(this.aiShouldAssault(team)){u.targetId=target.id;continue}
+      if(NAVAL_COMBAT_TYPES.includes(u.type)&&this.aiShouldNavalSortie(team)){
+        const enemyFleet=this.units.filter(enemy=>NAVAL_COMBAT_TYPES.includes(enemy.type)&&enemy.embarkedOn===null&&!this.isAlly(enemy.team,team)).sort((a,b)=>D(u,a)-D(u,b)||a.id-b.id)[0]
+        if(enemyFleet)u.targetId=enemyFleet.id
+        else u.target=this.aiSeaRallyPoint(team)
+      }else if(UNIT[u.type].domain==='air'&&this.aiShouldAirSortie(team)){
+        const enemyUnit=this.units.filter(enemy=>enemy.embarkedOn===null&&enemy.type!=='worker'&&enemy.type!=='transport'&&!this.isAlly(enemy.team,team)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||D(u,a)-D(u,b)||a.id-b.id)[0]
+        const enemyBuilding=this.buildings.filter(building=>['barracks','range','stable','forge','dock','airfield','tower'].includes(building.type)&&!this.isAlly(building.team,team)).sort((a,b)=>D(u,a)-D(u,b)||a.id-b.id)[0]
+        if(enemyUnit)u.targetId=enemyUnit.id
+        else if(enemyBuilding)u.targetId=enemyBuilding.id
+      }
+    }
     if(target)this.aiTransportAssault(team,target)
     this.runningAi = false
   }
   private aiTransportAssault(team:Team,target:BuildingState){
-    if(this.mapId!=='isles'||!this.aiShouldAssault(team))return
+    if(!this.aiShouldLandOnIsles(team))return
     const hq=this.buildings.find(building=>building.team===team&&building.type==='hq')
     const transports=this.units.filter(unit=>unit.team===team&&unit.type==='transport'&&unit.embarkedOn===null).sort((a,b)=>a.id-b.id)
     const ship=transports.find(unit=>unit.aiArmyTransport)??transports[1]
@@ -1212,7 +1234,7 @@ export class RTSGame {
     const cargo=this.units.filter(unit=>unit.embarkedOn===ship.id)
     if(cargo.length){
       if(D(ship,landing)<=220&&this.unloadTransport(ship.id,landing.x,landing.y,team)){
-        for(const passenger of cargo){passenger.targetId=target.id;passenger.target=null;passenger.behavior='attack'}
+        for(const passenger of cargo){passenger.targetId=null;passenger.target=null;passenger.behavior='attack'}
         return
       }
       if(ship.target)return
