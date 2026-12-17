@@ -52,7 +52,7 @@ async function waitForRemoteCompletion(runId, page) {
   let lastError = null
   let nextHeartbeatAt = Date.now()
   while (Date.now() < deadline) {
-    if (Date.now() >= nextHeartbeatAt) {
+    if (page && Date.now() >= nextHeartbeatAt) {
       nextHeartbeatAt = Date.now() + 60_000
       try {
         const state = await page.evaluate(() => ({

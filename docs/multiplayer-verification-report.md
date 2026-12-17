@@ -8,7 +8,8 @@ Date: 2026-12-17
 - Normal network: PASS on app SHA `7b26f1d`, Mac host + GitHub Actions guest, run `49957561010`. Five-minute soak passed with fresh host snapshots throughout; gameplay action reached host simulation. Selected ICE route was `srflx/srflx`, observed RTT 191 ms.
 - Impaired guest egress (80±20 ms delay, 2% packet loss): PASS on app SHA `7b26f1d`, run `49958445457`. Five-minute soak and gameplay action passed; nominated `srflx/srflx` ICE pair, observed RTT 259 ms.
 - Earlier impaired runs were intermittent: one passed (`49834910895`), while a prior attempt failed before lobby readiness (`49863145896`). The new pass is one additional sample, not a general reliability guarantee.
-- Still unverified: TURN relay, UDP-restricted NAT and multi-hour reconnect/stability. Public game simulation remains in the host's browser; the signaling Worker exchanges connection metadata only. Current public HEAD `c6107f5` adds only faction artwork after the tested network-code revision; run another network smoke after its deployment if exact-SHA evidence is required.
+- UDP-restricted path: expected direct-connect failure PASS on public app SHA `c6107f5`, run `49960771365`. The guest runner blocked all UDP egress while TCP WebSocket signaling remained reachable; no direct ICE route formed and the UI explicitly said TURN is not configured. This confirms the current no-TURN support boundary, not successful relay support.
+- Still unverified: TURN relay connectivity, NAT paths that require a relay, and multi-hour reconnect/stability. Public game simulation remains in the host browser; the signaling Worker exchanges connection metadata only. The normal and lossy runs were on `7b26f1d`, whose only subsequent app change in `c6107f5` is faction art; the UDP-blocked boundary test used `c6107f5` itself.
 
 ## ICE configuration diagnostics
 
