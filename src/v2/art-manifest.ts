@@ -1,0 +1,72 @@
+import type { BuildingType, Faction, UnitType } from './sim'
+
+/** Artwork used by the public V2 renderer. Tests decode every file in this list. */
+export const ACTIVE_GAME_ART_ASSETS = [
+  'nanhai-building-atlas-v3.png',
+  'nanhai-building-atlas-industrial-v1.webp',
+  'nanhai-building-atlas-modern-v1.webp',
+  'nanhai-building-atlas-renewable-v1.webp',
+  'nanhai-units-atlas-jianguo-v1.png',
+  'nanhai-units-atlas-guoyu-v1.png',
+  'nanhai-units-atlas-shiyou-v1.png',
+  'nanhai-units-atlas-jianguo-modern-v1.webp',
+  'nanhai-units-atlas-guoyu-modern-v1.webp',
+  'nanhai-units-atlas-shiyou-modern-v1.webp',
+  'nanhai-faction-portraits-v1.png',
+  'nanhai-resource-atlas-v1.webp',
+  'nanhai-landscape-atlas-v1.webp',
+  'nanhai-terrain-texture-v1.webp',
+  'nanhai-aa-jianguo-v1.webp',
+  'nanhai-aa-guoyu-v1.webp',
+  'nanhai-aa-shiyou-v1.webp',
+  'nanhai-mine-v1.webp',
+  'nanhai-ruins-v1.webp',
+  'nanhai-shelter-v1.webp',
+] as const
+
+/** Atlas cell index for each regular unit; anti-air vehicles have dedicated art. */
+export const UNIT_ATLAS_CELLS = {
+  worker: 0,
+  infantry: 1,
+  archer: 2,
+  cavalry: 3,
+  cannon: 4,
+  transport: 5,
+  gunboat: 6,
+  fastboat: 7,
+  warship: 8,
+  destroyer: 9,
+  armoredship: 10,
+  aircraft: 11,
+  interceptor: 12,
+  bomber: 13,
+} satisfies Record<Exclude<UnitType, 'aa-vehicle'>, number>
+
+export const DEDICATED_UNIT_ART = {
+  'aa-vehicle': {
+    jianguo: 'nanhai-aa-jianguo-v1.webp',
+    guoyu: 'nanhai-aa-guoyu-v1.webp',
+    shiyou: 'nanhai-aa-shiyou-v1.webp',
+  },
+} satisfies Record<Extract<UnitType, 'aa-vehicle'>, Record<Faction, string>>
+
+/** Cell coordinates in each era's 4-column × 3-row building atlas. */
+export const BUILDING_ATLAS_CELLS = {
+  hq: [0, 0],
+  barracks: [1, 0],
+  range: [2, 0],
+  stable: [3, 0],
+  forge: [0, 1],
+  dock: [1, 1],
+  airfield: [2, 1],
+  house: [3, 1],
+  farm: [0, 2],
+  outpost: [1, 2],
+  tower: [2, 2],
+  windfarm: [3, 2],
+} satisfies Record<Exclude<BuildingType, 'mine' | 'shelter'>, readonly [number, number]>
+
+export const DEDICATED_BUILDING_ART = {
+  mine: 'nanhai-mine-v1.webp',
+  shelter: 'nanhai-shelter-v1.webp',
+} satisfies Record<Extract<BuildingType, 'mine' | 'shelter'>, string>

@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
+import { ACTIVE_GAME_ART_ASSETS } from '../src/v2/art-manifest.ts'
 
 const chrome = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const port = 15174
@@ -37,6 +38,18 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   const buildingAtlasResponse = await buildingAtlasResponsePromise
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
+  const decodedArt = await page.evaluate(async assets => {
+    const result = []
+    for (const name of assets) {
+      const image = new Image()
+      image.src = `/src/assets/${name}`
+      await image.decode()
+      result.push({ name, width: image.naturalWidth, height: image.naturalHeight })
+    }
+    return result
+  }, [...ACTIVE_GAME_ART_ASSETS])
+  assert.equal(decodedArt.length, ACTIVE_GAME_ART_ASSETS.length)
+  assert.ok(decodedArt.every(image => image.width > 0 && image.height > 0), 'every V2 game art asset must decode in the browser')
   const aaArtwork=await Promise.all(['jianguo','guoyu','shiyou'].map(faction=>page.request.get(`http://127.0.0.1:${port}/src/assets/nanhai-aa-${faction}-v1.webp`)))
   assert.ok(aaArtwork.every(response=>response.status()===200),'each faction anti-air unit artwork should load successfully')
   const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-ruins-v1.webp','nanhai-shelter-v1.webp'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))

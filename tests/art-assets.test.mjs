@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { BUILDING, UNIT } from '../src/v2/sim.ts'
+import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
+
+const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
+
+test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
+  const unitArt = new Set([...Object.keys(UNIT_ATLAS_CELLS), ...Object.keys(DEDICATED_UNIT_ART)])
+  const buildingArt = new Set([...Object.keys(BUILDING_ATLAS_CELLS), ...Object.keys(DEDICATED_BUILDING_ART)])
+  assert.deepEqual([...unitArt].sort(), Object.keys(UNIT).sort(), '新增兵種必須同時登錄圖集格或專屬插畫')
+  assert.deepEqual([...buildingArt].sort(), Object.keys(BUILDING).sort(), '新增建築必須同時登錄圖集格或專屬插畫')
+  assert.equal(new Set(Object.values(UNIT_ATLAS_CELLS)).size, Object.keys(UNIT_ATLAS_CELLS).length, '單位圖集格不可重複')
+  assert.ok(Object.values(UNIT_ATLAS_CELLS).every(index => Number.isInteger(index) && index >= 0 && index < 16))
+  assert.ok(Object.values(BUILDING_ATLAS_CELLS).every(([column, row]) => column >= 0 && column < 4 && row >= 0 && row < 3))
+})
+
+test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔頭', () => {
+  assert.equal(new Set(ACTIVE_GAME_ART_ASSETS).size, ACTIVE_GAME_ART_ASSETS.length, '素材清冊不可重複')
+  const rendererSources = ['../src/v2/main.ts', '../src/v2/render.ts'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
+  const referencedAssets = new Set([...rendererSources.matchAll(/nanhai-[\w-]+\.(?:png|webp)/g)].map(match => match[0]))
+  assert.deepEqual([...ACTIVE_GAME_ART_ASSETS].sort(), [...referencedAssets].sort(), '新增或移除 V2 renderer 圖檔時必須同步維護素材清冊')
+  for (const name of ACTIVE_GAME_ART_ASSETS) {
+    const path = `${assetRoot}${name}`
+    const bytes = readFileSync(path)
+    assert.ok(statSync(path).size > 1024, `${name} must not be empty or truncated`)
+    const png = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
+    assert.ok(png || webp, `${name} must be a supported raster image`)
+  }
+})
