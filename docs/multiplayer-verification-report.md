@@ -1,8 +1,16 @@
 # Multiplayer Verification Report
 
-Date: 2026-12-17
+Date: 2026-12-18
 
-## Latest cross-network P2P retest
+## Current deployed build and open network tests
+
+- Current public app SHA is `0d2296265ea8455e93915f3900051eebe63851f3`; Pages run `50120571836` completed build, test, and deploy successfully. These audio/render changes do not alter the P2P protocol.
+- UDP-egress-blocked boundary: PASS on app SHA `107e49f7d526ebfd8b1a6484f0a273371d7bb274`, run `50112718984`. The guest retained TCP signaling, formed no P2P lobby, and displayed the explicit no-TURN network error. This verifies graceful failure, not connectivity through UDP-restricted NAT.
+- At the latest status check on 2026-12-18, lossy cross-network runs `50106398239` (app SHA `f0bc3491e61cbcf5a106683bac9998e8d85d8a98`) and `50111830250` (app SHA `107e49f7d526ebfd8b1a6484f0a273371d7bb274`) were both still `in_progress`. Their host browsers continued reporting ICE/DataChannel `connected/open` and increasing sent/received counters even after the signaling service became unavailable. This is live interim evidence only; neither run has a terminal result and neither proves the complete planned soak duration.
+- Two earlier lossy 120-minute runs have now completed successfully: run `50094085262` on app SHA `e73be8879123ac9aac146af1744750821f9240aa` completed 480/480 intervals, applied a guest game action, had zero recovered ICE disconnects, and kept snapshots live after signaling became unavailable (max snapshot age 715 ms). Run `50073749814` on app SHA `349da9e583acc06e52d0e280732d3480e8ad109b` completed 478 intervals, applied a guest game action and had zero recovered ICE disconnects (max snapshot age 2,141 ms). These confirm two tested lossy STUN routes on those app revisions; they do not prove TURN or all NAT/ISP conditions.
+- TURN credential vending and relay-only ICE configuration exist in code, but no TURN secrets are configured on the public Worker. TURN relay, multi-ISP coverage, completed current-soak results, and human player balance/usability remain open.
+
+## Historical five-minute cross-network P2P retests (2026-12-16/17)
 
 - Test guest-flow repair: run `49955284345` initially failed because its browser script filled the hidden room-code field without opening “Join Room.” Commit `7b26f1d` fixed the test workflow; this was a harness/UI sequencing failure, not an ICE result.
 - Normal network: PASS on app SHA `7b26f1d`, Mac host + GitHub Actions guest, run `49957561010`. Five-minute soak passed with fresh host snapshots throughout; gameplay action reached host simulation. Selected ICE route was `srflx/srflx`, observed RTT 191 ms.
@@ -39,7 +47,7 @@ Date: 2026-12-17
 
 - Command: `CHROME_PATH="/path/to/Chrome" P2P_LOCAL_SOAK_MINUTES=5 npm run test:v2-p2p-soak-e2e`.
 - PASS on 2026-12-17, local Chromium host and guest joined through the local signaling process; twenty consecutive 15-second checks passed. The guest DataChannel stayed open and a fresh host checkpoint arrived in every interval; no ICE recovery was needed.
-- Scope: both browser contexts share one computer and network. This catches local app/channel stalls but does not verify external NAT paths, packet-loss tolerance, TURN, multi-hour reliability, or separate ISP connectivity. The cross-network 120-minute soak remains outstanding on the current code revision.
+- Scope: both browser contexts share one computer and network. This catches local app/channel stalls but does not verify external NAT paths, packet-loss tolerance, TURN, multi-hour reliability, or separate ISP connectivity. Cross-network runs are tracked separately above.
 
 ## Optional server-authoritative experiment (not the public game mode)
 
@@ -115,4 +123,4 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - Setup, only after deciding to enable the managed relay: create a Cloudflare Realtime TURN key, then run `npx wrangler secret put TURN_KEY_ID --config server/signal-worker/wrangler.toml` and `npx wrangler secret put TURN_KEY_API_TOKEN --config server/signal-worker/wrangler.toml`, and deploy the signaling Worker. The dashboard/API key must never be put in the browser bundle or repository.
 - Cloudflare currently documents 1,000 GB/month free, then $0.05 per GB of TURN egress to clients. TURN is an external packet relay; it does not simulate matches. [Cloudflare credential guide](https://developers.cloudflare.com/realtime/turn/generate-credentials/) · [Cloudflare pricing FAQ](https://developers.cloudflare.com/realtime/turn/faq/).
 - Local checks: five isolated Worker/credentials tests cover missing secrets, CORS/method rejection, short-lived credential request shape, redacted upstream failures, and the per-IP limit; the Worker E2E confirms the public route stays disabled without secrets. Build passed. Still required before TURN can be called supported: configure a real key, deploy the Worker, and rerun UDP-blocked connectivity until the selected candidate pair is `relay`.
-- Latest 120-minute lossy soak has been started against public app SHA `e73be88` (Actions run `50094085262`); it is separate from the older still-running soak on SHA `349da9e` (`50073749814`). Neither is yet a completed result.
+- Both 120-minute lossy soaks listed in the previous revision have completed successfully; see the current status at the top of this report for interval counts and observed snapshot ages.
