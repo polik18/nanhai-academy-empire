@@ -33,6 +33,8 @@ try {
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
   const aaArtwork=await Promise.all(['jianguo','guoyu','shiyou'].map(faction=>page.request.get(`http://127.0.0.1:${port}/src/assets/nanhai-aa-${faction}-v1.webp`)))
   assert.ok(aaArtwork.every(response=>response.status()===200),'each faction anti-air unit artwork should load successfully')
+  const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-ruins-v1.webp'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))
+  assert.ok(newGameArt.every(response=>response.status()===200),'the mine and salvageable ruin illustrations should load successfully')
   assert.equal(await page.locator('#air-raid-banner').getAttribute('role'),'alert','air raid warning should be exposed as an accessible persistent alert')
   assert.match(await page.locator('#air-raid-banner').textContent(),/空襲警報/)
   await page.locator('#intro h1').waitFor()

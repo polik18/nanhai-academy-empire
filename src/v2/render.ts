@@ -1,5 +1,6 @@
 import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, islandBoundaryRadius, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 import { minimapRectForViewport } from './layout'
+import { unitFacingRotation } from './unit-orientation'
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
@@ -39,6 +40,8 @@ export class Renderer {
   private terrainAtlas=new Image()
   private landscapeAtlas=new Image()
   private resourceAtlas=new Image()
+  private mineImage=new Image()
+  private ruinsImage=new Image()
   private terrainTiles:{sea:HTMLCanvasElement;land:HTMLCanvasElement}|null=null
   private aaVehicleImages:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private unitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
@@ -53,7 +56,7 @@ export class Renderer {
   private fogMemoryCtx!:CanvasRenderingContext2D
   private rememberedResources=new Map<Team,Map<number,number>>()
   private rememberedBuildings=new Map<Team,Map<number,{building:BuildingState;era:number}>>()
-  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;const buildingUrls=[new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href,new URL('../assets/nanhai-building-atlas-industrial-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-modern-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-renewable-v1.webp',import.meta.url).href];this.buildingAtlases.forEach((image,index)=>image.src=buildingUrls[index]);this.terrainAtlas.src=new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href;this.terrainAtlas.onload=()=>{const size=Math.floor(this.terrainAtlas.naturalHeight/2),sea=document.createElement('canvas'),land=document.createElement('canvas');sea.width=land.width=size;sea.height=land.height=size;sea.getContext('2d')!.drawImage(this.terrainAtlas,0,0,this.terrainAtlas.naturalWidth,size,0,0,size,size);land.getContext('2d')!.drawImage(this.terrainAtlas,0,size,this.terrainAtlas.naturalWidth,this.terrainAtlas.naturalHeight-size,0,0,size,size);this.terrainTiles={sea,land};this.terrainCache.clear()};this.landscapeAtlas.src=new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href;this.landscapeAtlas.onload=()=>this.terrainCache.clear();this.resourceAtlas.src=new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.fogVisibleCanvas=document.createElement('canvas');this.fogVisibleCanvas.width=WORLD.width;this.fogVisibleCanvas.height=WORLD.height;this.fogVisibleCtx=this.fogVisibleCanvas.getContext('2d')!;this.fogSeenCanvas=document.createElement('canvas');this.fogSeenCanvas.width=WORLD.width;this.fogSeenCanvas.height=WORLD.height;this.fogSeenCtx=this.fogSeenCanvas.getContext('2d')!;this.fogMemoryCanvas=document.createElement('canvas');this.fogMemoryCanvas.width=WORLD.width;this.fogMemoryCanvas.height=WORLD.height;this.fogMemoryCtx=this.fogMemoryCanvas.getContext('2d')!;this.resize();this.center(610,700)
+  constructor(canvas:HTMLCanvasElement){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;const buildingUrls=[new URL('../assets/nanhai-building-atlas-v3.png',import.meta.url).href,new URL('../assets/nanhai-building-atlas-industrial-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-modern-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-renewable-v1.webp',import.meta.url).href];this.buildingAtlases.forEach((image,index)=>image.src=buildingUrls[index]);this.terrainAtlas.src=new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href;this.terrainAtlas.onload=()=>{const size=Math.floor(this.terrainAtlas.naturalHeight/2),sea=document.createElement('canvas'),land=document.createElement('canvas');sea.width=land.width=size;sea.height=land.height=size;sea.getContext('2d')!.drawImage(this.terrainAtlas,0,0,this.terrainAtlas.naturalWidth,size,0,0,size,size);land.getContext('2d')!.drawImage(this.terrainAtlas,0,size,this.terrainAtlas.naturalWidth,this.terrainAtlas.naturalHeight-size,0,0,size,size);this.terrainTiles={sea,land};this.terrainCache.clear()};this.landscapeAtlas.src=new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href;this.landscapeAtlas.onload=()=>this.terrainCache.clear();this.resourceAtlas.src=new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href;this.mineImage.src=new URL('../assets/nanhai-mine-v1.webp',import.meta.url).href;this.ruinsImage.src=new URL('../assets/nanhai-ruins-v1.webp',import.meta.url).href;this.fogCanvas=document.createElement('canvas');this.fogCanvas.width=WORLD.width;this.fogCanvas.height=WORLD.height;this.fogCtx=this.fogCanvas.getContext('2d')!;this.fogVisibleCanvas=document.createElement('canvas');this.fogVisibleCanvas.width=WORLD.width;this.fogVisibleCanvas.height=WORLD.height;this.fogVisibleCtx=this.fogVisibleCanvas.getContext('2d')!;this.fogSeenCanvas=document.createElement('canvas');this.fogSeenCanvas.width=WORLD.width;this.fogSeenCanvas.height=WORLD.height;this.fogSeenCtx=this.fogSeenCanvas.getContext('2d')!;this.fogMemoryCanvas=document.createElement('canvas');this.fogMemoryCanvas.width=WORLD.width;this.fogMemoryCanvas.height=WORLD.height;this.fogMemoryCtx=this.fogMemoryCanvas.getContext('2d')!;this.resize();this.center(610,700)
     let seed=934752
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
     for(let i=0;i<260;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25),roll=rand(),kind=roll<.43?0:roll<.55?1:roll<.68?2:roll<.79?3:roll<.86?4:roll<.93?5:roll<.98?6:7;this.decorations.push({x,y,kind,size:8+rand()*5})}
@@ -102,10 +105,12 @@ export class Renderer {
   private resources(game:RTSGame,team:Team){
     const c=this.ctx
     let memory=this.rememberedResources.get(team);if(!memory){memory=new Map();this.rememberedResources.set(team,memory)}
+    const drawnRuins=new Set<number>()
     for(const n of game.nodes){
       if(game.isVisible(team,n))memory.set(n.id,n.amount)
       else if(!memory.has(n.id))continue
       const amount=game.isVisible(team,n)?n.amount:memory.get(n.id)!,exhausted=amount<=0&&n.type!=='wood',col=exhausted?'#65645a':({food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'} as const)[n.type],index=({food:0,wood:1,stone:2,metal:3,fuel:4} as const)[n.type]
+      if(n.ruinId!==undefined){if(!drawnRuins.has(n.ruinId)&&this.ruinsImage.complete&&this.ruinsImage.naturalWidth){drawnRuins.add(n.ruinId);c.fillStyle='#182a2870';c.beginPath();c.ellipse(n.x,n.y+20,46,15,0,0,Math.PI*2);c.fill();c.drawImage(this.ruinsImage,n.x-62,n.y-48,124,92)}continue}
       if(!this.resourceAtlas.complete||!this.resourceAtlas.naturalWidth)continue
       c.fillStyle='#182a2870';c.beginPath();c.ellipse(n.x,n.y+20,28,10,0,0,Math.PI*2);c.fill()
       const cellWidth=this.resourceAtlas.naturalWidth/5,cellHeight=this.resourceAtlas.naturalHeight
@@ -142,6 +147,7 @@ export class Renderer {
   private building(b:BuildingState,game:RTSGame,team:Team,rememberedEra=game.era[b.team]){
     const c=this.ctx,r=BUILDING[b.type].radius,col=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#e17c6d'
     const era=rememberedEra
+    if(b.type==='mine'&&this.mineImage.complete&&this.mineImage.naturalWidth){const size=130,x=b.x-size/2,y=b.y-size*.78;c.drawImage(this.mineImage,x,y,size,size);T(c,'礦坑',b.x,b.y+15,10,'#fff2d5',800);this.hpBar(b.x,b.y-size*.72,76,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team);if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-5,y-5,size+10,size+10)}return}
     if(!(b.type==='windfarm'&&era===0)&&this.buildingSprite(b,game,team,era))return
     c.save();c.translate(b.x,b.y);c.scale(1.12,1.12);c.translate(-b.x,-b.y)
     const polygon=(points:Array<[number,number]>,fill:string,stroke='#f2dfb8')=>{
@@ -278,7 +284,7 @@ export class Renderer {
     const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=spriteIndex[u.type],size=r*3.45,c=this.ctx
     c.save();c.globalAlpha=.22;c.fillStyle=col;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.fill();c.globalAlpha=.96;c.strokeStyle='#18252b';c.lineWidth=4;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.stroke();c.strokeStyle=col;c.lineWidth=2;c.stroke();c.restore()
     c.save();c.translate(x,y+bob-attackLift)
-    if(goal&&(domain==='sea'||domain==='air'))c.rotate(Math.atan2(goal.y-y,goal.x-x)+Math.PI/2)
+    if(goal&&(domain==='sea'||domain==='air'))c.rotate(unitFacingRotation(domain,goal.x-x,goal.y-y))
     c.filter=era===1?'sepia(.13) saturate(1.16)':era>=3?'saturate(1.25) hue-rotate(9deg)':'none';c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size);c.filter='none'
     // Faction trim reinforces each distinct atlas when unit sprites are small.
     c.save();c.globalAlpha=.96;c.lineWidth=1.5;c.lineJoin='round'
@@ -375,7 +381,7 @@ export class Renderer {
     const memory=this.fogMemoryCtx;memory.setTransform(1,0,0,1,0,0);memory.globalAlpha=1;memory.globalCompositeOperation='source-over';memory.clearRect(0,0,WORLD.width,WORLD.height);memory.fillStyle='rgba(139,148,140,.42)';memory.fillRect(0,0,WORLD.width,WORLD.height);memory.globalCompositeOperation='destination-in';memory.drawImage(this.fogSeenCanvas,0,0);memory.globalCompositeOperation='destination-out';memory.drawImage(this.fogVisibleCanvas,0,0);memory.globalCompositeOperation='source-over'
     this.fogGame=game;this.fogTick=game.tick;this.fogTeam=team;this.ctx.drawImage(this.fogCanvas,0,0);this.ctx.drawImage(this.fogMemoryCanvas,0,0)
   }
-  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800);c.globalAlpha=1}
+  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:this.buildGhost==='mine'?isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45&&game.nodes.some(node=>node.type==='metal'&&Math.hypot(node.x-x,node.y-y)<=180):isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800);c.globalAlpha=1}
   private selection(){if(!this.drag)return;const c=this.ctx,a=this.drag.a,b=this.drag.b;c.strokeStyle='#ffe2a0';c.lineWidth=2;c.setLineDash([9,5]);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.setLineDash([])}
   private hoverLabel(game:RTSGame,team:Team){
     if(!this.hover)return
@@ -395,6 +401,9 @@ export class Renderer {
       if(distance>BUILDING[building.type].radius+18||distance>=nearest)continue
       nearest=distance;anchor={x:building.x,y:building.y};label=BUILDING_NAMES[building.type]
     }
+    const ruinGroups=new Map<number,{x:number;y:number;buildingType:BuildingType;materials:Partial<Record<keyof typeof RESOURCE_NAMES,number>>}>()
+    for(const node of game.nodes){if(node.ruinId===undefined||!game.isVisible(team,node))continue;const distance=Math.hypot(node.x-p.x,node.y-p.y);if(distance>65||distance>=nearest)continue;const group=ruinGroups.get(node.ruinId)??{x:node.x,y:node.y,buildingType:node.ruinBuildingType??'house',materials:{}};group.materials[node.type]=(group.materials[node.type]??0)+Math.floor(node.amount);ruinGroups.set(node.ruinId,group)}
+    for(const ruin of ruinGroups.values()){nearest=Math.hypot(ruin.x-p.x,ruin.y-p.y);anchor={x:ruin.x,y:ruin.y};label=`${BUILDING_NAMES[ruin.buildingType]}廢墟 · 可取回 ${Object.entries(ruin.materials).map(([resource,amount])=>`${RESOURCE_NAMES[resource as keyof typeof RESOURCE_NAMES]} ${amount}`).join('、')}`}
     if(!label||!anchor)return
     c.save();c.font='800 12px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle'
     const width=c.measureText(label).width+20,x=anchor.x,y=anchor.y-42

@@ -4,7 +4,7 @@ export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
 export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'aircraft' | 'interceptor' | 'bomber' | 'aa-vehicle'
-export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'outpost' | 'tower' | 'windfarm' | 'shelter'
+export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'outpost' | 'tower' | 'windfarm' | 'shelter'
 export type Point = { x: number; y: number }
 export type AIDifficulty = 'easy' | 'standard' | 'hard'
 export type MapId = 'strait' | 'lowland' | 'isles'
@@ -110,7 +110,7 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
 export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', 'aa-vehicle': '防空砲車' }
-export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞' }
+export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
 export const UNIT: Record<UnitType, { era: number; domain: Domain; home: BuildingType; cost: Wallet; hp: number; damage: number; range: number; speed: number; cooldown: number; pop: number }> = {
@@ -144,6 +144,7 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   airfield: { era: 3, cost: cost({ wood: 220, stone: 120, metal: 180 }), hp: 430, radius: 45, buildTime: 15 },
   house: { era: 0, cost: cost({ wood: 75 }), hp: 200, radius: 29, buildTime: 5 },
   farm: { era: 0, cost: cost({ wood: 95 }), hp: 250, radius: 32, buildTime: 7 },
+  mine: { era: 0, cost: cost({ wood: 150, stone: 80, metal: 35 }), hp: 340, radius: 35, buildTime: 12 },
   outpost: { era: 0, cost: cost({ wood: 90, stone: 50 }), hp: 290, radius: 27, buildTime: 7 },
   tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 },
   windfarm: { era: 2, cost: cost({ wood: 170, stone: 90, metal: 120 }), hp: 320, radius: 36, buildTime: 16 },
@@ -160,7 +161,7 @@ export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building:
   swiftcavalry: { name: '疾風騎隊', era: 1, building: 'stable', cost: cost({ food: 100, metal: 65 }), description: '國語時小專屬：騎兵移動速度 +25%', faction: 'guoyu' },
   tidewing: { name: '潮翼偵察', era: 2, building: 'dock', cost: cost({ metal: 135, fuel: 60 }), description: '國語實幼專屬：海空射程 +15%、偵察機視野 +35%', faction: 'shiyou' },
   deepmining: { name: '深層採礦', era: 2, building: 'forge', cost: cost({ food: 90, metal: 100 }), description: '金屬與能源採集效率 +30%' },
-  recycling: { name: '戰場回收', era: 2, building: 'forge', cost: cost({ wood: 100, metal: 80 }), description: '建築被摧毀時回收部分材料' },
+  recycling: { name: '戰場回收', era: 2, building: 'forge', cost: cost({ wood: 100, metal: 80 }), description: '建築廢墟可回收的材料提高至 40%' },
   renewables: { name: '再生能源', era: 2, building: 'forge', cost: cost({ wood: 100, stone: 70, metal: 75 }), description: '解鎖風力發電站；每座每秒生產 0.4 能源' },
   trade: { name: '區域貿易', era: 2, building: 'forge', cost: cost({ food: 90, wood: 90, stone: 45 }), description: '解鎖資源交換市場，將多餘物資換成急需資源' }
 }
@@ -186,7 +187,7 @@ export type PatrolOrder = { origin: Point; destination: Point; towardDestination
 export type CombatBehavior = 'attack' | 'defense' | 'patrol'
 export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; behavior?: CombatBehavior; aiArmyTransport?: boolean; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }>; rallyPoint?: Point }
-export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number }
+export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; ruinId?: number; ruinBuildingType?: BuildingType }
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
 export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'air-raid' | 'air-raid-clear' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
@@ -709,6 +710,7 @@ export class RTSGame {
     const building: BuildingState = { id: this.id++, type, team, x, y, hp, maxHp: hp, progress: ready ? 1 : 0, queue: [] }
     this.buildings.push(building)
     if(type==='farm')this.nodes.push({id:this.id++,type:'food',x,y,amount:500,maxAmount:900,regrowthRate:20,sourceBuildingId:building.id})
+    if(type==='mine')this.nodes.push({id:this.id++,type:'metal',x,y,amount:280,maxAmount:900,regrowthRate:3.4,sourceBuildingId:building.id})
     return building
   }
   population(team: Team) { return this.units.filter(u => u.team === team).reduce((sum, u) => sum + UNIT[u.type].pop, 0) }
@@ -756,6 +758,7 @@ export class RTSGame {
     if(!workers.length)return '請先選取至少一名未在建造中的我方拓荒者。'
     const missing=(Object.keys(BUILDING[type].cost) as Resource[]).filter(resource=>this.wallets[team][resource]<BUILDING[type].cost[resource])
     if(missing.length)return `資源不足：${missing.map(resource=>`${RESOURCE_NAMES[resource]}需 ${BUILDING[type].cost[resource]}（目前 ${Math.floor(this.wallets[team][resource])}）`).join('、')}。`
+    if(type==='mine'&&!this.nodes.some(node=>node.type==='metal'&&D(node,{x,y})<=180))return '礦坑必須蓋在金屬礦脈附近（180 單位內），完工後會慢慢補充金屬。'
     return ''
   }
   build(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
@@ -932,8 +935,8 @@ export class RTSGame {
     const dealt=Math.max(1,Math.round(amount*bonus*techBonus*buildingDefense*infantryDefense))
     const previousHp=target.hp
     target.hp-=dealt
-    if(previousHp>0&&target.hp<=0&&this.hasTech(target.team,'recycling')){
-      const materials='queue'in target?BUILDING[target.type].cost:UNIT[target.type].cost
+    if(previousHp>0&&target.hp<=0&&this.hasTech(target.team,'recycling')&&!('queue'in target)){
+      const materials=UNIT[target.type].cost
       const recovered=(Object.keys(materials) as Resource[]).filter(resource=>resource!=='food').reduce((sum,resource)=>{const amount=Math.floor(materials[resource]*.2);this.wallets[target.team][resource]+=amount;return sum+amount},0)
       if(recovered>0)this.events.push({type:'recycle',x:target.x,y:target.y,team:target.team,message:`戰場回收：${recovered} 單位材料已返還`})
     }
@@ -1075,8 +1078,15 @@ export class RTSGame {
     this.units=this.units.filter(unit=>alive(unit)&&!(unit.embarkedOn!==null&&sunkenShips.has(unit.embarkedOn)))
     for(const unit of this.units)if(unit.embarkedOn!==null&&!this.units.some(ship=>ship.id===unit.embarkedOn&&ship.type==='transport'))unit.hp=0
     this.units=this.units.filter(alive);this.buildings=this.buildings.filter(alive)
-    const farmIds=new Set(this.buildings.filter(b=>b.type==='farm').map(b=>b.id))
-    this.nodes=this.nodes.filter(node=>node.sourceBuildingId===undefined||farmIds.has(node.sourceBuildingId))
+    const resourceBuildingIds=new Set(this.buildings.filter(b=>b.type==='farm'||b.type==='mine').map(b=>b.id))
+    this.nodes=this.nodes.filter(node=>(node.sourceBuildingId===undefined||resourceBuildingIds.has(node.sourceBuildingId))&&(!node.ruinId||node.amount>0))
+    for(const building of dead){
+      if(building.type==='hq')continue
+      const cost=BUILDING[building.type].cost,bonus=this.hasTech(building.team,'recycling') ? .4 : .25,offsets:Array<[number,number]>=[[-20,-10],[20,-8],[0,15]]
+      let index=0
+      for(const resource of ['wood','stone','metal','fuel'] as Resource[]){const amount=Math.floor(cost[resource]*bonus);if(amount<=0)continue;const [dx,dy]=offsets[index++%offsets.length];this.nodes.push({id:this.id++,type:resource,x:building.x+dx,y:building.y+dy,amount,maxAmount:amount,ruinId:building.id,ruinBuildingType:building.type})}
+      if(this.nodes.some(node=>node.ruinId===building.id))this.events.push({type:'recycle',x:building.x,y:building.y,team:building.team,message:`${BUILDING_NAMES[building.type]}成為廢墟；派拓荒者前往取回剩餘材料`})
+    }
     this.selected=new Set([...this.selected].filter(id=>this.units.some(u=>u.id===id)||this.buildings.some(b=>b.id===id)))
     if(dead.some(b=>b.type==='hq')){
       for(const base of dead.filter(b=>b.type==='hq')){this.units=this.units.filter(u=>u.team!==base.team);this.buildings=this.buildings.filter(b=>b.team!==base.team)}

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
+import { unitFacingRotation } from '../src/v2/unit-orientation.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
@@ -77,6 +78,46 @@ test('同兵種雙擊只選取鏡頭內可見的己方同型單位', () => {
   const count = game.selectSameTypeVisible(500, 500, 0, { left: 400, top: 400, right: 800, bottom: 600 })
   assert.equal(count, 2)
   assert.deepEqual([...game.selected], game.units.slice(0, 2).map(unit => unit.id))
+})
+
+test('海空圖集按素材實際朝向轉向，不再把東行單位旋反', () => {
+  assert.equal(unitFacingRotation('sea', 1, 0), -Math.PI * 3 / 4)
+  assert.equal(unitFacingRotation('air', 0, 1), -Math.PI / 4)
+  assert.equal(unitFacingRotation('land', 1, 0), 0)
+})
+
+test('礦坑須蓋在礦脈旁並緩慢再生金屬', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const vein = game.nodes.find(node => node.type === 'metal')
+  const worker = selectWorker(game)
+  game.spawnBuilding(0, 'outpost', vein.x - 120, vein.y, true)
+  game.wallets[0].wood = 500; game.wallets[0].stone = 300; game.wallets[0].metal = 300
+  assert.match(game.buildFailureReason('mine', vein.x + 190, vein.y, 0, [worker.id]), /金屬礦脈附近/)
+  assert.equal(game.build('mine', vein.x - 20, vein.y + 90, 0, [worker.id]), true)
+  const mine = game.buildings.find(building => building.type === 'mine')
+  mine.progress = 1
+  const mineDeposit = game.nodes.find(node => node.sourceBuildingId === mine.id)
+  mineDeposit.amount = 100
+  game.update(.1)
+  assert.ok(mineDeposit.amount > 100 && mineDeposit.amount < mineDeposit.maxAmount, '礦坑應以有限速度補充金屬')
+  assert.equal(game.restoreCheckpoint(game.checkpoint()), true, '礦坑及再生礦脈狀態需可存檔還原')
+})
+
+test('建築被摧毀後留下廢墟，拓荒者能帶回可回收材料', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const target = game.buildings.find(building => building.team === 1 && building.type === 'barracks')
+  target.x = 1050; target.y = 700
+  game.damage(target, 10000, 'cannon', 0)
+  game.update(.05)
+  const salvage = game.nodes.filter(node => node.ruinId === target.id)
+  assert.ok(salvage.length > 0 && salvage.some(node => node.type === 'wood'), '被摧毀建築應在原地留下材料廢墟')
+  const worker = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+  worker.x = salvage[0].x; worker.y = salvage[0].y
+  game.spawnBuilding(0, 'outpost', salvage[0].x + 100, salvage[0].y, true)
+  const resource = salvage[0].type, before = game.wallets[0][resource]
+  game.command(salvage[0].x, salvage[0].y, 0, [worker.id])
+  for (let i = 0; i < 300 && game.wallets[0][resource] === before; i++) game.update(.05)
+  assert.ok(game.wallets[0][resource] > before, '拓荒者應將廢墟材料運回主城')
 })
 
 test('作戰部隊可切換主動攻擊、防禦守點與巡邏行為並納入重播',()=>{
