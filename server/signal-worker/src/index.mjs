@@ -117,7 +117,7 @@ export class SignalLobby extends DurableObject {
       for (let tries = 0; this.room(code).host && tries < 8; tries++) code = roomCode()
       if (this.room(code).host) { send(socket, { type: 'error', message: '房間代碼暫時無法建立' }); return }
       const capacity = [2, 4, 6, 8].includes(msg.capacity) ? msg.capacity : 2
-      Object.assign(state, { code, role: 'host', peerId: '', capacity, created: now })
+      Object.assign(state, { code, role: 'host', peerId: '', capacity, created: now, started: false, members: [], banned: [] })
       socket.serializeAttachment(state)
       await this.scheduleExpiry()
       send(socket, { type: 'created', code, capacity })
@@ -128,21 +128,67 @@ export class SignalLobby extends DurableObject {
       if (state.code) return
       const code = typeof msg.code === 'string' ? msg.code.toUpperCase().trim() : ''
       const { host, guests } = this.room(code)
-      if (!host || now - host.state.created >= MAX_ROOM_AGE || guests.length >= host.state.capacity - 1) {
-        send(socket, { type: 'error', message: '房間不存在或已滿' })
+      const clientId = typeof msg.clientId === 'string' && /^[a-zA-Z0-9-]{16,64}$/.test(msg.clientId) ? msg.clientId : ''
+      if (!host || now - host.state.created >= MAX_ROOM_AGE) {
+        send(socket, { type: 'error', message: '房間不存在或房主已離開' })
         return
       }
+      if (clientId && (host.state.banned || []).includes(clientId)) { send(socket, { type: 'error', message: '房主已將你移出此房間，無法重新加入。' }); return }
+      if (host.state.started && (!clientId || !(host.state.members || []).includes(clientId))) { send(socket, { type: 'error', message: '戰局已開始，無法加入此房間。請房主建立新房間。' }); return }
+      if (guests.length >= host.state.capacity - 1) { send(socket, { type: 'error', message: '房間已滿，無法加入' }); return }
       let seat = 1
       const occupied = new Set(guests.map(({ state: guest }) => Number(guest.peerId.slice(1))))
       while (occupied.has(seat)) seat++
       const peerId = `p${seat}`
-      Object.assign(state, { code, role: 'guest', peerId, capacity: host.state.capacity, created: host.state.created })
+      Object.assign(state, { code, role: 'guest', peerId, capacity: host.state.capacity, created: host.state.created, clientId })
+      if (clientId && !(host.state.members || []).includes(clientId)) {
+        host.state.members = [...(host.state.members || []), clientId]
+        host.socket.serializeAttachment(host.state)
+      }
       socket.serializeAttachment(state)
       send(socket, { type: 'joined', code, peerId, capacity: host.state.capacity })
       send(host.socket, { type: 'peer-joined', peerId, team: seat })
       return
     }
 
+    if (msg.type === 'lock-room') {
+      if (state.code && state.role === 'host') {
+        state.started = true
+        socket.serializeAttachment(state)
+      }
+      return
+    }
+    if (msg.type === 'reject-peer') {
+      if (!state.code || state.role !== 'host') return
+      const peerId = typeof msg.peerId === 'string' ? msg.peerId : ''
+      const { guests } = this.room(state.code)
+      const guest = guests.find(member => member.state.peerId === peerId)
+      if (!guest) return
+      send(guest.socket, { type: 'error', message: typeof msg.data?.message === 'string' ? msg.data.message : '戰局已開始，無法加入此房間。' })
+      guest.state.closing = true
+      guest.socket.serializeAttachment(guest.state)
+      try { guest.socket.close(4001, '房間已開戰') } catch {}
+      return
+    }
+    if (msg.type === 'kick-peer') {
+      if (!state.code || state.role !== 'host' || state.started) return
+      const peerId = typeof msg.peerId === 'string' ? msg.peerId : ''
+      const { guests } = this.room(state.code)
+      const guest = guests.find(member => member.state.peerId === peerId)
+      if (!guest) return
+      const clientId = guest.state.clientId
+      if (clientId) {
+        state.banned = [...new Set([...(state.banned || []), clientId])]
+        state.members = (state.members || []).filter(id => id !== clientId)
+        socket.serializeAttachment(state)
+      }
+      send(guest.socket, { type: 'error', message: '房主已將你移出此房間，無法重新加入。' })
+      guest.state.closing = true
+      guest.socket.serializeAttachment(guest.state)
+      try { guest.socket.close(4002, '房主已移出房間') } catch {}
+      send(socket, { type: 'peer-left', peerId, kicked: true })
+      return
+    }
     if (!['offer', 'answer', 'candidate', 'restart-request'].includes(msg.type)) return
     if (!state.code || !msg.data || JSON.stringify(msg.data).length > 24 * 1024) return
     const { host, guests } = this.room(state.code)

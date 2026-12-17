@@ -36,6 +36,10 @@ jobs:
         run: npm run test:v2-p2p-sync-e2e
         env:
           CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
+      - name: Verify V2 room lifecycle and return-to-menu controls
+        run: npm run test:v2-network-e2e && npm run test:v2-e2e
+        env:
+          CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
       - name: Evaluate faction balance matrix
         run: npm run evaluate:balance
       - name: Test Cloudflare signaling Worker

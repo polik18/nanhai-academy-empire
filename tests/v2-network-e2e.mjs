@@ -20,7 +20,7 @@ async function waitForUrl(url) {
 }
 async function waitFor(page, expression, message) {
   await page.waitForFunction(expression, undefined, { timeout: 15000 }).catch(async () => {
-    const details=await page.evaluate(()=>({statuses:window.__v2State?.statuses,peers:[...(window.__v2Network?.peers??[])].map(([id,peer])=>({id,state:peer.connection.connectionState,ice:peer.connection.iceConnectionState,signaling:peer.connection.signalingState,channel:peer.channel?.readyState,restarts:peer.restartAttempts}))})).catch(()=>null)
+    const details=await page.evaluate(()=>({statuses:window.__v2State?.statuses,networkStatus:document.querySelector('#network-status')?.textContent,role:window.__gameNetwork?.role,lastSignalError:window.__gameNetwork?.lastSignalError,clientId:localStorage.getItem('nanhai-v2-client-id'),peers:[...(window.__gameNetwork?.peers??[])].map(([id,peer])=>({id,state:peer.connection.connectionState,ice:peer.connection.iceConnectionState,signaling:peer.connection.signalingState,channel:peer.channel?.readyState,restarts:peer.restartAttempts}))})).catch(()=>null)
     throw new Error(`${message}; diagnostics=${JSON.stringify(details)}`)
   })
 }
@@ -28,6 +28,12 @@ async function joinRoomFromUi(page, code) {
   await page.locator('#join-room-open').click()
   await page.locator('#room-code').fill(code)
   await page.locator('#join-room').click()
+}
+async function leaveMatchForMenu(page) {
+  page.once('dialog', dialog => dialog.accept())
+  await page.locator('#menu-button').click()
+  await page.locator('#leave-match').click()
+  await page.locator('#intro').waitFor({ state: 'visible' })
 }
 
 const signalPort = await freePort()
@@ -219,9 +225,20 @@ try {
     if (i === 2) await gamePages[i].locator('[data-faction="shiyou"]').click()
     await joinRoomFromUi(gamePages[i],roomCode)
   }
+  const rejoiningClientId = await gamePages[3].evaluate(() => localStorage.getItem('nanhai-v2-client-id'))
+  assert.match(rejoiningClientId ?? '', /^[a-f0-9-]{36}$/i, 'each browser should have a persistent room identity for reconnect and kick protection')
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人 4/4'), 'three game UI guests did not connect')
   await waitFor(gamePages[0], () => { const rows=[...document.querySelectorAll('#room-roster [data-seat]')]; return rows.length===4&&rows.filter(row=>row.classList.contains('connected')).length===4 }, 'four-seat roster did not show all connected players')
   await Promise.all(gamePages.map(page => page.locator('#ready-online').waitFor({ state: 'visible' })))
+  assert.equal(await gamePages[1].locator('#ready-online').textContent(), '準備開戰', 'joined players should see the action to mark themselves ready')
+  assert.equal(await gamePages[1].locator('#start-online').isVisible(), false, 'joined players should not see the host-only start action')
+  assert.equal(await gamePages[0].locator('#start-online').isVisible(), true, 'the host should see the start action')
+  await gamePages[1].locator('#chat-toggle').click()
+  await gamePages[1].locator('#chat-input').fill('等待時也能聊天')
+  await gamePages[1].locator('#chat-form button').click()
+  if (await gamePages[0].locator('#chat-panel').isHidden()) await gamePages[0].locator('#chat-toggle').click()
+  await gamePages[0].locator('#chat-log').filter({ hasText: '等待時也能聊天' }).waitFor()
+  await gamePages[1].locator('#chat-log').filter({ hasText: '等待時也能聊天' }).waitFor()
   await Promise.all(gamePages.map(page => page.locator('#ready-online').click()))
   await waitFor(gamePages[0], () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'four-seat host should start after all humans are ready')
   await gamePages[0].locator('#start-online').click()
@@ -229,6 +246,10 @@ try {
   await Promise.all(gamePages.slice(1).map(page => page.locator('#top-hud').waitFor({ state: 'visible' })))
   await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()))
   await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '地圖 大陸' }).waitFor()))
+  if (await gamePages[0].locator('#chat-panel').isHidden()) await gamePages[0].locator('#chat-toggle').click()
+  await gamePages[0].locator('#chat-input').fill('開戰後也能聊天')
+  await gamePages[0].locator('#chat-form button').click()
+  await gamePages[1].locator('#chat-log').filter({ hasText: '開戰後也能聊天' }).waitFor()
   await Promise.all([gamePages[0], gamePages[1]].map(page => waitFor(page, () => {
     const badge = document.querySelector('#network-quality')
     return badge && !badge.classList.contains('hidden') && /p\d+ \d+ ms/.test(badge.textContent)
@@ -256,6 +277,7 @@ try {
   const rejoinPage = await contexts[3].newPage()
   rejoinPage.on('pageerror', error => { throw error })
   await rejoinPage.goto('http://127.0.0.1:' + webPort + '/')
+  await rejoinPage.evaluate(clientId => localStorage.setItem('nanhai-v2-client-id', clientId), rejoiningClientId)
   await rejoinPage.locator('[data-faction="shiyou"]').click()
   await joinRoomFromUi(rejoinPage,roomCode)
   await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已透過 RTCDataChannel 連線'), 'returning player did not reclaim the open seat')
@@ -263,7 +285,47 @@ try {
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
   await waitFor(rejoinPage, () => document.querySelector('#network-status')?.textContent?.includes('席位 4'), 'returning player did not receive the current game snapshot')
 
-  console.log('V2 MULTI-RTC E2E PASS：八席 RTC 星狀連線、四席 2v2 開戰／指令同步／離席 AI 接手與回房還原成功')
+  await leaveMatchForMenu(gamePages[1])
+  await leaveMatchForMenu(gamePages[2])
+  await leaveMatchForMenu(gamePages[0])
+  await gamePages[0].locator('#team-mode').selectOption('ffa')
+  await gamePages[0].locator('#room-size').selectOption('4')
+  await gamePages[0].locator('#create-room').click()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'new unlocked room was not created')
+  const lockedRoomCode = await gamePages[0].locator('#room-share-code').textContent()
+  await gamePages[0].evaluate(() => {
+    const network=window.__gameNetwork,createOffer=network.createOffer.bind(network)
+    network.createOffer=async(...args)=>{await new Promise(resolve=>setTimeout(resolve,1500));return createOffer(...args)}
+  })
+  await joinRoomFromUi(gamePages[2], lockedRoomCode)
+  await gamePages[2].locator('#ready-online').waitFor({ state: 'visible' })
+  assert.equal(await gamePages[2].evaluate(()=>window.__gameNetwork.connectedCount),0,'joined player should be able to prepare while the RTC data channel is still connecting')
+  await gamePages[2].locator('#ready-online').click()
+  await gamePages[2].locator('#ready-online').filter({hasText:'取消準備'}).waitFor()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('真人 2/4'), 'two-seat pregame lobby did not form')
+  await gamePages[0].locator('#ready-online').click()
+  await waitFor(gamePages[0], () => { const button = document.querySelector('#start-online'); return button && !button.disabled }, 'host could not start with the joined player ready')
+  await gamePages[0].locator('#start-online').click()
+  await Promise.all([gamePages[0], gamePages[2]].map(page => page.locator('#top-hud').waitFor({ state: 'visible' })))
+  await joinRoomFromUi(gamePages[1], lockedRoomCode)
+  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent?.includes('戰局已開始，無法加入'), 'late join attempt did not show clear in-game feedback')
+  await waitFor(gamePages[1], () => document.querySelector('#network-status')?.textContent?.includes('戰局已開始，無法加入'), 'late join rejection was not kept in the room status')
+
+  await leaveMatchForMenu(gamePages[0])
+  await leaveMatchForMenu(gamePages[2])
+  await gamePages[0].locator('#team-mode').selectOption('ffa')
+  await gamePages[0].locator('#room-size').selectOption('2')
+  await gamePages[0].locator('#create-room').click()
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'kick-test room was not created')
+  const kickRoomCode = await gamePages[0].locator('#room-share-code').textContent()
+  await joinRoomFromUi(gamePages[1], kickRoomCode)
+  await gamePages[0].locator('#room-roster [aria-label^="踢出"]').waitFor()
+  await gamePages[0].locator('#room-roster [aria-label^="踢出"]').click()
+  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent?.includes('房主已將你移出此房間'), 'kicked player did not receive an immediate explanation')
+  await joinRoomFromUi(gamePages[1], kickRoomCode)
+  await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent?.includes('無法重新加入'), 'kicked player could rejoin the same room')
+
+  console.log('V2 MULTI-RTC E2E PASS：八席直連、等待／開戰聊天、準備按鈕、既有玩家重連、開戰拒絕、房主踢人封鎖、回主畫面與 AI 接手')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

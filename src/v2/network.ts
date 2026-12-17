@@ -1,5 +1,5 @@
 export type V2NetworkRole = 'host' | 'guest'
-export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'ping' | 'pong' | 'error'
+export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'reject-peer' | 'ping' | 'pong' | 'error'
 export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
 export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; nickname?: string; latency?: number | null }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
@@ -66,6 +66,9 @@ export class V2Multiplayer {
   onDisconnect: (peerId?: string) => void = () => {}
   onLatency: (peerId: string, milliseconds: number) => void = () => {}
   private socket: WebSocket | null = null
+  private roomLocked = false
+  private admittedPeerIds = new Set<string>()
+  private lastSignalError = ''
   private signalHeartbeat: ReturnType<typeof setInterval> | null = null
   private authorityChannel: RTCDataChannel | null = null
   private authoritySocketTransport = false
@@ -335,10 +338,27 @@ export class V2Multiplayer {
     await this.openSignal('guest', code)
   }
 
+  kickPeer(peerId: string) {
+    if (this.role !== 'host' || this.authoritative || this.roomLocked || this.socket?.readyState !== WebSocket.OPEN) return false
+    this.socket.send(JSON.stringify({ type: 'kick-peer', peerId }))
+    return true
+  }
+
+  lockRoom() {
+    if (this.role !== 'host' || this.authoritative) return
+    this.roomLocked = true
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'lock-room' }))
+  }
+
   private openSignal(role: V2NetworkRole, code = '', capacity = 2): Promise<void> {
     this.close()
     this.intentionalClose = false
+    this.clientId = localStorage.getItem('nanhai-v2-client-id') || this.clientId || crypto.randomUUID()
+    localStorage.setItem('nanhai-v2-client-id', this.clientId)
     this.role = role
+    this.roomLocked = false
+    this.admittedPeerIds.clear()
+    this.lastSignalError = ''
     this.code = code.toUpperCase().trim()
     this.capacity = capacity
     return new Promise((resolve, reject) => {
@@ -352,7 +372,7 @@ export class V2Multiplayer {
         socket.close()
       }, 8000)
       socket.onopen = () => {
-        const request = role === 'host' ? { type: 'create', capacity: this.capacity } : { type: 'join', code: this.code }
+        const request = role === 'host' ? { type: 'create', capacity: this.capacity, clientId: this.clientId } : { type: 'join', code: this.code, clientId: this.clientId }
         socket.send(JSON.stringify(request))
         this.signalHeartbeat = setInterval(() => {
           if (this.socket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', nonce: Date.now() }))
@@ -371,7 +391,8 @@ export class V2Multiplayer {
             this.signalHeartbeat = null
           }
           const directPeerActive = [...this.peers.values()].some(peer => peer.connection.connectionState === 'connected' && peer.channel?.readyState === 'open')
-          if (directPeerActive) this.onStatus('訊號服務中斷；玩家直連仍可繼續')
+          if (this.lastSignalError) this.onStatus(this.lastSignalError)
+          else if (directPeerActive) this.onStatus('訊號服務中斷；玩家直連仍可繼續')
           else {
             this.onStatus('訊號服務中斷')
             this.onDisconnect()
@@ -388,7 +409,9 @@ export class V2Multiplayer {
           if (settled) return
           settled = true
           clearTimeout(timeout)
+          this.lastSignalError = error.message
           reject(error)
+          if (socket.readyState === WebSocket.OPEN) socket.close(4000, 'room join rejected')
         })
       }
     })
@@ -414,6 +437,11 @@ export class V2Multiplayer {
         this.onStatus(role === 'host' ? '房間已建立，等待玩家加入' : '已加入房間，正在建立直連')
         connected()
       } else if (message.type === 'peer-joined' && role === 'host' && message.peerId) {
+        if (this.roomLocked && !this.admittedPeerIds.has(message.peerId)) {
+          this.signal('reject-peer', message.peerId, { message: '戰局已開始，無法加入此房間。' })
+          return
+        }
+        this.admittedPeerIds.add(message.peerId)
         const team = Number.isInteger(message.team) ? message.team! : Number(message.peerId.slice(1))
         this.onPeerJoined(message.peerId, team)
         void this.createOffer(message.peerId).catch(error => this.onStatus('建立 peer 連線失敗：' + String(error)))
@@ -457,6 +485,7 @@ export class V2Multiplayer {
         this.onPeerLeft(message.peerId)
       } else if (message.type === 'error') {
         const error = new Error(message.message || '連線錯誤')
+        this.lastSignalError = error.message
         this.onStatus(error.message)
         failed(error)
       }
@@ -467,7 +496,7 @@ export class V2Multiplayer {
     }
   }
 
-  private signal(type: 'offer' | 'answer' | 'candidate' | 'restart-request', peerId: string, data: RTCSessionDescriptionInit | RTCIceCandidateInit | Record<string, never>) {
+  private signal(type: 'offer' | 'answer' | 'candidate' | 'restart-request' | 'reject-peer', peerId: string, data: RTCSessionDescriptionInit | RTCIceCandidateInit | Record<string, unknown>) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type, peerId, data }))
   }
 

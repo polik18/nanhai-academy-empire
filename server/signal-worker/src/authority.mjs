@@ -262,6 +262,9 @@ export class AuthorityLobby extends DurableObject {
         send(socket, { type: 'action-accepted', requestId })
           this.snapshot(room, seat, true)
       } else send(socket, { type: 'error', requestId, message: '操作未成功：請確認資源、時代、建築與人口條件' })
+      } else if (packet.type === 'chat' && typeof packet.text === 'string') {
+        const chat = { type: 'chat', team: seat.team, nickname: String(packet.nickname || `玩家 ${seat.team + 1}`).slice(0, 16), text: packet.text.trim().slice(0, 240) }
+        if (chat.text) for (const member of room.seats.values()) if (member.connected) send(member.socket, chat)
       } else if (packet.type === 'ping') send(socket, { type: 'pong', nonce: packet.nonce, time: now })
       else if (packet.type === 'latency-report' && Number.isFinite(packet.milliseconds)) {
         seat.latency = Math.max(0, Math.min(60_000, Math.round(packet.milliseconds)))

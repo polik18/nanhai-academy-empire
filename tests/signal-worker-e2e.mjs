@@ -65,9 +65,10 @@ try {
   assert.deepEqual(await pong, { type: 'pong', nonce: 1700000000 }, 'signal keepalive should receive an acknowledgment')
 
   const guest = await connect(origin.replace('http:', 'ws:')); sockets.push(guest)
+  const reconnectId = 'worker-reconnect-client-0001'
   const peerJoined = packet(host, 'peer-joined')
   const joined = packet(guest, 'joined')
-  guest.send(JSON.stringify({ type: 'join', code: code.toLowerCase() }))
+  guest.send(JSON.stringify({ type: 'join', code: code.toLowerCase(), clientId: reconnectId }))
   assert.equal((await joined).peerId, 'p1')
   assert.equal((await peerJoined).team, 1)
 
@@ -96,12 +97,32 @@ try {
   const rejected = await connect(origin.replace('http:', 'ws:')); sockets.push(rejected)
   const full = packet(rejected, 'error')
   rejected.send(JSON.stringify({ type: 'join', code }))
-  assert.match((await full).message, /不存在或已滿/)
+  assert.match((await full).message, /房間已滿/)
 
   const left = packet(host, 'peer-left')
   guest.close()
   assert.equal((await left).peerId, 'p1')
-  console.log('CLOUDFLARE SIGNAL WORKER E2E PASS：健康檢查、建房、加入、SDP 訊號路由、滿房拒絕與離席通知')
+  host.send(JSON.stringify({ type: 'lock-room' }))
+  const late = await connect(origin.replace('http:', 'ws:')); sockets.push(late)
+  const lateError = packet(late, 'error')
+  late.send(JSON.stringify({ type: 'join', code }))
+  assert.match((await lateError).message, /戰局已開始.*無法加入/)
+  const host2 = await connect(origin.replace('http:', 'ws:')); sockets.push(host2)
+  const created2 = packet(host2, 'created'); host2.send(JSON.stringify({ type: 'create', capacity: 4 })); const { code: code2 } = await created2
+  const reconnect = await connect(origin.replace('http:', 'ws:')); sockets.push(reconnect)
+  const reconnectJoin = packet(reconnect, 'joined'); reconnect.send(JSON.stringify({ type: 'join', code: code2, clientId: reconnectId })); assert.equal((await reconnectJoin).peerId, 'p1')
+  host2.send(JSON.stringify({ type: 'lock-room' }))
+  const returning = await connect(origin.replace('http:', 'ws:')); sockets.push(returning)
+  const returningJoin = packet(returning, 'joined'); returning.send(JSON.stringify({ type: 'join', code: code2, clientId: reconnectId })); assert.equal((await returningJoin).peerId, 'p2', 'a known room member can reclaim a seat after launch')
+
+  const host3 = await connect(origin.replace('http:', 'ws:')); sockets.push(host3)
+  const created3 = packet(host3, 'created'); host3.send(JSON.stringify({ type: 'create', capacity: 2 })); const { code: code3 } = await created3
+  const kickedGuest = await connect(origin.replace('http:', 'ws:')); sockets.push(kickedGuest)
+  const kickedJoin = packet(kickedGuest, 'joined'); kickedGuest.send(JSON.stringify({ type: 'join', code: code3, clientId: 'worker-kicked-client-0001' })); assert.equal((await kickedJoin).peerId, 'p1')
+  const kickedError = packet(kickedGuest, 'error'); host3.send(JSON.stringify({ type: 'kick-peer', peerId: 'p1' })); assert.match((await kickedError).message, /房主已將你移出/)
+  const kickedReturn = await connect(origin.replace('http:', 'ws:')); sockets.push(kickedReturn)
+  const blocked = packet(kickedReturn, 'error'); kickedReturn.send(JSON.stringify({ type: 'join', code: code3, clientId: 'worker-kicked-client-0001' })); assert.match((await blocked).message, /無法重新加入/)
+  console.log('CLOUDFLARE SIGNAL WORKER E2E PASS：健康檢查、建房、加入、SDP 路由、離席、開戰拒絕、既有玩家重連與踢人封鎖')
 } catch (error) {
   console.error(logs)
   throw error

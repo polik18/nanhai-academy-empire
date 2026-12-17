@@ -56,21 +56,55 @@ wss.on('connection', ws => {
         if (clients.has(ws)) return
         const code = roomCode()
         const capacity = [2, 4, 6, 8].includes(msg.capacity) ? msg.capacity : 2
-        rooms.set(code, { host: ws, guests: new Map(), capacity, created: now })
+        rooms.set(code, { host: ws, guests: new Map(), capacity, created: now, started: false, members: new Set(), banned: new Set() })
         clients.set(ws, { code, role: 'host' })
         send(ws, { type: 'created', code, capacity })
       } else if (msg.type === 'join') {
         if (clients.has(ws)) return
         const code = typeof msg.code === 'string' ? msg.code.toUpperCase().trim() : ''
         const room = rooms.get(code)
-        if (!room || room.guests.size >= room.capacity - 1 || room.host.readyState !== WebSocket.OPEN) { send(ws, { type: 'error', message: '房間不存在或已滿' }); return }
+        const clientId = typeof msg.clientId === 'string' && /^[a-zA-Z0-9-]{16,64}$/.test(msg.clientId) ? msg.clientId : ''
+        if (!room || room.host.readyState !== WebSocket.OPEN) { send(ws, { type: 'error', message: '房間不存在或房主已離開' }); return }
+        if (clientId && room.banned.has(clientId)) { send(ws, { type: 'error', message: '房主已將你移出此房間，無法重新加入。' }); return }
+        if (room.started && (!clientId || !room.members.has(clientId))) { send(ws, { type: 'error', message: '戰局已開始，無法加入此房間。請請房主建立新房間。' }); return }
+        if (room.guests.size >= room.capacity - 1) { send(ws, { type: 'error', message: '房間已滿，無法加入' }); return }
         let seat = 1
         while (room.guests.has(`p${seat}`)) seat++
         const peerId = `p${seat}`
         room.guests.set(peerId, ws)
-        clients.set(ws, { code, role: 'guest', peerId })
+        if (clientId) room.members.add(clientId)
+        clients.set(ws, { code, role: 'guest', peerId, clientId })
         send(ws, { type: 'joined', code, peerId, capacity: room.capacity })
         send(room.host, { type: 'peer-joined', peerId, team: seat })
+      } else if (msg.type === 'lock-room') {
+        const state = clients.get(ws)
+        const room = state?.role === 'host' ? rooms.get(state.code) : null
+        if (room) room.started = true
+      } else if (msg.type === 'reject-peer') {
+        const state = clients.get(ws)
+        const room = state?.role === 'host' ? rooms.get(state.code) : null
+        const peerId = typeof msg.peerId === 'string' ? msg.peerId : ''
+        const guest = room?.guests.get(peerId)
+        if (room && guest) {
+          send(guest, { type: 'error', message: typeof msg.data?.message === 'string' ? msg.data.message : '戰局已開始，無法加入此房間。' })
+          room.guests.delete(peerId)
+          clients.delete(guest)
+          guest.close(4001, '房間已開戰')
+        }
+      } else if (msg.type === 'kick-peer') {
+        const state = clients.get(ws)
+        const room = state?.role === 'host' ? rooms.get(state.code) : null
+        const peerId = typeof msg.peerId === 'string' ? msg.peerId : ''
+        const guest = room?.guests.get(peerId)
+        const guestState = guest && clients.get(guest)
+        if (room && !room.started && guest && guestState) {
+          if (guestState.clientId) { room.banned.add(guestState.clientId); room.members.delete(guestState.clientId) }
+          send(guest, { type: 'error', message: '房主已將你移出此房間，無法重新加入。' })
+          room.guests.delete(peerId)
+          clients.delete(guest)
+          send(ws, { type: 'peer-left', peerId, kicked: true })
+          guest.close(4002, '房主已移出房間')
+        }
       } else if (['offer', 'answer', 'candidate', 'restart-request'].includes(msg.type)) {
         const state = clients.get(ws)
         if (!state || !msg.data || JSON.stringify(msg.data).length > 24 * 1024) return

@@ -68,7 +68,7 @@ test('signaling 支援四席 RTC 房間、peer 路由與離席補位，且滿房
   const peers = []
   for (let seat = 1; seat <= 3; seat++) {
     const peerJoined = waitFor(host, msg => msg.type === 'peer-joined' && msg.team === seat)
-    const guest = await openClient(port, { type: 'join', code: created.code })
+    const guest = await openClient(port, { type: 'join', code: created.code, ...(seat === 1 ? { clientId: 'reconnect-member-00000001' } : {}) })
     sockets.push(guest)
     const joined = await waitFor(guest, msg => msg.type === 'joined')
     assert.equal(joined.peerId, 'p' + seat)
@@ -102,9 +102,42 @@ test('signaling 支援四席 RTC 房間、peer 路由與離席補位，且滿房
   assert.equal((await waitFor(replacement, msg => msg.type === 'joined')).peerId, 'p2')
   await replacementNotice
 
+  host.send(JSON.stringify({ type: 'lock-room' }))
+  const firstLeft = waitFor(host, msg => msg.type === 'peer-left' && msg.peerId === 'p1')
+  peers[0].close()
+  await firstLeft
+  const resumed = await openClient(port, { type: 'join', code: created.code, clientId: 'reconnect-member-00000001' })
+  sockets.push(resumed)
+  assert.equal((await waitFor(resumed, msg => msg.type === 'joined')).peerId, 'p1', 'a player who belonged to the room may reconnect after the match starts')
+  const lateGuest = await openClient(port, { type: 'join', code: created.code })
+  sockets.push(lateGuest)
+  assert.match((await waitFor(lateGuest, msg => msg.type === 'error')).message, /戰局已開始.*無法加入/)
+
   const hostLeft = waitFor(replacement, msg => msg.type === 'peer-left' && msg.peerId === 'p2')
   host.close()
   await hostLeft
+})
+
+test('signaling 房主可踢出等待中的玩家，該玩家同一房間不可再加入', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/signaling.mjs'], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: 'ignore' })
+  const sockets = []
+  t.after(async () => { for (const socket of sockets) socket.close(); child.kill(); await once(child, 'exit').catch(() => {}) })
+  let healthy = false
+  for (let i = 0; i < 50; i++) { try { healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok; if (healthy) break } catch {}; await new Promise(resolve => setTimeout(resolve, 80)) }
+  assert.equal(healthy, true)
+  const host = new WebSocket(`ws://127.0.0.1:${port}`); sockets.push(host); await once(host, 'open')
+  const createdWait = waitFor(host, msg => msg.type === 'created'); host.send(JSON.stringify({ type: 'create', capacity: 2 })); const { code } = await createdWait
+  const clientId = 'kick-target-client-000001'
+  const guest = await openClient(port, { type: 'join', code, clientId }); sockets.push(guest)
+  assert.equal((await waitFor(guest, msg => msg.type === 'joined')).peerId, 'p1')
+  const kicked = waitFor(guest, msg => msg.type === 'error')
+  const left = waitFor(host, msg => msg.type === 'peer-left' && msg.peerId === 'p1')
+  host.send(JSON.stringify({ type: 'kick-peer', peerId: 'p1' }))
+  assert.match((await kicked).message, /房主已將你移出/)
+  await left
+  const returned = await openClient(port, { type: 'join', code, clientId }); sockets.push(returned)
+  assert.match((await waitFor(returned, msg => msg.type === 'error')).message, /無法重新加入/)
 })
 
 test('signaling 支援八席房間、p7 訊息路由與離席席位重用', async t => {
