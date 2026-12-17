@@ -57,6 +57,7 @@ try {
   const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
   await page.locator('#tutorial-start').click()
+  await page.waitForFunction(() => document.querySelector('#sound')?.getAttribute('data-audio-ready') === 'true')
   const musicResponse = await musicResponsePromise
   assert.ok([200, 206].includes(musicResponse.status()), 'default licensed MP3 should load successfully')
   assert.match(musicResponse.headers()['content-type'] || '', /audio\/mpeg/i)
