@@ -8,10 +8,11 @@ const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&
 
 test('小螢幕小地圖縮小並避開 HUD，桌面尺寸維持既有配置', () => {
   const portrait=minimapRectForViewport(390,844)
-  assert.ok(portrait.w<160&&portrait.w/390<.41,'手機直向小地圖不可佔據過多寬度')
+  assert.ok(portrait.w<=112&&portrait.w/390<.3,'手機直向小地圖應縮至窄版，避免遮擋戰場')
   assert.ok(portrait.x>=0&&portrait.x+portrait.w<=390,'手機直向小地圖需完整留在畫面內')
   assert.ok(portrait.y>=0&&portrait.y+portrait.h<=590,'手機直向小地圖需留在底部操作 HUD 上方')
   const landscape=minimapRectForViewport(844,390)
+  assert.ok(landscape.w<=128,'手機橫向小地圖應維持緊湊尺寸')
   assert.ok(landscape.y>=78&&landscape.y+landscape.h<=230,'手機橫向小地圖需避開頂部與底部 HUD')
   assert.deepEqual(minimapRectForViewport(1280,900),{x:22,y:495,w:224,h:146})
 })
