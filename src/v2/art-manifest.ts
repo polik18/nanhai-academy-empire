@@ -22,7 +22,17 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-mine-v1.webp',
   'nanhai-ruins-v1.webp',
   'nanhai-shelter-v1.webp',
+  'nanhai-house-industrial-v1.webp',
+  'nanhai-house-modern-v1.webp',
+  'nanhai-house-renewable-v1.webp',
 ] as const
+
+/** Distinct residential silhouettes from the industrial era onward. */
+export const ERA_HOUSE_ART = {
+  1: 'nanhai-house-industrial-v1.webp',
+  2: 'nanhai-house-modern-v1.webp',
+  3: 'nanhai-house-renewable-v1.webp',
+} satisfies Record<1 | 2 | 3, string>
 
 /** Atlas cell index for each regular unit; anti-air vehicles have dedicated art. */
 export const UNIT_ATLAS_CELLS = {

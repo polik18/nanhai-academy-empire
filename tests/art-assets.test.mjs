@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
-import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
+import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
 
 const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
 
@@ -20,7 +20,7 @@ test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
 
 test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔頭', () => {
   assert.equal(new Set(ACTIVE_GAME_ART_ASSETS).size, ACTIVE_GAME_ART_ASSETS.length, '素材清冊不可重複')
-  const rendererSources = ['../src/v2/main.ts', '../src/v2/render.ts'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
+  const rendererSources = ['../src/v2/main.ts', '../src/v2/render.ts', '../src/v2/art-manifest.ts'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
   const referencedAssets = new Set([...rendererSources.matchAll(/nanhai-[\w-]+\.(?:png|webp)/g)].map(match => match[0]))
   assert.deepEqual([...ACTIVE_GAME_ART_ASSETS].sort(), [...referencedAssets].sort(), '新增或移除 V2 renderer 圖檔時必須同步維護素材清冊')
   for (const name of ACTIVE_GAME_ART_ASSETS) {
@@ -30,6 +30,19 @@ test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔
     const png = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
     const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
     assert.ok(png || webp, `${name} must be a supported raster image`)
+  }
+})
+
+test('工業、現代與再生時代住宅使用各自的透明原創插畫',()=>{
+  const expected={1:'nanhai-house-industrial-v1.webp',2:'nanhai-house-modern-v1.webp',3:'nanhai-house-renewable-v1.webp'}
+  assert.deepEqual(ERA_HOUSE_ART,expected,'each later era must switch the house silhouette, not only tint ancient artwork')
+  const sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  for(const name of Object.values(expected)){
+    const bytes=readFileSync(`${assetRoot}${name}`)
+    assert.equal(bytes.toString('ascii',12,16),'VP8X',`${name} must be an alpha-capable extended WebP`)
+    assert.ok((bytes[20]&0x10)!==0,`${name} must retain transparent background pixels`)
+    const sha=createHash('sha256').update(bytes).digest('hex')
+    assert.ok(sources.includes(name)&&sources.includes(sha),`${name} needs a traceable generation prompt and matching SHA-256`)
   }
 })
 
