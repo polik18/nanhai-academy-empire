@@ -71,7 +71,7 @@ wss.on('connection', ws => {
         clients.set(ws, { code, role: 'guest', peerId })
         send(ws, { type: 'joined', code, peerId, capacity: room.capacity })
         send(room.host, { type: 'peer-joined', peerId, team: seat })
-      } else if (['offer', 'answer', 'candidate'].includes(msg.type)) {
+      } else if (['offer', 'answer', 'candidate', 'restart-request'].includes(msg.type)) {
         const state = clients.get(ws)
         if (!state || !msg.data || JSON.stringify(msg.data).length > 24 * 1024) return
         const room = rooms.get(state.code)
@@ -82,6 +82,7 @@ wss.on('connection', ws => {
         const peer = state.role === 'host' ? room.guests.get(peerId) : room.host
         if (msg.type === 'offer' && state.role !== 'host') return
         if (msg.type === 'answer' && state.role !== 'guest') return
+        if (msg.type === 'restart-request' && state.role !== 'guest') return
         if (state.role === 'guest' && peerId !== state.peerId) return
         send(peer, { type: msg.type, data: msg.data, peerId })
       }

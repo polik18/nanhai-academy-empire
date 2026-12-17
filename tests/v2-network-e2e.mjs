@@ -19,7 +19,10 @@ async function waitForUrl(url) {
   throw new Error('service did not become ready: ' + url)
 }
 async function waitFor(page, expression, message) {
-  await page.waitForFunction(expression, undefined, { timeout: 15000 }).catch(() => { throw new Error(message) })
+  await page.waitForFunction(expression, undefined, { timeout: 15000 }).catch(async () => {
+    const details=await page.evaluate(()=>({statuses:window.__v2State?.statuses,peers:[...(window.__v2Network?.peers??[])].map(([id,peer])=>({id,state:peer.connection.connectionState,ice:peer.connection.iceConnectionState,signaling:peer.connection.signalingState,channel:peer.channel?.readyState,restarts:peer.restartAttempts}))})).catch(()=>null)
+    throw new Error(`${message}; diagnostics=${JSON.stringify(details)}`)
+  })
 }
 async function joinRoomFromUi(page, code) {
   await page.locator('#join-room-open').click()
@@ -104,10 +107,16 @@ try {
   assert.equal(await pages[2].evaluate(() => window.__v2Network.team), 2)
   assert.equal(await pages[3].evaluate(() => window.__v2Network.team), 3)
 
+  await pages[1].evaluate(() => window.__v2Network.restartPeer('p1',window.__v2Network.peers.get('p1')))
+  await waitFor(host, () => ['connected','completed'].includes(window.__v2Network.peers.get('p1')?.connection.iceConnectionState) && window.__v2Network.peers.get('p1')?.restartAttempts === 0, 'host could not restore its ICE path after a guest restart request')
+  await waitFor(pages[1], () => ['connected','completed'].includes(window.__v2Network.peers.get('p1')?.connection.iceConnectionState) && window.__v2Network.connectedCount === 1, 'guest lost its peer during ICE restart')
+  await host.evaluate(() => window.__v2Network.send({ type: 'after-ice-restart' }, 'p1'))
+  await waitFor(pages[1], () => window.__v2State.messages.some(item => item.packet.type === 'after-ice-restart'), 'gameplay DataChannel stopped after ICE restart')
+
   await host.evaluate(() => window.__v2Network.send({ type: 'probe', target: 'p2' }, 'p2'))
   await waitFor(pages[2], () => window.__v2State.messages.length === 1, 'peer-targeted packet was not delivered')
-  assert.equal(await pages[1].evaluate(() => window.__v2State.messages.length), 0)
-  assert.equal(await pages[3].evaluate(() => window.__v2State.messages.length), 0)
+  assert.equal(await pages[1].evaluate(() => window.__v2State.messages.some(item => item.packet.type === 'probe')), false)
+  assert.equal(await pages[3].evaluate(() => window.__v2State.messages.some(item => item.packet.type === 'probe')), false)
 
   await pages[3].evaluate(() => window.__v2Network.send({ type: 'reply', value: 3 }))
   await waitFor(host, () => window.__v2State.messages.some(item => item.packet.type === 'reply'), 'guest packet did not reach host')

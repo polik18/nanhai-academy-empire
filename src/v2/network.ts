@@ -1,11 +1,11 @@
 export type V2NetworkRole = 'host' | 'guest'
-export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'ping' | 'pong' | 'error'
+export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'ping' | 'pong' | 'error'
 export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
 export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; latency?: number | null }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
 const PEER_DISCONNECT_GRACE_MS = 20_000
 
-type Peer = { connection: RTCPeerConnection; channel: RTCDataChannel | null; candidates: RTCIceCandidateInit[]; closing: boolean }
+type Peer = { connection: RTCPeerConnection; channel: RTCDataChannel | null; candidates: RTCIceCandidateInit[]; closing: boolean; restartAttempts: number; restartTimer: ReturnType<typeof setTimeout> | null }
 
 export function resolveRtcConfiguration(rawServers: string, policy = 'all'): RTCConfiguration {
   let configured: unknown
@@ -423,6 +423,7 @@ export class V2Multiplayer {
         const peer = this.peers.get(message.peerId)
         if (!peer) return
         await peer.connection.setRemoteDescription(message.data as RTCSessionDescriptionInit)
+        this.markPeerRecovered(peer)
         await this.flushCandidates(message.peerId)
       } else if (message.type === 'candidate' && message.data && message.peerId) {
         const peer = this.peers.get(message.peerId)
@@ -430,6 +431,9 @@ export class V2Multiplayer {
         const candidate = message.data as RTCIceCandidateInit
         if (peer.connection.remoteDescription) await peer.connection.addIceCandidate(candidate)
         else peer.candidates.push(candidate)
+      } else if (message.type === 'restart-request' && role === 'host' && message.peerId) {
+        const peer=this.peers.get(message.peerId)
+        if(peer)void this.restartPeer(message.peerId,peer)
       } else if (message.type === 'peer-left' && message.peerId) {
         const peer = this.peers.get(message.peerId)
         if (peer?.connection.connectionState === 'connected' && peer.channel?.readyState === 'open') {
@@ -463,7 +467,7 @@ export class V2Multiplayer {
     }
   }
 
-  private signal(type: 'offer' | 'answer' | 'candidate', peerId: string, data: RTCSessionDescriptionInit | RTCIceCandidateInit) {
+  private signal(type: 'offer' | 'answer' | 'candidate' | 'restart-request', peerId: string, data: RTCSessionDescriptionInit | RTCIceCandidateInit | Record<string, never>) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type, peerId, data }))
   }
 
@@ -471,7 +475,7 @@ export class V2Multiplayer {
     const existing = this.peers.get(peerId)
     if (existing) return existing
     const connection = new RTCPeerConnection(rtcConfiguration())
-    const peer: Peer = { connection, channel: null, candidates: [], closing: false }
+    const peer: Peer = { connection, channel: null, candidates: [], closing: false, restartAttempts: 0, restartTimer: null }
     this.peers.set(peerId, peer)
     connection.onicecandidate = event => {
       if (event.candidate) this.signal('candidate', peerId, event.candidate.toJSON())
@@ -482,6 +486,7 @@ export class V2Multiplayer {
       if (state === 'connected') {
         if (pending) clearTimeout(pending)
         this.peerDisconnectTimers.delete(peerId)
+        this.markPeerRecovered(peer)
         return
       }
       if (!peer.closing && state === 'disconnected') {
@@ -489,19 +494,17 @@ export class V2Multiplayer {
           const timer = setTimeout(() => {
             this.peerDisconnectTimers.delete(peerId)
             if (this.peers.get(peerId) !== peer || connection.connectionState !== 'disconnected') return
-            this.closePeer(peerId)
-            if (!this.intentionalClose) {
-              this.onPeerLeft(peerId)
-              this.onDisconnect(peerId)
-              this.onStatus(`玩家 ${peerId} 連線中斷；空席交由 AI 接手`)
-            }
+            void this.restartPeer(peerId,peer)
           }, PEER_DISCONNECT_GRACE_MS)
           this.peerDisconnectTimers.set(peerId, timer)
         }
         return
       }
       if (!peer.closing && (state === 'failed' || state === 'closed')) {
-        const failed = state === 'failed'
+        if(state==='failed'){
+          void this.restartPeer(peerId,peer)
+          return
+        }
         if (pending) clearTimeout(pending)
         this.peerDisconnectTimers.delete(peerId)
         this.closePeer(peerId)
@@ -509,9 +512,12 @@ export class V2Multiplayer {
           this.onPeerLeft(peerId)
           this.onDisconnect(peerId)
         }
-        this.onStatus(failed
-          ? `玩家 ${peerId} 無法建立 WebRTC 直連：目前網路可能限制 UDP/NAT 穿透；請換網路重試。此版本未設定 TURN 中繼。`
-          : `玩家 ${peerId} 已關閉 RTC 連線`)
+        this.onStatus(`玩家 ${peerId} 已關閉 RTC 連線`)
+      }
+    }
+    connection.oniceconnectionstatechange=()=>{
+      if(connection.iceConnectionState==='connected'||connection.iceConnectionState==='completed'){
+        this.markPeerRecovered(peer)
       }
     }
     connection.ondatachannel = event => this.attachChannel(peerId, event.channel)
@@ -529,7 +535,7 @@ export class V2Multiplayer {
       this.onReady(peerId)
     }
     channel.onclose = () => {
-      if (!peer.closing && !this.intentionalClose) {
+      if (peer.channel===channel&&!peer.closing && !this.intentionalClose && !peer.restartTimer) {
         this.closePeer(peerId)
         this.onPeerLeft(peerId)
         this.onDisconnect(peerId)
@@ -567,6 +573,37 @@ export class V2Multiplayer {
     this.signal('offer', peerId, offer)
   }
 
+  private async restartPeer(peerId:string,peer:Peer){
+    if(peer.closing||peer.restartTimer||this.peers.get(peerId)!==peer)return
+    if(peer.restartAttempts>=2){
+      this.closePeer(peerId)
+      if(!this.intentionalClose){this.onPeerLeft(peerId);this.onDisconnect(peerId);this.onStatus(`玩家 ${peerId} 無法建立 WebRTC 直連：重試後仍失敗，網路可能限制 UDP/NAT 穿透；此版本未設定 TURN 中繼。空席交由 AI 接手。`)}
+      return
+    }
+    peer.restartAttempts++
+    peer.restartTimer=setTimeout(()=>{peer.restartTimer=null;if(this.peers.get(peerId)===peer&&peer.connection.connectionState!=='connected')void this.restartPeer(peerId,peer)},15_000)
+    try{
+      if(this.role==='guest'){
+        this.signal('restart-request',peerId,{})
+        this.onStatus(`玩家 ${peerId} 網路短暫中斷；已通知房主嘗試恢復直連（${peer.restartAttempts}/2）`)
+        return
+      }
+      const oldChannel=peer.channel
+      const replacementChannel=peer.connection.createDataChannel('game-'+peerId,{ordered:true})
+      this.attachChannel(peerId,replacementChannel)
+      if(oldChannel&&oldChannel!==replacementChannel&&oldChannel.readyState!=='closed')oldChannel.close()
+      const offer=await peer.connection.createOffer({iceRestart:true})
+      await peer.connection.setLocalDescription(offer)
+      this.signal('offer',peerId,offer)
+      this.onStatus(`玩家 ${peerId} 正在嘗試恢復 WebRTC 直連（${peer.restartAttempts}/2）`)
+    }catch(error){
+      if(peer.restartTimer)clearTimeout(peer.restartTimer)
+      peer.restartTimer=null
+      this.onStatus(`WebRTC 直連恢復協商失敗：${String(error)}`)
+      setTimeout(()=>void this.restartPeer(peerId,peer),2_000)
+    }
+  }
+
   private async receiveOffer(peerId: string, offer: RTCSessionDescriptionInit) {
     const peer = this.ensurePeer(peerId)
     await peer.connection.setRemoteDescription(offer)
@@ -574,6 +611,13 @@ export class V2Multiplayer {
     const answer = await peer.connection.createAnswer()
     await peer.connection.setLocalDescription(answer)
     this.signal('answer', peerId, answer)
+    this.markPeerRecovered(peer)
+  }
+
+  private markPeerRecovered(peer:Peer){
+    peer.restartAttempts=0
+    if(peer.restartTimer)clearTimeout(peer.restartTimer)
+    peer.restartTimer=null
   }
 
   private async flushCandidates(peerId: string) {
@@ -608,6 +652,8 @@ export class V2Multiplayer {
     this.peerLeaveProbes.delete(peerId)
     const peer = this.peers.get(peerId)
     if (!peer) return
+    if(peer.restartTimer)clearTimeout(peer.restartTimer)
+    peer.restartTimer=null
     this.peers.delete(peerId)
     peer.closing = true
     peer.channel?.close()

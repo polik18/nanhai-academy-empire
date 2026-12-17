@@ -143,13 +143,13 @@ export class SignalLobby extends DurableObject {
       return
     }
 
-    if (!['offer', 'answer', 'candidate'].includes(msg.type)) return
+    if (!['offer', 'answer', 'candidate', 'restart-request'].includes(msg.type)) return
     if (!state.code || !msg.data || JSON.stringify(msg.data).length > 24 * 1024) return
     const { host, guests } = this.room(state.code)
     if (!host) return
     let peerId = typeof msg.peerId === 'string' ? msg.peerId : state.peerId
     if (!peerId && state.role === 'host' && guests.length === 1) peerId = guests[0].state.peerId
-    if (!peerId || (msg.type === 'offer' && state.role !== 'host') || (msg.type === 'answer' && state.role !== 'guest')) return
+    if (!peerId || (msg.type === 'offer' && state.role !== 'host') || (msg.type === 'answer' && state.role !== 'guest') || (msg.type === 'restart-request' && state.role !== 'guest')) return
     if (state.role === 'guest' && peerId !== state.peerId) return
     const peer = state.role === 'host' ? guests.find(guest => guest.state.peerId === peerId) : host
     if (peer) send(peer.socket, { type: msg.type, data: msg.data, peerId })

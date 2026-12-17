@@ -89,6 +89,10 @@ test('signaling 支援四席 RTC 房間、peer 路由與離席補位，且滿房
   peers[2].send(JSON.stringify({ type: 'candidate', data: { candidate: 'candidate-p3' } }))
   assert.equal((await hostCandidate).data.candidate, 'candidate-p3')
 
+  const restartRequest = waitFor(host, msg => msg.type === 'restart-request' && msg.peerId === 'p1')
+  peers[0].send(JSON.stringify({ type: 'restart-request', data: {} }))
+  assert.deepEqual((await restartRequest).data, {}, 'guest should be able to ask the host to renegotiate a failed ICE path')
+
   const left = waitFor(host, msg => msg.type === 'peer-left' && msg.peerId === 'p2')
   peers[1].close()
   await left

@@ -79,6 +79,10 @@ try {
   guest.send(JSON.stringify({ type: 'answer', data: { sdp: 'answer', type: 'answer' } }))
   assert.deepEqual((await guestAnswer).data, { sdp: 'answer', type: 'answer' })
 
+  const restartRequest = packet(host, 'restart-request')
+  guest.send(JSON.stringify({ type: 'restart-request', data: {} }))
+  assert.deepEqual((await restartRequest).data, {}, 'guest ICE recovery requests should route to the host')
+
   const third = await connect(origin.replace('http:', 'ws:')); sockets.push(third)
   const thirdJoin = packet(third, 'joined')
   third.send(JSON.stringify({ type: 'join', code }))

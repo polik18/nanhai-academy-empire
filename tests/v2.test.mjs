@@ -244,6 +244,33 @@ test('樹林採集後會慢慢再生，不會永久枯竭',()=>{
   assert.equal(restored.nodes.find(node=>node.id===tree.id).amount,50)
 })
 
+test('深層採礦、戰場回收、風力發電與交易科技能帶來持續資源來源',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.era[0]=2
+  game.wallets[0]={food:2000,wood:2000,stone:2000,metal:2000,fuel:0}
+  game.spawnBuilding(0,'forge',1550,450,true)
+  assert.match(game.buildFailureReason('windfarm',1750,450,0,[]),/需要先研發「再生能源」/)
+  assert.equal(game.research('deepmining',0),true)
+  assert.equal(game.research('recycling',0),true)
+  assert.equal(game.research('renewables',0),true)
+  assert.equal(game.research('trade',0),true)
+  const beforeEnergy=game.wallets[0].fuel
+  game.spawnBuilding(0,'windfarm',1800,800,true)
+  game.update(10)
+  assert.ok(game.wallets[0].fuel>beforeEnergy,'completed wind farms should continuously produce energy')
+  const beforeMetal=game.wallets[0].metal
+  assert.equal(game.trade('food-metal',0),true)
+  assert.equal(game.wallets[0].metal,beforeMetal+60)
+  const beforeWood=game.wallets[0].wood
+  const infantry=game.spawnUnit(0,'infantry',1500,800)
+  game.damage(infantry,1000,'infantry',1)
+  assert.equal(game.wallets[0].wood,beforeWood+3,'recycling should return 20% of the infantry wood cost')
+  assert.ok(game.drainEvents().some(event=>event.type==='recycle'&&event.team===0),'recycling should emit a visible feedback event')
+  const restored=new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(game.checkpoint()),true)
+  assert.ok(restored.hasTech(0,'renewables')&&restored.hasTech(0,'deepmining')&&restored.hasTech(0,'recycling')&&restored.hasTech(0,'trade'))
+})
+
 test('建築工人會走到工地並投入施工，多人施工較快且忙碌期間不接受其他指令',()=>{
   const make=(workers)=>{
     const g=new RTSGame('jianguo')
