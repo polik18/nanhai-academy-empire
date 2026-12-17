@@ -4,10 +4,11 @@ Date: 2026-12-17
 
 ## Latest cross-network P2P retest
 
-- Default direct-connection discovery now checks five Google STUN endpoints instead of relying on one; ICE candidate prewarming was removed because it made the local eight-seat RTC E2E time out twice. After removal, `npm run test:v2-network-e2e` passed again. The UI now explains that a failed direct ICE connection may be caused by UDP/NAT restrictions and that this build has no TURN relay configured.
-- Normal network: PASS, Mac host + GitHub Actions guest, run `49865708812`, room `ZDJFX6`. Guest infantry training reached the host simulation over RTCDataChannel; selected ICE candidates were `srflx/srflx`, observed RTT 140 ms.
-- Impaired guest egress (80±20 ms delay, 2% packet loss): FAIL before lobby readiness, run `49863145896`. Diagnostics show offer and answer were exchanged and the guest gathered `host/srflx` candidates, but the peer reached ICE failure; no 5-minute soak ran. This demonstrates that gathering more STUN candidates does not ensure a usable path for every NAT/network pair. Earlier impaired runs passed once (`49834910895`), so this profile is intermittent rather than a verified reliability guarantee.
-- Still unverified: TURN relay, UDP-restricted NAT and multi-hour reconnect/stability. Public game simulation remains in the host's browser; the signaling Worker exchanges connection metadata only.
+- Test guest-flow repair: run `49955284345` initially failed because its browser script filled the hidden room-code field without opening “Join Room.” Commit `7b26f1d` fixed the test workflow; this was a harness/UI sequencing failure, not an ICE result.
+- Normal network: PASS on app SHA `7b26f1d`, Mac host + GitHub Actions guest, run `49957561010`. Five-minute soak passed with fresh host snapshots throughout; gameplay action reached host simulation. Selected ICE route was `srflx/srflx`, observed RTT 191 ms.
+- Impaired guest egress (80±20 ms delay, 2% packet loss): PASS on app SHA `7b26f1d`, run `49958445457`. Five-minute soak and gameplay action passed; nominated `srflx/srflx` ICE pair, observed RTT 259 ms.
+- Earlier impaired runs were intermittent: one passed (`49834910895`), while a prior attempt failed before lobby readiness (`49863145896`). The new pass is one additional sample, not a general reliability guarantee.
+- Still unverified: TURN relay, UDP-restricted NAT and multi-hour reconnect/stability. Public game simulation remains in the host's browser; the signaling Worker exchanges connection metadata only. Current public HEAD `c6107f5` adds only faction artwork after the tested network-code revision; run another network smoke after its deployment if exact-SHA evidence is required.
 
 ## ICE configuration diagnostics
 
