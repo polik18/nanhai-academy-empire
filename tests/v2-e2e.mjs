@@ -71,6 +71,11 @@ try {
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
   await page.locator('#tutorial-start').click()
   await page.waitForFunction(() => document.querySelector('#sound')?.getAttribute('data-audio-ready') === 'true')
+  assert.equal(await page.locator('#sound').getAttribute('aria-label'),'背景音樂與遊戲音效已開啟','the sound control should clearly report that default music and effects are enabled')
+  await page.locator('#sound').click()
+  assert.equal(await page.locator('#sound').textContent(),'聲音關','the sound control should show the muted state explicitly')
+  await page.locator('#sound').click()
+  assert.equal(await page.locator('#sound').textContent(),'聲音開','the sound control should restore music and effects explicitly')
   const musicResponse = await musicResponsePromise
   assert.ok([200, 206].includes(musicResponse.status()), 'default licensed MP3 should load successfully')
   assert.match(musicResponse.headers()['content-type'] || '', /audio\/mpeg/i)
