@@ -186,6 +186,8 @@ try {
   await sfxSlider.evaluate(element => { element.value = '68'; element.dispatchEvent(new Event('input', { bubbles: true })) })
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-music-volume')), '0.42')
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-sfx-volume')), '0.68')
+  await page.locator('#preview-naval-audio').click()
+  await page.locator('#toast').filter({ hasText: '正在播放海戰音效' }).waitFor()
   await mkdir('test-results', { recursive: true })
   const replayDownload = page.waitForEvent('download')
   await page.locator('#export-replay').click()

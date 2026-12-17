@@ -84,6 +84,14 @@ export class GameAudio {
     source.connect(gain);gain.connect(this.output);source.start()
     return true
   }
+  async previewNavalBattle(){
+    if(!this.ctx)await this.unlock()
+    await this.battleSamplesPromise
+    if(!this.ctx||!this.battleSamples.has('navalCannon')||!this.battleSamples.has('navalHit'))return false
+    if(!this.playSample('navalCannon',1,.3))return false
+    setTimeout(()=>this.playSample('navalHit',1,.3),1050)
+    return true
+  }
   private startSynthFallback() {
     if (!this.ctx || this.musicTimer) return
     if (this.musicElement) this.musicElement.pause()
