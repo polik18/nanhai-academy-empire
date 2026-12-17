@@ -20,7 +20,7 @@ const statsTracker=document.createElement('script');statsTracker.src='https://po
 const chatDock=document.createElement('aside');chatDock.id='chat-dock';chatDock.className='chat-dock hidden';chatDock.innerHTML='<button id="chat-toggle" class="gold-button secondary-button" type="button" aria-expanded="false">玩家聊天</button><div id="chat-panel" class="chat-panel hidden"><div class="chat-heading">房間文字聊天</div><div id="chat-log" class="chat-log" role="log" aria-live="polite"></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="240" autocomplete="off" aria-label="輸入聊天訊息" placeholder="輸入訊息…"><button class="gold-button" type="submit">送出</button></form></div>'
 document.getElementById('game-root')!.append(chatDock)
 const bottomHud=document.getElementById('bottom-hud')!
-function updateChatHudClearance(){const height=bottomHud.getBoundingClientRect().height;if(height>0)chatDock.style.setProperty('--chat-bottom-clearance',`${Math.ceil(height+12)}px`)}
+function updateChatHudClearance(){const height=bottomHud.getBoundingClientRect().height;if(height>0)chatDock.style.setProperty('--chat-bottom-clearance',`${Math.ceil(height+12)}px`);const help=document.getElementById('map-help'),helpBottom=help?.getBoundingClientRect().bottom;if(helpBottom&&helpBottom>0)chatDock.style.setProperty('--chat-top-clearance',`${Math.ceil(helpBottom+8)}px`)}
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(updateChatHudClearance).observe(bottomHud)
 window.addEventListener('resize',updateChatHudClearance)
 
