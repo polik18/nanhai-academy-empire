@@ -373,6 +373,12 @@ export class SignalLobby extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    // The optional TURN relay is normally disabled. Return that state directly
+    // at the Worker edge so browser clients can fail over to STUN without
+    // waiting for the lobby Durable Object to receive a code update.
+    if (url.pathname === '/turn-credentials' && (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN)) {
+      return turnCredentials(request, env)
+    }
     if (url.pathname.startsWith('/authority')) {
       const id = env.AUTHORITY_LOBBY.idFromName('authority-v2')
       return env.AUTHORITY_LOBBY.get(id).fetch(request)
