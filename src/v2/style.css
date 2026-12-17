@@ -96,3 +96,13 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 #chat-dock.in-lobby.open>#chat-toggle{align-self:stretch;width:100%}
 #chat-dock.in-lobby .chat-panel{max-height:min(34dvh,260px);border-radius:12px}
 #chat-dock.in-lobby .chat-log{height:clamp(76px,16dvh,132px);max-height:20dvh}
+
+/* During play, keep the chat launcher in a predictable corner above the command
+   tray. Opening it grows upward, leaving the resource HUD and map controls clear. */
+#chat-dock.in-match{position:fixed;inset:auto auto calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px))) 12px;width:min(340px,calc(100vw - 24px));flex-direction:column-reverse;align-items:flex-start;margin:0;gap:7px}
+#chat-dock.in-match>#chat-toggle{align-self:flex-start;min-width:132px;box-shadow:0 4px 18px #0009}
+#chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}
+#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));}
+#chat-dock.in-match .chat-log{height:clamp(84px,18dvh,170px);max-height:22dvh}
+@media(max-width:600px){#chat-dock.in-match{left:8px;right:auto;bottom:calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px)));width:min(340px,calc(100vw - 16px));align-items:flex-start;gap:6px}#chat-dock.in-match>#chat-toggle,#chat-dock.in-match.open>#chat-toggle{align-self:flex-start;width:auto;min-width:132px;min-height:46px;border-radius:12px}#chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));padding:9px;border-radius:14px}#chat-dock.in-match .chat-log{height:clamp(78px,18dvh,150px);max-height:21dvh}}
+@media(max-height:600px) and (orientation:landscape){#chat-dock.in-match .chat-panel{max-height:calc(100dvh - var(--chat-bottom-clearance,170px) - 70px)}#chat-dock.in-match .chat-log{height:clamp(52px,15dvh,100px);max-height:16dvh}}
