@@ -185,7 +185,7 @@ export type BuildingState = Point & { id: number; type: BuildingType; team: Team
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number }
 export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
-export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; producerId?: number; workKind?: 'build' | 'gather' }
+export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
   playerNames?: string[]
@@ -896,7 +896,7 @@ export class RTSGame {
     this.effects.push({x:target.x,y:target.y,type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'||type==='armoredship'?42:19})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     if(!('queue' in target)&&target.hp<=0)this.effects.push({x:target.x,y:target.y,type:'blast',time:.48,maxTime:.48,color:'#c8c0a6',size:28})
-    this.events.push({type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',x:target.x,y:target.y,team,unitType:type})
+    this.events.push({type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',x:target.x,y:target.y,team,unitType:type,targetDomain:'queue'in target?'land':UNIT[target.type].domain})
   }
   private targetScore(attacker:UnitState,target:UnitState) { return D(attacker,target)/(COUNTERS[attacker.type][target.type]??1) }
   private applyReplayAction(action: ReplayAction) {

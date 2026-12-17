@@ -34,7 +34,7 @@ try {
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
   assert.notEqual(await page.locator('#sound').textContent(), '♪̸', 'fresh players should not start muted')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
-  const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
+  const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
   await page.locator('#tutorial-start').click()
   const musicResponse = await musicResponsePromise
