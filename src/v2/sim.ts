@@ -103,9 +103,9 @@ function groundPoint(mapId:MapId,point:Point,margin=40):Point {
 export const TRANSPORT_CAPACITY = 4
 export const ERAS = ['拓荒時代', '工業時代', '現代時代', '新能源時代'] as const
 export const FACTIONS: Record<Faction, { name: string; color: string; slogan: string; gather: number; strategicGather: number; armor: number; mobility: number; naval: number }> = {
-  jianguo: { name: '健國中學', color: '#60b8e8', slogan: '重裝防線 · 建築與部隊護甲 +2%', gather: 1, strategicGather: 1, armor: 1.02, mobility: 1, naval: 1 },
-  guoyu: { name: '國語時小', color: '#e6b16b', slogan: '機動擴張 · 部隊移動速度 +2%', gather: 1, strategicGather: 1, armor: 1, mobility: 1.02, naval: 1 },
-  shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '採集 +15% · 金屬燃料 +61% · 海空傷害 +25%', gather: 1.15, strategicGather: 1.4, armor: 1, mobility: 1, naval: 1.25 }
+  jianguo: { name: '健國中學', color: '#60b8e8', slogan: '重裝防線 · 建築與部隊護甲 +10%', gather: 1, strategicGather: 1, armor: 1.10, mobility: 1, naval: 1 },
+  guoyu: { name: '國語時小', color: '#e6b16b', slogan: '機動擴張 · 部隊移動速度 +4%', gather: 1, strategicGather: 1, armor: 1, mobility: 1.04, naval: 1 },
+  shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '採集 +8% · 金屬燃料 +30% · 海空傷害 +15%', gather: 1.08, strategicGather: 1.2, armor: 1, mobility: 1, naval: 1.15 }
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
 export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機' }

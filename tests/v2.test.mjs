@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
@@ -476,11 +476,15 @@ test('蒼穹紀 AI 會預先擴充人口上限以容納轟炸機',()=>{
 })
 
 test('國語實幼的金屬採集加成提高海空科技資源收入',()=>{
+  assert.equal(FACTIONS.jianguo.armor,1.10)
+  assert.equal(FACTIONS.guoyu.mobility,1.04)
+  assert.equal(FACTIONS.shiyou.gather*FACTIONS.shiyou.strategicGather,1.296)
+  assert.equal(FACTIONS.shiyou.naval,1.15)
   const shiyou=new RTSGame('shiyou','jianguo',false),jianguo=new RTSGame('jianguo','shiyou',false)
   const workerFor=(game)=>{const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'),node=game.nodes.find(resource=>resource.type==='metal');worker.x=node.x;worker.y=node.y;worker.harvestId=node.id;return worker}
   const shiyouWorker=workerFor(shiyou),jianguoWorker=workerFor(jianguo)
   shiyou.update(.05);jianguo.update(.05)
-  assert.equal(Number(shiyouWorker.carrying.toFixed(2)),1.61)
+  assert.equal(Number(shiyouWorker.carrying.toFixed(2)),1.3)
   assert.equal(Number(jianguoWorker.carrying.toFixed(2)),1)
 })
 
@@ -524,7 +528,7 @@ test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸�
   g.technologies[0].push('naval')
   const ship = g.spawnUnit(0, 'gunboat', x, coast + 60)
   const cargo = g.spawnUnit(1, 'transport', x + 10, coast + 60)
-  assert.equal(Math.round(ship.maxHp), Math.round(UNIT.gunboat.hp * 1.2 * 1.02))
+  assert.equal(Math.round(ship.maxHp), Math.round(UNIT.gunboat.hp * 1.2 * 1.10))
   const before = cargo.hp
   g.damage(cargo, UNIT.gunboat.damage, 'gunboat', 0)
   assert.equal(before - cargo.hp, Math.round(UNIT.gunboat.damage * 1.5))
@@ -541,7 +545,7 @@ test('蒼穹紀防空驅逐艦反制空軍、可被轟炸機反制並受海軍�
   assert.equal(g.train('destroyer'),true)
   g.technologies[0].push('naval')
   const ship=g.spawnUnit(0,'destroyer',x,coast+60)
-  assert.equal(Math.round(ship.maxHp),Math.round(UNIT.destroyer.hp*1.2*1.02))
+  assert.equal(Math.round(ship.maxHp),Math.round(UNIT.destroyer.hp*1.2*1.10))
   assert.equal(COUNTERS.destroyer.interceptor,1.3)
   assert.equal(COUNTERS.destroyer.bomber,1.5)
   assert.equal(COUNTERS.bomber.destroyer,1.4)
@@ -565,8 +569,8 @@ test('海軍有高速反運輸魚雷艇與遠程攻堅鐵甲戰艦，兩者可�
   const fastboat=g.spawnUnit(0,'fastboat',x,coast+60)
   const armoredship=g.spawnUnit(0,'armoredship',x+30,coast+60)
   const cargo=g.spawnUnit(1,'transport',x+50,coast+60)
-  assert.equal(Math.round(fastboat.maxHp),Math.round(UNIT.fastboat.hp*1.2*1.02))
-  assert.equal(Math.round(armoredship.maxHp),Math.round(UNIT.armoredship.hp*1.2*1.02))
+  assert.equal(Math.round(fastboat.maxHp),Math.round(UNIT.fastboat.hp*1.2*1.10))
+  assert.equal(Math.round(armoredship.maxHp),Math.round(UNIT.armoredship.hp*1.2*1.10))
   assert.ok(UNIT.fastboat.speed>UNIT.warship.speed,'魚雷艇應以高速換取較低耐久與戰艦相剋劣勢')
   assert.ok(UNIT.armoredship.range>UNIT.warship.range&&UNIT.armoredship.pop>UNIT.warship.pop,'鐵甲戰艦應具長射程但消耗更多人口')
   assert.equal(COUNTERS.fastboat.transport,1.65)
@@ -595,8 +599,8 @@ test('蒼穹紀截擊機與轟炸機分工，航空研究及防空塔反制生�
   g.technologies[0].push('aviation')
   const interceptor = g.spawnUnit(0, 'interceptor', 450, 300)
   const bomber = g.spawnUnit(0, 'bomber', 470, 300)
-  assert.equal(Math.round(interceptor.maxHp), Math.round(UNIT.interceptor.hp * 1.18 * 1.02))
-  assert.equal(Math.round(bomber.maxHp), Math.round(UNIT.bomber.hp * 1.18 * 1.02))
+  assert.equal(Math.round(interceptor.maxHp), Math.round(UNIT.interceptor.hp * 1.18 * 1.10))
+  assert.equal(Math.round(bomber.maxHp), Math.round(UNIT.bomber.hp * 1.18 * 1.10))
   assert.equal(COUNTERS.interceptor.bomber, 1.4)
   assert.equal(COUNTERS.bomber.hq, 1.6)
   assert.equal(COUNTERS.tower.bomber, 1.5)
