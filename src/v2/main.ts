@@ -57,6 +57,7 @@ let commandContextKey=''
 let commandGridDeferred=false
 let commandGridPointerReleased=false
 const commandGrid=document.getElementById('command-grid')!
+commandGrid.addEventListener('pointerenter',()=>{commandGridDeferred=true})
 commandGrid.addEventListener('pointerleave',()=>{if(commandGridDeferred){commandGridDeferred=false;updateHud()}})
 commandGrid.addEventListener('focusout',event=>{if(!commandGrid.contains(event.relatedTarget as Node|null)&&commandGridDeferred){commandGridDeferred=false;updateHud()}})
 commandGrid.addEventListener('pointerup',()=>setTimeout(()=>{commandGridPointerReleased=true;if(commandGrid.contains(document.activeElement))(document.activeElement as HTMLElement).blur();if(commandGridDeferred){commandGridDeferred=false;updateHud()}},0))
