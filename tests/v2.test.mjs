@@ -1111,3 +1111,47 @@ test('AI 自動採集、升時代與訓練指令可在重播中重現', () => {
   assert.equal(playback.replayComplete, true)
   assert.equal(playback.replayVerified, true)
 })
+
+test('防空洞只收容工人、提供空袭掩護並可存檔還原', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const worker = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+  const shelter = { ...game.buildings.find(building => building.team === 0 && building.type === 'hq'), id: 9999, type: 'shelter', progress: 1, queue: [] }
+  game.buildings.push(shelter)
+  assert.equal(game.shelterWorkers(shelter.id, [worker.id], 0), true)
+  assert.equal(worker.shelteredIn, shelter.id)
+  const hp = worker.hp
+  game.damage(worker, 1000, 'bomber', 1)
+  assert.equal(worker.hp, hp, '躲在防空洞內不受空襲直接傷害')
+  assert.equal(game.select(worker.x, worker.y, false, 0), undefined)
+  assert.equal(game.evacuateShelter(shelter.id, 0), true)
+  assert.equal(worker.shelteredIn, undefined)
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(game.checkpoint()), true)
+})
+
+test('防空砲車只在現代時代可由鑄造所生產，且偏向攻擊轟炸機', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  assert.equal(UNIT['aa-vehicle'].home, 'forge')
+  assert.equal(UNIT['aa-vehicle'].era, 2)
+  assert.equal(COUNTERS['aa-vehicle'].bomber, 1.5)
+  assert.equal(COUNTERS['aa-vehicle'].infantry, .35)
+  assert.match(game.trainFailureReason('aa-vehicle'), /現代時代/)
+  const restored = new RTSGame('jianguo', 'guoyu', false, 2, undefined, undefined, 'strait', 'hard')
+  assert.equal(restored.restoreCheckpoint(restored.checkpoint()), true)
+  assert.equal(restored.aiDifficulty, 'hard')
+})
+
+test('防空洞不保護地面部隊攻擊，敵轟炸機靠近會觸發警報', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  const worker = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+  const shelter = { ...game.buildings.find(building => building.team === 0 && building.type === 'hq'), id: 9999, type: 'shelter', progress: 1, queue: [] }
+  game.buildings.push(shelter)
+  assert.equal(game.shelterWorkers(shelter.id, [worker.id], 0), true)
+  const hp = worker.hp
+  game.damage(worker, 20, 'infantry', 1)
+  assert.ok(worker.hp < hp, '地面部隊仍可傷害躲藏人員')
+  const bomber = { ...worker, id: 10000, type: 'bomber', team: 1, x: worker.x + 80, y: worker.y, shelteredIn: undefined, buildingId: undefined, hp: 230, maxHp: 230 }
+  game.units.push(bomber)
+  game.update(.05)
+  assert.ok(game.drainEvents().some(event => event.type === 'air-raid' && event.team === 0))
+})
