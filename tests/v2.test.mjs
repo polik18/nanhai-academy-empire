@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
-import { unitFacingRotation } from '../src/v2/unit-orientation.ts'
+import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
@@ -84,6 +84,10 @@ test('海空圖集按素材實際朝向轉向，不再把東行單位旋反', ()
   assert.equal(unitFacingRotation('sea', 1, 0), -Math.PI * 3 / 4)
   assert.equal(unitFacingRotation('air', 0, 1), -Math.PI / 4)
   assert.equal(unitFacingRotation('land', 1, 0), 0)
+  assert.equal(fallbackUnitFacingRotation('sea', 1, 0), -Math.PI / 2, 'fallback ship silhouette points down before it turns east')
+  assert.equal(fallbackUnitFacingRotation('sea', 0, 1), 0, 'fallback ship silhouette already points south')
+  assert.equal(fallbackUnitFacingRotation('air', 1, 0), Math.PI / 2, 'fallback aircraft silhouette points up before it turns east')
+  assert.equal(fallbackUnitFacingRotation('air', 0, 1), Math.PI, 'fallback aircraft silhouette must turn around to fly south')
 })
 
 test('礦坑須蓋在礦脈旁並緩慢再生金屬', () => {
