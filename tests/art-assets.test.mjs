@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
@@ -30,4 +31,11 @@ test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔
     const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
     assert.ok(png || webp, `${name} must be a supported raster image`)
   }
+})
+
+test('新的勢力立繪有透明通道及可追溯原創提示記錄',()=>{
+  const name='nanhai-faction-portraits-v2.png',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes[25],6,'portrait sheet must retain RGBA transparency')
+  const sha=createHash('sha256').update(bytes).digest('hex')
+  assert.ok(sources.includes(name)&&sources.includes(sha),'active portrait sheet must have a matching source prompt and SHA-256 provenance entry')
 })

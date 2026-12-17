@@ -12,7 +12,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-units-atlas-jianguo-modern-v1.webp',
   'nanhai-units-atlas-guoyu-modern-v1.webp',
   'nanhai-units-atlas-shiyou-modern-v1.webp',
-  'nanhai-faction-portraits-v1.png',
+  'nanhai-faction-portraits-v2.png',
   'nanhai-resource-atlas-v1.webp',
   'nanhai-landscape-atlas-v1.webp',
   'nanhai-terrain-texture-v1.webp',

@@ -65,7 +65,7 @@ try {
   assert.equal(await page.locator('#ai-difficulty').inputValue(), 'easy', '單人 AI 預設應較友善，仍可由玩家選擇標準或困難')
   assert.equal(await page.locator('#music-volume').inputValue(), '46', 'fresh players should start with music enabled at a comfortable volume')
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
-  assert.notEqual(await page.locator('#sound').textContent(), '♪̸', 'fresh players should not start muted')
+  assert.equal(await page.locator('#sound').textContent(), '啟用聲音', 'the sound control should explain that browsers require a user gesture before playback')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
   const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
@@ -83,6 +83,9 @@ try {
   assert.ok(battleSampleResponses.every(response=>response.status()===200),'all bundled CC0 battle effects should load from the local game site')
   await page.locator('#tutorial-title').filter({ hasText: '選取拓荒者' }).waitFor()
   assert.equal(await page.locator('.faction-choice').evaluateAll(choices => choices.some(choice => /俊朗少年將領|優雅女將|童趣小隊長/.test(choice.textContent || ''))), false, 'faction selection should show portraits without role descriptor text')
+  const factionPortraits=await page.locator('.portrait-sheet').evaluateAll(images=>images.map(image=>({src:image.currentSrc,loaded:image.complete&&image.naturalWidth>0,alt:image.alt})))
+  assert.equal(factionPortraits.length,3)
+  assert.ok(factionPortraits.every(portrait=>portrait.src.includes('nanhai-faction-portraits-v2')&&portrait.loaded),'all three factions should use the new documented transparent original portrait sheet')
   await page.locator('#top-hud').waitFor({ state: 'visible' })
   assert.equal(await page.locator('#resource-hud svg').count(), 0, 'resource cards should use illustrated art rather than geometric SVG pictograms')
   assert.match(await page.locator('#resource-hud .resource-art').first().getAttribute('style'), /nanhai-resource-atlas-v1/, 'resource cards should load the illustrated resource atlas')
