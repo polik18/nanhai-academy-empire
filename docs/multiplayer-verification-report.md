@@ -34,8 +34,8 @@ Date: 2026-12-17
 
 ## Local P2P continuity soak
 
-- Command: `P2P_LOCAL_SOAK_MINUTES=2 npm run test:v2-p2p-soak-e2e`.
-- PASS, local Chromium host and guest joined through the local signaling process; eight consecutive 15-second checks passed. The guest DataChannel stayed open and a fresh host checkpoint arrived in every interval; no ICE recovery was needed.
+- Command: `CHROME_PATH="/path/to/Chrome" P2P_LOCAL_SOAK_MINUTES=5 npm run test:v2-p2p-soak-e2e`.
+- PASS on 2026-12-17, local Chromium host and guest joined through the local signaling process; twenty consecutive 15-second checks passed. The guest DataChannel stayed open and a fresh host checkpoint arrived in every interval; no ICE recovery was needed.
 - Scope: both browser contexts share one computer and network. This catches local app/channel stalls but does not verify external NAT paths, packet-loss tolerance, TURN, multi-hour reliability, or separate ISP connectivity. The cross-network 120-minute soak remains outstanding on the current code revision.
 
 ## Optional server-authoritative experiment (not the public game mode)
