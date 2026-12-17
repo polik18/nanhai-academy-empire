@@ -62,8 +62,10 @@ try {
   await page.locator('#tutorial-overlay').waitFor({ state: 'hidden' })
   await page.locator('#toast').filter({ hasText: '戰場：海峽' }).waitFor()
   await page.reload()
-  assert.equal(await page.locator('.faction-portrait svg').count(), 3, 'all three factions should show distinct illustrated character portraits')
-  assert.ok(await page.locator('.faction-portrait svg').nth(0).evaluate(svg => svg.querySelectorAll('path').length >= 7), 'faction cards should use character artwork rather than text emblems')
+  assert.equal(await page.locator('.faction-portrait img.portrait-sheet').count(), 3, 'all three factions should show illustrated character portraits')
+  assert.deepEqual(await page.locator('.portrait-sheet').evaluateAll(images => images.map(image => ({ loaded: image.complete && image.naturalWidth > 0, description: image.alt }))), [
+    { loaded: true, description: '俊朗少年將領' }, { loaded: true, description: '優雅女將' }, { loaded: true, description: '童趣小隊長' }
+  ], 'the three character portraits should load and have distinct accessible descriptions')
   await page.locator('[data-faction="guoyu"]').click()
   await page.locator('#player-nickname').fill('海風指揮官')
   await page.locator('#play').click()
