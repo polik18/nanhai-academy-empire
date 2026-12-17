@@ -11,6 +11,8 @@ test('小螢幕小地圖縮小並避開 HUD，桌面尺寸維持既有配置', (
   assert.ok(portrait.w<=112&&portrait.w/390<.3,'手機直向小地圖應縮至窄版，避免遮擋戰場')
   assert.ok(portrait.x>=0&&portrait.x+portrait.w<=390,'手機直向小地圖需完整留在畫面內')
   assert.ok(portrait.y>=0&&portrait.y+portrait.h<=590,'手機直向小地圖需留在底部操作 HUD 上方')
+  const compact=minimapRectForViewport(320,568)
+  assert.ok(compact.w<=93&&compact.x+compact.w<=320&&compact.y+compact.h<=309,'極窄手機小地圖需縮小並留在可視戰場內')
   const landscape=minimapRectForViewport(844,390)
   assert.ok(landscape.w<=128,'手機橫向小地圖應維持緊湊尺寸')
   assert.ok(landscape.y>=78&&landscape.y+landscape.h<=230,'手機橫向小地圖需避開頂部與底部 HUD')
