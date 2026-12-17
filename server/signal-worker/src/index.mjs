@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { AuthorityLobby } from './authority.mjs'
+import { consumeTurnRateLimit, turnCredentials } from './turn.mjs'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const MAX_MESSAGE_BYTES = 32 * 1024
@@ -50,6 +51,7 @@ export class SignalLobby extends DurableObject {
     if (url.pathname === '/health') return json({ ok: true, sockets: this.ctx.getWebSockets().length })
     if (url.pathname === '/invites') return this.invitesRequest(request)
     if (url.pathname === '/matches') return this.matchesRequest(request)
+    if (url.pathname === '/turn-credentials') return this.turnRequest(request)
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket connection', { status: 426 })
     const origin = request.headers.get('Origin')
     const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
@@ -65,6 +67,34 @@ export class SignalLobby extends DurableObject {
     const requestedCity = url.searchParams.get('shareCity') === '1'
     server.serializeAttachment({ code: '', role: '', peerId: '', created: 0, count: 0, windowStart: Date.now(), closing: false, pendingLocation: requestedCity ? publicLocation({ city: cf.city, country: cf.country }) : null })
     return new Response(null, { status: 101, webSocket: client })
+  }
+
+  async turnRequest(request) {
+    const origin = request.headers.get('Origin') || ''
+    const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
+    const originAllowed = origin === allowedOrigin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    if (request.method === 'OPTIONS' || request.method !== 'GET' || !originAllowed || !this.env.TURN_KEY_ID || !this.env.TURN_KEY_API_TOKEN) {
+      return turnCredentials(request, this.env)
+    }
+
+    // Limit public credential issuance per source IP without persisting the IP itself.
+    const address = request.headers.get('CF-Connecting-IP') || `local:${origin}`
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address))
+    const key = `turn-credentials-rate:${[...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('')}`
+    const allowed = await consumeTurnRateLimit(this.ctx.storage, key)
+    if (!allowed) {
+      const headers = {
+        'access-control-allow-origin': origin,
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'content-type',
+        'cache-control': 'no-store',
+        'content-type': 'application/json; charset=utf-8',
+        vary: 'Origin',
+        'retry-after': '3600'
+      }
+      return new Response(JSON.stringify({ error: 'TURN credential request rate limit reached' }), { status: 429, headers })
+    }
+    return turnCredentials(request, this.env)
   }
 
   async invitesRequest(request) {
@@ -347,7 +377,7 @@ export default {
       const id = env.AUTHORITY_LOBBY.idFromName('authority-v2')
       return env.AUTHORITY_LOBBY.get(id).fetch(request)
     }
-    if (url.pathname === '/invites' || url.pathname === '/health') {
+    if (url.pathname === '/invites' || url.pathname === '/health' || url.pathname === '/turn-credentials') {
       const id = env.SIGNAL_LOBBY.idFromName('global')
       return env.SIGNAL_LOBBY.get(id).fetch(request)
     }

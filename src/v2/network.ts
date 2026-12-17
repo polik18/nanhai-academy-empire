@@ -54,7 +54,7 @@ function signalUrl() {
   return proto + '//' + location.hostname + ':8787'
 }
 
-function workerApiUrl(path: 'invites' | 'matches') { return signalUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '') + '/' + path }
+function workerApiUrl(path: 'invites' | 'matches' | 'turn-credentials') { return signalUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '') + '/' + path }
 
 export class V2Multiplayer {
   role: V2NetworkRole | null = null
@@ -87,6 +87,7 @@ export class V2Multiplayer {
   private authorityConnected = 0
   private authorityHeartbeat: ReturnType<typeof setInterval> | null = null
   private latencyInterval: ReturnType<typeof setInterval> | null = null
+  private p2pIceServers: RTCIceServer[] | null = null
   private clientId = localStorage.getItem('nanhai-v2-client-id') || crypto.randomUUID()
 
   get connectedCount() {
@@ -337,11 +338,40 @@ export class V2Multiplayer {
   }
 
   async create(capacity: 2 | 4 | 6 | 8 = 2, shareCity = false) {
+    await this.preparePeerIceServers()
     await this.openSignal('host', '', capacity, shareCity)
   }
 
   async join(code: string, shareCity = false) {
+    await this.preparePeerIceServers()
     await this.openSignal('guest', code, 2, shareCity)
+  }
+
+  private async preparePeerIceServers() {
+    const base = rtcConfiguration()
+    const configured = import.meta.env.VITE_ICE_SERVERS || '[]'
+    if (JSON.parse(configured).length > 0 || import.meta.env.VITE_ICE_TRANSPORT_POLICY === 'relay') {
+      this.p2pIceServers = base.iceServers || []
+      return
+    }
+
+    // TURN remains optional: an unconfigured or unavailable relay never blocks direct STUN connectivity.
+    this.p2pIceServers = base.iceServers || []
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 3500)
+    try {
+      const response = await fetch(workerApiUrl('turn-credentials'), { headers: { accept: 'application/json' }, cache: 'no-store', signal: controller.signal })
+      if (!response.ok) return
+      const data = await response.json() as { iceServers?: unknown }
+      if (!Array.isArray(data.iceServers)) return
+      const iceServers = resolveRtcConfiguration(JSON.stringify(data.iceServers)).iceServers || []
+      const hasTurnRelay = iceServers.some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => /^turns?:/i.test(url)))
+      if (hasTurnRelay) this.p2pIceServers = [...iceServers, ...(base.iceServers || [])]
+    } catch {
+      // Direct ICE is still attempted when the optional credential endpoint is offline.
+    } finally {
+      clearTimeout(timeout)
+    }
   }
 
   async publicInvites(): Promise<V2PublicInvite[]> {
@@ -530,7 +560,8 @@ export class V2Multiplayer {
   private ensurePeer(peerId: string): Peer {
     const existing = this.peers.get(peerId)
     if (existing) return existing
-    const connection = new RTCPeerConnection(rtcConfiguration())
+    const baseConfiguration = rtcConfiguration()
+    const connection = new RTCPeerConnection({ ...baseConfiguration, iceServers: this.p2pIceServers || baseConfiguration.iceServers })
     const peer: Peer = { connection, channel: null, candidates: [], closing: false, restartAttempts: 0, restartTimer: null }
     this.peers.set(peerId, peer)
     connection.onicecandidate = event => {

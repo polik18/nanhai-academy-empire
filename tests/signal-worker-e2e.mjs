@@ -53,6 +53,14 @@ try {
   }
   assert.ok(healthy, `Worker health check did not start: ${logs}`)
 
+  const turnOptions = await fetch(`${origin}/turn-credentials`, { method: 'OPTIONS', headers: { origin: 'http://localhost:5173' } })
+  assert.equal(turnOptions.status, 204, 'the optional TURN route should support browser preflight')
+  const turnDisabled = await fetch(`${origin}/turn-credentials`, { headers: { origin: 'http://localhost:5173' } })
+  assert.equal(turnDisabled.status, 503, 'TURN must stay disabled without server-side key secrets')
+  assert.deepEqual(await turnDisabled.json(), { error: 'TURN relay is not configured' })
+  const turnForbidden = await fetch(`${origin}/turn-credentials`, { headers: { origin: 'https://attacker.example' } })
+  assert.equal(turnForbidden.status, 403, 'TURN credentials must not be issued to unapproved origins')
+
   const host = await connect(origin.replace('http:', 'ws:')); sockets.push(host)
   const createdPromise = packet(host, 'created')
   host.send(JSON.stringify({ type: 'create', capacity: 4 }))
