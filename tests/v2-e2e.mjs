@@ -66,9 +66,13 @@ try {
   assert.equal(await page.locator('#music-volume').inputValue(), '46', 'fresh players should start with music enabled at a comfortable volume')
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
   assert.equal(await page.locator('#sound').textContent(), '啟用聲音', 'the sound control should explain that browsers require a user gesture before playback')
+  assert.equal(await page.locator('#intro-sound').textContent(), '啟用音樂與音效', 'players should have a clear audio activation control on the home screen')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
   const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
+  await page.locator('#intro-sound').click()
+  await page.waitForFunction(() => document.querySelector('#sound')?.getAttribute('data-audio-ready') === 'true')
+  assert.equal(await page.locator('#intro-sound').textContent(), '音樂與音效已開啟', 'the home screen should confirm that audio was activated')
   await page.locator('#tutorial-start').click()
   await page.waitForFunction(() => document.querySelector('#sound')?.getAttribute('data-audio-ready') === 'true')
   assert.equal(await page.locator('#sound').getAttribute('aria-label'),'背景音樂與遊戲音效已開啟','the sound control should clearly report that default music and effects are enabled')
