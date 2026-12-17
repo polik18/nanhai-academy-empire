@@ -585,6 +585,16 @@ test('蒼穹紀防空驅逐艦反制空軍、可被轟炸機反制並受海軍�
   assert.equal(COUNTERS.interceptor.destroyer,.6)
 })
 
+test('戰鬥音效事件會標明受擊目標的陸海空領域',()=>{
+  const g=new RTSGame('jianguo')
+  const ship=g.spawnUnit(1,'warship',700,700)
+  const hq=g.spawnBuilding(1,'hq',900,700,true)
+  g.damage(ship,10,'warship',0)
+  g.damage(hq,10,'warship',0)
+  const impacts=g.drainEvents().filter(event=>event.type==='blast')
+  assert.deepEqual(impacts.map(event=>event.targetDomain),['sea','land'])
+})
+
 test('海軍有高速反運輸魚雷艇與遠程攻堅鐵甲戰艦，兩者可由船體科技強化',()=>{
   const g=new RTSGame('jianguo'),x=700,coast=coastlineAt(g.mapId,x)
   g.spawnBuilding(0,'dock',x,coast,true)

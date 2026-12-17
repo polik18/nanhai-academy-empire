@@ -4,6 +4,8 @@ const BATTLE_SAMPLE_URLS:Record<string,string>={
   bowRelease:new URL('../assets/audio/sfx/bow-release.wav',import.meta.url).href,
   horseGround:new URL('../assets/audio/sfx/horse-hooves-ground.mp3',import.meta.url).href,
   horseGrass:new URL('../assets/audio/sfx/horse-hooves-grass.mp3',import.meta.url).href,
+  navalCannon:new URL('../assets/audio/sfx/naval-cannon-fire.ogg',import.meta.url).href,
+  navalHit:new URL('../assets/audio/sfx/naval-cannon-hit-ship.ogg',import.meta.url).href,
   ...Object.fromEntries([
     new URL('../assets/audio/sfx/sword-clash-01.wav',import.meta.url).href,
     new URL('../assets/audio/sfx/sword-clash-02.wav',import.meta.url).href,
@@ -80,6 +82,14 @@ export class GameAudio {
     source.buffer=buffer;source.playbackRate.value=rate
     gain.gain.setValueAtTime(level,this.ctx.currentTime)
     source.connect(gain);gain.connect(this.output);source.start()
+    return true
+  }
+  async previewNavalBattle(){
+    if(!this.ctx)await this.unlock()
+    await this.battleSamplesPromise
+    if(!this.ctx||!this.battleSamples.has('navalCannon')||!this.battleSamples.has('navalHit'))return false
+    if(!this.playSample('navalCannon',1,.3))return false
+    setTimeout(()=>this.playSample('navalHit',1,.3),1050)
     return true
   }
   private startSynthFallback() {
@@ -186,15 +196,20 @@ export class GameAudio {
     const eventType=typeof event==='string'?event:event.type
     const unitType=typeof event==='string'?undefined:event.unitType
     const workKind=typeof event==='string'?undefined:event.workKind
+    const navalWeapon=unitType==='gunboat'||unitType==='fastboat'||unitType==='warship'||unitType==='destroyer'||unitType==='armoredship'
+    const navalImpact=eventType==='blast'&&navalWeapon&&typeof event!=='string'&&event.targetDomain==='sea'
+    const throttleKey=eventType==='shot'&&navalWeapon?'naval-shot':navalImpact?'naval-hit':eventType
     const now = performance.now()
-    const minGap = eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
-    if (this.last[eventType]!==undefined&&now-this.last[eventType]<minGap)return
-    this.last[eventType] = now
+    const minGap = throttleKey==='naval-shot'?1450:throttleKey==='naval-hit'?1150:eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
+    if (this.last[throttleKey]!==undefined&&now-this.last[throttleKey]<minGap)return
+    this.last[throttleKey] = now
     const variation = this.soundVariation++ % 4
-    const sample=eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
+    const sample=eventType==='shot'&&navalWeapon?'navalCannon':
+      navalImpact?'navalHit':
+      eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
       eventType==='shot'&&unitType==='archer'?'bowRelease':
       eventType==='hit'&&(unitType==='infantry'||unitType==='cavalry')?`swordClash${(variation%4)+1}`:null
-    if(sample&&this.playSample(sample,.94+(variation%4)*.04,sample.startsWith('horse')?.23:.34))return
+    if(sample&&this.playSample(sample,.94+(variation%4)*.04,sample.startsWith('horse')?.23:sample.startsWith('naval')?.18:.34))return
     if(eventType==='work'&&workKind==='build'){this.impactNoise(.065,.11,1650);this.tone([185,210,235,260][variation],.085,'triangle',.12,0,.52);this.tone([740,880,990,1120][variation],.045,'square',.035,.025,.35)}
     else if(eventType==='work'){this.impactNoise(.055,.075,980);this.tone([245,275,305,340][variation],.07,'triangle',.1,0,.48);this.tone([520,590,660,720][variation],.035,'sine',.03,.025,.62)}
     else if(eventType==='hoof'){for(let i=0;i<3;i++){this.impactNoise(.045,.095,180+i*18,i*.09);this.tone([92,102,110,122][(variation+i)%4],.07,'triangle',.12,i*.09,.58)}}

@@ -34,7 +34,7 @@ try {
   assert.equal(await page.locator('#sfx-volume').inputValue(), '82', 'fresh players should start with effects enabled')
   assert.notEqual(await page.locator('#sound').textContent(), '♪̸', 'fresh players should not start muted')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
-  const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
+  const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']
   const battleSampleResponsesPromise=Promise.all(battleSampleNames.map(name=>page.waitForResponse(response=>response.url().includes(name))))
   await page.locator('#tutorial-start').click()
   const musicResponse = await musicResponsePromise
@@ -186,6 +186,8 @@ try {
   await sfxSlider.evaluate(element => { element.value = '68'; element.dispatchEvent(new Event('input', { bubbles: true })) })
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-music-volume')), '0.42')
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-sfx-volume')), '0.68')
+  await page.locator('#preview-naval-audio').click()
+  await page.locator('#toast').filter({ hasText: '正在播放海戰音效' }).waitFor()
   await mkdir('test-results', { recursive: true })
   const saveDownload = page.waitForEvent('download')
   await page.locator('#download-checkpoint').click()
