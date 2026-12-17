@@ -60,6 +60,25 @@ test('combat events use bundled sword clash, bow release and horse hoof recordin
   assert.deepEqual(started.map(buffer=>buffer.name),['sword','bow','hoof'])
 })
 
+test('home sound check previews sword, bow and hoof recordings in sequence',async()=>{
+  const started=[]
+  const timers=[]
+  const originalSetTimeout=globalThis.setTimeout
+  const context={currentTime:1,createBufferSource(){return{buffer:null,playbackRate:{value:1},connect(){},start(){started.push(this.buffer)},stop(){}}},createGain(){return{gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}
+  const audio=new GameAudio()
+  audio.ctx=context
+  audio.output={}
+  audio.battleSamples=new Map([['swordClash1',{name:'sword'}],['bowRelease',{name:'bow'}],['horseGround',{name:'hoof'}]])
+  globalThis.setTimeout=(callback,delay)=>{timers.push({callback,delay});return timers.length}
+  try{
+    assert.equal(await audio.previewBattleSounds(),true)
+    assert.deepEqual(started.map(buffer=>buffer.name),['sword'])
+    assert.deepEqual(timers.map(timer=>timer.delay),[280,560])
+    timers.forEach(timer=>timer.callback())
+    assert.deepEqual(started.map(buffer=>buffer.name),['sword','bow','hoof'])
+  }finally{globalThis.setTimeout=originalSetTimeout}
+})
+
 test('naval shots and naval impacts use bundled battle recordings with separate crowd throttles',()=>{
   const started=[]
   const context={

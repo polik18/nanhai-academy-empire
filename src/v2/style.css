@@ -78,31 +78,18 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 .intro-audio{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px auto 0;color:#b7c7bf;font-size:11px}.intro-audio button{min-height:44px;padding:9px 16px}.intro-audio button[aria-pressed="true"]{border-color:#8dc9a5;color:#c5f0d0}.intro-actions{margin-top:16px}
 @media(max-width:600px){.intro-audio{flex-direction:column;gap:5px}.intro-audio small{text-align:center}}
 
-/* Keep multiplayer chat independent from the long room setup form. On phones it
-   behaves like a bottom sheet, so the message list and keyboard stay together. */
-#chat-dock{position:fixed;z-index:25;right:12px;bottom:max(12px,env(safe-area-inset-bottom));left:auto;top:auto;width:min(340px,calc(100vw - 24px));margin:0;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:7px}
-#chat-dock.in-match{position:fixed;right:12px;left:auto;bottom:calc(var(--chat-bottom-clearance,194px) + 8px);width:min(340px,calc(100vw - 24px));flex-direction:column-reverse;align-items:flex-end}
-#chat-dock>#chat-toggle{min-width:132px;min-height:44px}
-/* During a match, keep chat above the map instead of covering the command HUD.
-   The launcher and transcript stay together as a compact floating panel. */
-#chat-dock.in-match{top:128px;right:12px;bottom:auto;left:auto;width:min(340px,calc(100vw - 24px));align-items:flex-end}
-#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - 170px));}
-#chat-dock.in-match .chat-log{height:clamp(84px,20dvh,170px);max-height:24dvh}
-@media(max-width:600px){#chat-dock{right:0;left:0;bottom:env(safe-area-inset-bottom,0px);width:100%;padding:0 8px;align-items:stretch;gap:0}#chat-dock.in-match{top:calc(122px + env(safe-area-inset-top,0px));right:8px;left:auto;bottom:auto;width:min(360px,calc(100vw - 16px));padding:0;align-items:flex-end;gap:6px}#chat-dock>#chat-toggle{align-self:flex-end;width:auto;min-width:116px;min-height:46px;border-radius:12px 12px 0 0}#chat-dock.open>#chat-toggle{align-self:stretch;width:100%;border-radius:0 0 12px 12px}#chat-dock .chat-panel{width:100%;max-height:min(44dvh,420px);padding:10px 12px 8px;border-radius:14px 14px 0 0}#chat-dock .chat-log{height:clamp(100px,24dvh,230px);max-height:28dvh}#chat-dock .chat-form{padding-bottom:env(safe-area-inset-bottom,0px)}#chat-dock .chat-form input{font-size:16px}#chat-dock.in-match>#chat-toggle,#chat-dock.in-match.open>#chat-toggle{align-self:flex-end;width:auto;min-width:132px;border-radius:12px}#chat-dock.in-match.open>#chat-toggle{width:100%;border-radius:0 0 12px 12px}#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - 130px));border-radius:14px}#chat-dock.in-match .chat-log{height:clamp(78px,18dvh,150px);max-height:21dvh}}
-
-/* In the lobby, chat belongs inside room setup; do not float over controls. */
-#chat-dock.in-lobby{position:relative;inset:auto;width:min(100%,calc(100vw - 32px));min-width:0;justify-self:center;margin:6px 0 0;grid-column:1/-1;align-items:stretch;flex-direction:column-reverse;gap:6px}
+/* Lobby chat stays with room controls. In a match it sits beside, never over,
+   the command tray and grows upward from the lower-right safe area. */
+#chat-dock{position:fixed;z-index:25;inset:auto 12px max(12px,env(safe-area-inset-bottom)) auto;width:min(340px,calc(100vw - 24px));margin:0;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:7px}
+#chat-dock.in-lobby{position:relative;inset:auto;width:min(100%,calc(100vw - 32px));min-width:0;justify-self:center;margin:6px 0 0;grid-column:1/-1;align-items:stretch;gap:6px}
 #chat-dock.in-lobby>#chat-toggle{align-self:flex-end;min-width:132px}
 #chat-dock.in-lobby.open>#chat-toggle{align-self:stretch;width:100%}
 #chat-dock.in-lobby .chat-panel{max-height:min(34dvh,260px);border-radius:12px}
 #chat-dock.in-lobby .chat-log{height:clamp(76px,16dvh,132px);max-height:20dvh}
-
-/* During play, keep the chat launcher in a predictable corner above the command
-   tray. Opening it grows upward, leaving the resource HUD and map controls clear. */
-#chat-dock.in-match{position:fixed;inset:auto auto calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px))) 12px;width:min(340px,calc(100vw - 24px));flex-direction:column-reverse;align-items:flex-start;margin:0;gap:7px}
-#chat-dock.in-match>#chat-toggle{align-self:flex-start;min-width:132px;box-shadow:0 4px 18px #0009}
+#chat-dock.in-match{position:fixed;inset:auto 12px calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px))) auto;width:min(340px,calc(100vw - 24px));align-items:flex-end;margin:0;gap:7px}
+#chat-dock.in-match>#chat-toggle{align-self:flex-end;min-width:132px;min-height:46px;box-shadow:0 4px 18px #0009}
 #chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}
-#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));}
+#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px))}
 #chat-dock.in-match .chat-log{height:clamp(84px,18dvh,170px);max-height:22dvh}
-@media(max-width:600px){#chat-dock.in-match{left:8px;right:auto;bottom:calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px)));width:min(340px,calc(100vw - 16px));align-items:flex-start;gap:6px}#chat-dock.in-match>#chat-toggle,#chat-dock.in-match.open>#chat-toggle{align-self:flex-start;width:auto;min-width:132px;min-height:46px;border-radius:12px}#chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));padding:9px;border-radius:14px}#chat-dock.in-match .chat-log{height:clamp(78px,18dvh,150px);max-height:21dvh}}
+@media(max-width:600px){#chat-dock{inset:auto 8px max(8px,env(safe-area-inset-bottom)) auto;width:min(340px,calc(100vw - 16px))}#chat-dock.in-lobby{position:relative;inset:auto;width:min(100%,calc(100vw - 32px))}#chat-dock.in-match{inset:auto 8px calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px))) auto;width:min(360px,calc(100vw - 16px));align-items:stretch;gap:6px}#chat-dock.in-match>#chat-toggle{align-self:flex-end;min-width:132px}#chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));padding:9px;border-radius:14px}#chat-dock.in-match .chat-log{height:clamp(78px,18dvh,150px);max-height:21dvh}#chat-dock.in-match .chat-form input{font-size:16px}}
 @media(max-height:600px) and (orientation:landscape){#chat-dock.in-match .chat-panel{max-height:calc(100dvh - var(--chat-bottom-clearance,170px) - 70px)}#chat-dock.in-match .chat-log{height:clamp(52px,15dvh,100px);max-height:16dvh}}

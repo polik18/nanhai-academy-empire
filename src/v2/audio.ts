@@ -98,6 +98,15 @@ export class GameAudio {
     setTimeout(()=>this.playSample('navalHit',1,.3),1050)
     return true
   }
+  async previewBattleSounds(){
+    if(!this.ctx)await this.unlock()
+    await this.battleSamplesPromise
+    if(!this.ctx)return false
+    this.play({type:'hit',unitType:'infantry'})
+    setTimeout(()=>this.play({type:'shot',unitType:'archer'}),280)
+    setTimeout(()=>this.play({type:'hoof',unitType:'cavalry'}),560)
+    return true
+  }
   private startSynthFallback() {
     if (!this.ctx || this.musicTimer) return
     if (this.musicElement) this.musicElement.pause()
