@@ -1,4 +1,4 @@
-import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, isLandAt, type BuildingState, type BuildingType, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
+import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const resourceColor={food:'#e9c67a',wood:'#84b787',stone:'#aebbc5',metal:'#8bb5cf',fuel:'#ddaa79'}
@@ -239,7 +239,7 @@ export class Renderer {
   }
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
-  private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string){
+  private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction){
     const image=this.unitAtlas
     if(!image.complete||image.naturalWidth<4)return false
     const spriteIndex:Record<UnitType,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13}
@@ -248,6 +248,23 @@ export class Renderer {
     c.save();c.translate(x,y+bob-attackLift)
     if(goal&&(domain==='sea'||domain==='air'))c.rotate(Math.atan2(goal.y-y,goal.x-x)+Math.PI/2)
     c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size)
+    // Faction-specific silhouettes stay visible even when the shared unit atlas is small.
+    c.save();c.globalAlpha=.96;c.lineWidth=1.5;c.lineJoin='round'
+    if(domain==='land'&&u.type!=='worker'){
+      if(faction==='jianguo'){
+        c.fillStyle='#60b8e8';c.strokeStyle='#17262d';c.beginPath();c.moveTo(-9,-3);c.lineTo(-15,1);c.lineTo(-13,8);c.lineTo(-7,9);c.lineTo(-4,4);c.moveTo(9,-3);c.lineTo(15,1);c.lineTo(13,8);c.lineTo(7,9);c.lineTo(4,4);c.closePath();c.fill();c.stroke()
+        c.fillStyle='#f0d38b';c.beginPath();c.moveTo(-3,-15);c.lineTo(0,-21);c.lineTo(3,-15);c.closePath();c.fill()
+      }else if(faction==='guoyu'){
+        c.strokeStyle='#f1d28d';c.lineWidth=3;c.beginPath();c.moveTo(5,-2);c.bezierCurveTo(13,-1,12,7,20,5);c.bezierCurveTo(14,13,7,7,4,5);c.stroke();c.fillStyle='#e6b16b';c.beginPath();c.arc(-7,-8,2.5,0,Math.PI*2);c.fill()
+      }else{
+        c.fillStyle='#b99ae8';c.strokeStyle='#253141';c.beginPath();c.roundRect(-14,0,7,11,3);c.fill();c.stroke();c.fillStyle='#73d8d0';c.beginPath();c.arc(-10,-5,3,0,Math.PI*2);c.fill();c.fillStyle='#ffd978';c.beginPath();c.arc(9,-4,2.5,0,Math.PI*2);c.fill()
+      }
+    }else if(domain==='sea'){
+      c.strokeStyle=faction==='jianguo'?'#60b8e8':faction==='guoyu'?'#f0ca82':'#b99ae8';c.lineWidth=3;c.beginPath();c.moveTo(6,-4);c.lineTo(6,-17);c.stroke();c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(7,-17);c.lineTo(15,-14);c.lineTo(7,-10);c.closePath();c.fill()
+    }else if(domain==='air'){
+      c.fillStyle=faction==='jianguo'?'#60b8e8':faction==='guoyu'?'#f0ca82':'#b99ae8';c.globalAlpha=.9;c.fillRect(-size*.25,-2,size*.5,3);c.fillRect(-size*.3,4,size*.6,2)
+    }
+    c.restore()
     c.restore();return true
   }
   private unit(u:UnitState,game:RTSGame,time:number,team:Team){
@@ -265,7 +282,7 @@ export class Renderer {
     const stride=moving?Math.sin(time*15+u.id)*2.3:Math.sin(time*2+u.id)*.4
     const bob=stat.domain==='air'?Math.sin(time*5+u.id)*4:stride
     const attackLift=u.attackTimer>0?Math.sin(time*18+u.id)*1.5:0
-    if(!this.unitSprite(u,r,x,y,bob,attackLift,goal,stat.domain,col)){
+    if(!this.unitSprite(u,r,x,y,bob,attackLift,goal,stat.domain,col,game.factions[u.team])){
     c.fillStyle='#14212488';c.beginPath();c.ellipse(x,y+12,r+3,7,0,0,Math.PI*2);c.fill()
     c.save();c.translate(x,y+bob-attackLift);c.scale(1.15,1.15)
     if(goal){const angle=Math.atan2(goal.y-y,goal.x-x);c.rotate(stat.domain==='sea'?angle:angle+Math.PI/2)}
