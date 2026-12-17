@@ -479,7 +479,6 @@ export class V2Multiplayer {
         const peer = this.peers.get(message.peerId)
         if (!peer) return
         await peer.connection.setRemoteDescription(message.data as RTCSessionDescriptionInit)
-        this.markPeerRecovered(peer)
         await this.flushCandidates(message.peerId)
       } else if (message.type === 'candidate' && message.data && message.peerId) {
         const peer = this.peers.get(message.peerId)
@@ -587,6 +586,7 @@ export class V2Multiplayer {
     peer.channel = channel
     channel.binaryType = 'arraybuffer'
     channel.onopen = () => {
+      this.markPeerRecovered(peer)
       this.onStatus('玩家 ' + peerId + ' 已透過 RTCDataChannel 連線')
       if (!this.latencyInterval) this.latencyInterval = setInterval(() => this.send({ type: 'latency-ping', sentAt: performance.now() }), 2000)
       this.onReady(peerId)
@@ -668,7 +668,6 @@ export class V2Multiplayer {
     const answer = await peer.connection.createAnswer()
     await peer.connection.setLocalDescription(answer)
     this.signal('answer', peerId, answer)
-    this.markPeerRecovered(peer)
   }
 
   private markPeerRecovered(peer:Peer){
