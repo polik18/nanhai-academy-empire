@@ -410,6 +410,58 @@ test('建築工人會走到工地並投入施工，多人施工較快且忙碌�
   assert.ok(single.g.selected.has(firstWorker.id),'建築完成後原先選取的拓荒者仍應保持選取')
 })
 
+test('施工者死亡後保留進度，己方工人可免費續建並由多人加速，存檔與重播可還原',()=>{
+  const original=new RTSGame('jianguo')
+  const workers=original.units.filter(unit=>unit.team===0&&unit.type==='worker')
+  assert.equal(original.build('house',480,1200,0,[workers[0].id]),true)
+  const building=original.buildings.find(item=>item.type==='house')
+  for(let i=0;i<100&&building.progress===0;i++)original.update(.05)
+  assert.ok(building.progress>0&&building.progress<1)
+  workers[0].hp=0
+  original.update(.05)
+  const pausedProgress=building.progress
+  for(let i=0;i<20;i++)original.update(.05)
+  assert.equal(building.progress,pausedProgress,'死亡後沒有工人時停工，不遺失原進度')
+  const initial=original.checkpoint()
+  const resumed=new RTSGame('jianguo'),single=new RTSGame('jianguo')
+  assert.equal(resumed.restoreCheckpoint(initial),true)
+  assert.equal(single.restoreCheckpoint(initial),true)
+  const ids=workers.slice(1,3).map(unit=>unit.id)
+  const wallet=structuredClone(resumed.wallets[0])
+  assert.equal(resumed.command(building.x,building.y,0,ids),true)
+  assert.equal(single.command(building.x,building.y,0,ids.slice(0,1)),true)
+  assert.deepEqual(resumed.wallets[0],wallet,'續建不重複支付建築費用')
+  assert.ok(ids.every(id=>resumed.units.find(unit=>unit.id===id).buildingId===building.id))
+  const saved=new RTSGame('jianguo')
+  assert.equal(saved.restoreCheckpoint(resumed.checkpoint()),true)
+  assert.ok(ids.every(id=>saved.units.find(unit=>unit.id===id).buildingId===building.id),'存檔保留接手施工者')
+  assert.equal(saved.command(700,500,0,ids),false,'接手後仍需專心施工')
+  for(let i=0;i<90;i++){resumed.update(.05);resumed.drainEvents();single.update(.05)}
+  assert.ok(resumed.buildings.find(item=>item.id===building.id).progress>single.buildings.find(item=>item.id===building.id).progress,'兩人接手比單人快')
+  for(let i=0;i<300;i++){resumed.update(.05);resumed.drainEvents()}
+  assert.equal(resumed.buildings.find(item=>item.id===building.id).progress,1)
+  assert.ok(ids.every(id=>resumed.units.find(unit=>unit.id===id).buildingId===undefined))
+  const playback=loadReplay(resumed.replayData())
+  assert.ok(playback)
+  assert.equal(playback.seekReplay(resumed.replayData().endTick),true)
+  assert.equal(playback.replayVerified,true,'續建沿用 command 指令，可重播核對最終 hash')
+})
+
+test('續建只接手未完工己方建築，敵方工地仍是攻擊目標',()=>{
+  const game=new RTSGame('jianguo')
+  const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker')
+  const enemy=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  enemy.progress=.3
+  assert.equal(game.unfinishedBuildingAt(enemy.x,enemy.y,0),undefined)
+  assert.equal(game.command(enemy.x,enemy.y,0,[worker.id]),true)
+  assert.equal(worker.buildingId,undefined)
+  assert.equal(worker.targetId,enemy.id)
+  const home=game.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.equal(game.unfinishedBuildingAt(home.x,home.y,0),undefined)
+  assert.equal(game.command(home.x,home.y,0,[worker.id]),true)
+  assert.equal(worker.buildingId,undefined,'已完工建築不應鎖住工人')
+})
+
 test('工人重疊時點選距離最近者，避免誤選正在施工的工人',()=>{
   const game=new RTSGame('jianguo')
   const workers=game.units.filter(unit=>unit.team===0&&unit.type==='worker').slice(0,2)

@@ -826,6 +826,9 @@ export class RTSGame {
   }
   selectRect(a: Point,b: Point,add=false,team:Team=0) { if(!add)this.selected.clear(); for(const u of this.units) if(u.team===team&&!u.healer&&u.embarkedOn===null&&u.shelteredIn===undefined&&u.x>=Math.min(a.x,b.x)&&u.x<=Math.max(a.x,b.x)&&u.y>=Math.min(a.y,b.y)&&u.y<=Math.max(a.y,b.y))this.selected.add(u.id) }
   selectAll(team:Team=0) { this.selected=new Set(this.units.filter(u=>u.team===team&&u.embarkedOn===null&&u.shelteredIn===undefined&&u.type!=='worker').map(u=>u.id)) }
+  unfinishedBuildingAt(x:number,y:number,team:Team=0){
+    return this.buildings.filter(building=>building.team===team&&building.hp>0&&building.progress<1&&D(building,{x,y})<BUILDING[building.type].radius+12).sort((a,b)=>D(a,{x,y})-D(b,{x,y}))[0]
+  }
   command(x: number,y: number,team:Team=0,unitIds:number[]=[...this.selected],mode:'move'|'attack-move'|'patrol'|'guard'|'rally'|'behavior-attack'|'behavior-defense'='move') {
     if(this.winner!==null||this.draw||!Number.isFinite(x)||!Number.isFinite(y))return false
     if(mode==='rally'){
@@ -853,11 +856,17 @@ export class RTSGame {
     }
     const friendlyTransport=this.units.find(unit=>unit.team===team&&unit.type==='transport'&&unit.embarkedOn===null&&D(unit,{x,y})<38)
     const target=this.units.find(u=>u.embarkedOn===null&&!this.isAlly(u.team,team)&&D(u,{x,y})<28)??this.buildings.find(b=>!this.isAlly(b.team,team)&&D(b,{x,y})<BUILDING[b.type].radius+12)
+    const unfinished=mode==='move'?this.unfinishedBuildingAt(x,y,team):undefined
     const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<(n.type==='stone'?58:42))
-    if(node?.type==='fuel'&&this.era[team]<2){for(const id of validIds){const worker=this.units.find(unit=>unit.id===id&&unit.type==='worker');if(worker)worker.harvestId=null}this.events.push({type:'warning',message:'能源採集需要先進入現代時代；目前不能採油。'});return false}
+    if(!unfinished&&node?.type==='fuel'&&this.era[team]<2){for(const id of validIds){const worker=this.units.find(unit=>unit.id===id&&unit.type==='worker');if(worker)worker.harvestId=null}this.events.push({type:'warning',message:'能源採集需要先進入現代時代；目前不能採油。'});return false}
     const columns=Math.ceil(Math.sqrt(validIds.length)),rows=Math.ceil(validIds.length/columns)
     let formationIndex=0
     for(const u of this.units){ if(!validIds.includes(u.id)||u.team!==team)continue
+      if(unfinished&&u.type==='worker'&&!u.shelteredIn&&u.hp>0){
+        u.buildingId=unfinished.id;u.target=null;u.targetId=null;u.harvestId=null;u.boardTargetId=null;u.attackMove=false
+        delete u.patrol;delete u.guardPoint
+        continue
+      }
       if(friendlyTransport&&u.type!=='transport'&&UNIT[u.type].domain==='land'){
         u.behavior='attack';u.attackMove=false;delete u.patrol;delete u.guardPoint;u.boardTargetId=friendlyTransport.id;u.targetId=null;u.harvestId=null;u.target=null;continue
       }
