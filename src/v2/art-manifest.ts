@@ -22,6 +22,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-mine-v1.webp',
   'nanhai-ruins-v1.webp',
   'nanhai-shelter-v1.webp',
+  'nanhai-church-v1.png',
   'nanhai-house-industrial-v1.webp',
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
@@ -74,14 +75,14 @@ export const BUILDING_ATLAS_CELLS = {
   outpost: [1, 2],
   tower: [2, 2],
   windfarm: [3, 2],
-  church: [1, 1],
-} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'shelter'>, readonly [number, number]>
+} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter'>, readonly [number, number]>
 
 export const DEDICATED_BUILDING_ART = {
   mine: 'nanhai-mine-v1.webp',
   quarry: 'nanhai-mine-v1.webp',
   shelter: 'nanhai-shelter-v1.webp',
-} satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'shelter'>, string>
+  church: 'nanhai-church-v1.png',
+} satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter'>, string>
 
 /** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
 export const ACTIVE_GAME_ART_URLS = [
@@ -105,6 +106,7 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-mine-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-ruins-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-shelter-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-church-v1.png', import.meta.url).href,
   new URL('../assets/nanhai-house-industrial-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-renewable-v1.webp', import.meta.url).href,

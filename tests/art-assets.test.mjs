@@ -52,3 +52,10 @@ test('新的勢力立繪有透明通道及可追溯原創提示記錄',()=>{
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'active portrait sheet must have a matching source prompt and SHA-256 provenance entry')
 })
+
+test('教堂使用透明專屬插畫並記錄生成來源',()=>{
+  const name='nanhai-church-v1.png',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes[25],6,'church sprite must retain RGBA transparency')
+  const sha=createHash('sha256').update(bytes).digest('hex')
+  assert.ok(sources.includes(name)&&sources.includes(sha),'church art needs a traceable generation prompt and matching SHA-256')
+})

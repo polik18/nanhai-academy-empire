@@ -50,12 +50,14 @@ try {
   }, [...ACTIVE_GAME_ART_ASSETS])
   assert.equal(decodedArt.length, ACTIVE_GAME_ART_ASSETS.length)
   assert.ok(decodedArt.every(image => image.width > 0 && image.height > 0), 'every V2 game art asset must decode in the browser')
+  const churchAlpha=await page.evaluate(async()=>{const image=new Image();image.src='/src/assets/nanhai-church-v1.png';await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null;context.drawImage(image,0,0);const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;return{corners:[pixels[3],pixels[(canvas.width-1)*4+3],pixels[((canvas.height-1)*canvas.width)*4+3],pixels[(canvas.height*canvas.width-1)*4+3]],center:pixels[(Math.floor(canvas.height/2)*canvas.width+Math.floor(canvas.width/2))*4+3]}})
+  assert.ok(churchAlpha&&churchAlpha.corners.every(alpha=>alpha===0)&&churchAlpha.center>0,'church sprite must keep transparent margins around the painted building')
   await page.locator('#art-loading').waitFor({ state: 'hidden' })
   assert.equal(Number(await page.locator('#art-loading progress').getAttribute('value')), 100, 'intro should appear only after game art is decoded')
   const aaArtwork=await Promise.all(['jianguo','guoyu','shiyou'].map(faction=>page.request.get(`http://127.0.0.1:${port}/src/assets/nanhai-aa-${faction}-v1.webp`)))
   assert.ok(aaArtwork.every(response=>response.status()===200),'each faction anti-air unit artwork should load successfully')
-  const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-ruins-v1.webp','nanhai-shelter-v1.webp'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))
-  assert.ok(newGameArt.every(response=>response.status()===200),'the mine, shelter and salvageable ruin illustrations should load successfully')
+  const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-ruins-v1.webp','nanhai-shelter-v1.webp','nanhai-church-v1.png'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))
+  assert.ok(newGameArt.every(response=>response.status()===200),'the mine, church, shelter and salvageable ruin illustrations should load successfully')
   assert.equal(await page.locator('#air-raid-banner').getAttribute('role'),'alert','air raid warning should be exposed as an accessible persistent alert')
   assert.match(await page.locator('#air-raid-banner').textContent(),/空襲警報/)
   await page.locator('#intro h1').waitFor()
@@ -123,6 +125,8 @@ try {
   await page.locator('[data-tab="build"]').click()
   const shelterCard=page.locator('#command-grid button').filter({hasText:'防空洞'})
   assert.match(await shelterCard.locator('.command-art').getAttribute('style'),/nanhai-shelter-v1\.webp/,'the shelter card must use its own illustrated asset rather than an out-of-bounds atlas cell')
+  const churchCard=page.locator('#command-grid button').filter({hasText:'教堂'})
+  assert.match(await churchCard.locator('.command-art').getAttribute('style'),/nanhai-church-v1\.png/,'the church card must use its dedicated painted illustration')
   const clickTestHouseCard=page.locator('#command-grid button').filter({hasText:'民居'})
   const cardSurvivesPointerExit=await page.evaluate(()=>{
     const grid=document.querySelector('#command-grid'),card=grid?.querySelector('button[aria-label*="民居"]')
@@ -184,13 +188,16 @@ try {
     const used = new Set()
     const drawImage = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-      if (image instanceof HTMLImageElement && /modern-v1\.webp/.test(image.currentSrc || image.src)) used.add(image.currentSrc || image.src)
+      if (image instanceof HTMLImageElement && /modern-v1\.webp|nanhai-church-v1\.png/.test(image.currentSrc || image.src)) used.add(image.currentSrc || image.src)
       return drawImage.call(this, image, ...args)
     }
     const match = new RTSGame('jianguo', 'guoyu', false)
     match.era[0] = 2
+    const worker=match.units.find(unit=>unit.team===0&&unit.type==='worker'),hq=match.buildings.find(building=>building.team===0&&building.type==='hq')
+    if(worker&&hq)match.buildings.push({id:999_991,type:'church',team:0,x:worker.x+90,y:worker.y+90,hp:420,maxHp:420,progress:1,queue:[]})
     const canvas = document.createElement('canvas')
     const evolvedRenderer = new Renderer(canvas)
+    await evolvedRenderer.churchImage.decode()
     evolvedRenderer.render(match, 1, 0)
     await Promise.all([evolvedRenderer.modernUnitAtlases.jianguo.decode(), evolvedRenderer.buildingAtlases[2].decode()])
     evolvedRenderer.render(match, 2, 0)
@@ -199,6 +206,7 @@ try {
   })
   assert.ok(evolvedAssets.some(url => url.includes('building-atlas-modern-v1')), 'modern-era buildings should use the evolved illustrated atlas')
   assert.ok(evolvedAssets.some(url => url.includes('units-atlas-jianguo-modern-v1')), 'modern-era units should use their faction-specific evolved atlas')
+  assert.ok(evolvedAssets.some(url => url.includes('nanhai-church-v1.png')), 'the in-world church renderer should draw its dedicated raster illustration')
   const fogMemory=await page.evaluate(async()=>{
     const [{RTSGame},{Renderer}]=await Promise.all([import('/src/v2/sim.ts'),import('/src/v2/render.ts')])
     const match=new RTSGame('jianguo','guoyu',false),worker=match.units.find(unit=>unit.team===0&&unit.type==='worker'),node=match.nodes.find(resource=>resource.type==='metal'),enemyHq=match.buildings.find(building=>building.team===1&&building.type==='hq'),canvas=document.createElement('canvas'),renderer=new Renderer(canvas)
