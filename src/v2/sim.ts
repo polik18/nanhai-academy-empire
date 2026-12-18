@@ -575,7 +575,7 @@ export class RTSGame {
     this.draw = state.draw === true
     this.id = state.id
     this.aiClock = state.aiClock
-    this.aiDifficulty = state.aiDifficulty ?? 'easy'
+    this.aiDifficulty = state.aiDifficulty ?? 'standard'
     this.alarmClock=state.alarmClock??0;this.alarmClearClock=state.alarmClearClock??0;this.airRaidActive=state.airRaidActive??false;this.airRaidTeams=new Set(state.airRaidTeams??[])
     this.aiEnabled = state.aiEnabled
     this.aiTeams = [...state.aiTeams]

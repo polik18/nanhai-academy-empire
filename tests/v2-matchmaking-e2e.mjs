@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { chromium } from 'playwright-core'
+
+const host = '127.0.0.1'
+const appPort = 15178
+const signalPort = 18787
+const signalUrl = `ws://${host}:${signalPort}`
+const signal = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--config', 'server/signal-worker/wrangler.toml', '--ip', host, '--port', String(signalPort)], {
+  cwd: process.cwd(),
+  stdio: 'pipe'
+})
+const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', host, '--port', String(appPort), '--strictPort'], {
+  cwd: process.cwd(),
+  env: { ...process.env, VITE_SIGNAL_URL: signalUrl },
+  stdio: 'pipe'
+})
+let browser
+async function waitForServer(url) {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url)).ok) return } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  throw new Error(`server did not start: ${url}`)
+}
+async function waitFor(page, predicate, label, timeout = 20_000) {
+  await page.waitForFunction(predicate, undefined, { timeout }).catch(async error => {
+    const status = await page.locator('#network-status').textContent().catch(() => 'missing')
+    throw new Error(`${label}; network status=${status}; ${error.message}`)
+  })
+}
+
+try {
+  await waitForServer(`http://${host}:${signalPort}/health`)
+  await waitForServer(`http://${host}:${appPort}/`)
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    headless: true,
+    args: ['--no-sandbox']
+  })
+
+  const hostPage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  hostPage.on('pageerror', error => console.error(`HOST PAGE ERROR: ${error.message}`))
+  await hostPage.goto(`http://${host}:${appPort}/`)
+  await hostPage.locator('#create-room').click()
+  await hostPage.locator('#room-share-code').filter({ hasText: /^[A-HJ-NP-Z2-9]{6}$/ }).waitFor()
+  const code = await hostPage.locator('#room-share-code').textContent()
+  await hostPage.locator('#publish-invite').click()
+  await waitFor(hostPage, () => document.querySelector('#publish-invite')?.dataset.published === 'true', 'host failed to publish invite')
+  await hostPage.locator('#play-ai-while-waiting').click()
+  await hostPage.locator('#top-hud').waitFor({ state: 'visible' })
+  assert.equal(await hostPage.locator('#matchmaking-toggle').textContent(), '取消公開邀請', 'AI game should keep the public invite open')
+
+  const declinedPlayer = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  declinedPlayer.on('pageerror', error => console.error(`DECLINED PLAYER PAGE ERROR: ${error.message}`))
+  await declinedPlayer.goto(`http://${host}:${appPort}/`)
+  await declinedPlayer.locator('#join-room-open').click()
+  await declinedPlayer.locator('#room-code').fill(code)
+  await declinedPlayer.locator('#join-room').click()
+  await hostPage.locator('#challenge-prompt').waitFor({ state: 'visible', timeout: 40_000 })
+  await declinedPlayer.locator('#network-status').filter({ hasText: '房主正在決定' }).waitFor({ timeout: 15_000 })
+  await hostPage.locator('#decline-challenge').click()
+  await declinedPlayer.locator('#intro').waitFor({ state: 'visible', timeout: 10_000 })
+  await hostPage.locator('#top-hud').waitFor({ state: 'visible' })
+  assert.equal(await hostPage.locator('#challenge-prompt').isVisible(), false)
+  assert.equal(await hostPage.locator('#matchmaking-toggle').textContent(), '取消公開邀請', 'declining a challenger should leave the invite available')
+  await declinedPlayer.close()
+
+  const acceptedPlayer = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  acceptedPlayer.on('pageerror', error => console.error(`ACCEPTED PLAYER PAGE ERROR: ${error.message}`))
+  await acceptedPlayer.goto(`http://${host}:${appPort}/`)
+  await acceptedPlayer.locator('#join-room-open').click()
+  await acceptedPlayer.locator('#room-code').fill(code)
+  await acceptedPlayer.locator('#join-room').click()
+  await hostPage.locator('#challenge-prompt').waitFor({ state: 'visible', timeout: 40_000 })
+  await hostPage.locator('#accept-challenge').click()
+  await acceptedPlayer.locator('#top-hud').waitFor({ state: 'visible', timeout: 45_000 })
+  await waitFor(acceptedPlayer, () => document.querySelector('#network-status')?.textContent?.includes('多人戰局進行中'), 'accepted player did not enter the live match', 45_000)
+  await waitFor(hostPage, () => document.querySelector('#network-status')?.textContent?.includes('公平新戰局已開始'), 'host did not start a fresh fair match')
+  assert.equal(await hostPage.locator('#matchmaking-toggle').isVisible(), false, 'matchmaking control should leave the screen after accepting the human match')
+  await acceptedPlayer.close()
+
+  const soloPage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  soloPage.on('pageerror', error => console.error(`SOLO PAGE ERROR: ${error.message}`))
+  await soloPage.goto(`http://${host}:${appPort}/`)
+  await soloPage.locator('#play').click()
+  await soloPage.locator('#top-hud').waitFor({ state: 'visible' })
+  await soloPage.locator('#matchmaking-toggle').click()
+  await waitFor(soloPage, () => document.querySelector('#matchmaking-toggle')?.textContent === '取消公開邀請', 'in-game invite toggle failed to publish')
+  await soloPage.locator('#matchmaking-toggle').click()
+  await waitFor(soloPage, () => document.querySelector('#matchmaking-toggle')?.textContent === '公開邀請', 'in-game invite toggle failed to cancel')
+  assert.equal(await soloPage.locator('#top-hud').isVisible(), true, 'canceling matchmaking should leave the AI game running')
+
+  console.log('V2 MATCHMAKING E2E PASS：可先公開邀請再玩 AI；應邀時可婉拒並保留邀請，或結束 AI 以公平新局應戰；AI 遊戲中可隨時公開／取消邀請')
+} finally {
+  await browser?.close().catch(() => {})
+  vite.kill('SIGTERM')
+  signal.kill('SIGTERM')
+}

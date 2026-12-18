@@ -20,6 +20,16 @@ test('小螢幕小地圖縮小並避開 HUD，桌面尺寸維持既有配置', (
   assert.deepEqual(minimapRectForViewport(1280,900),{x:22,y:495,w:224,h:146})
 })
 
+test('未序列化 AI 難度的多人 checkpoint 還原時保留標準值',()=>{
+  const host=new RTSGame('jianguo','guoyu',false,2,[],[0,1],'strait','standard')
+  const checkpoint=host.checkpointFor(1)
+  const guest=new RTSGame('jianguo')
+  assert.equal(checkpoint.state.aiDifficulty,undefined,'標準難度沿用舊版精簡 checkpoint 格式')
+  assert.equal(guest.restoreCheckpoint(checkpoint),true,'應邀玩家須能還原房主送來的全新真人戰局')
+  assert.equal(guest.aiDifficulty,'standard')
+  assert.equal(guest.stateHash(),checkpoint.hash)
+})
+
 test('權威 checkpoint 差量可還原逐單位變動並拒絕錯誤基準', () => {
   const game = new RTSGame('jianguo', 'guoyu', false)
   const first = game.checkpointFor(0)

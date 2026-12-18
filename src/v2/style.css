@@ -102,3 +102,5 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 #art-loading.hidden{display:none}
 #art-loading progress{width:min(320px,72vw);height:12px;accent-color:#e6c37f}
 #art-loading small{color:#b7c5c1;font-size:12px}
+.matchmaking-toggle{width:auto!important;min-width:82px;padding:0 8px;font-size:12px!important;font-weight:800}.challenge-card{width:min(560px,calc(100vw - 28px));padding:24px}.challenge-card .result-actions{display:grid;grid-template-columns:1fr;gap:10px}.challenge-card .result-actions button{min-height:46px}.challenge-card p{line-height:1.7}
+@media(max-width:600px){.matchmaking-toggle{min-width:68px;padding-inline:4px;font-size:10px!important}.challenge-card{padding:18px}.challenge-card h2{font-size:22px}.challenge-card .result-actions button{font-size:13px}}
