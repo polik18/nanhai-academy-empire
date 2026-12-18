@@ -32,6 +32,19 @@ try {
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  const recoveryPage=await browser.newPage({viewport:{width:800,height:600}})
+  let portraitBlocked=true
+  await recoveryPage.route('**/nanhai-faction-portraits-v2.webp',route=>portraitBlocked?route.abort():route.continue())
+  await recoveryPage.goto(`http://127.0.0.1:${port}/`)
+  await recoveryPage.locator('#art-retry').waitFor({state:'visible'})
+  assert.match(await recoveryPage.locator('#art-loading small').textContent(),/素材沒有載入成功/,'the game should explain a failed artwork request')
+  assert.notEqual(await recoveryPage.locator('#art-loading progress').getAttribute('value'),'100','failed artwork must not be reported as fully loaded')
+  portraitBlocked=false
+  await recoveryPage.unroute('**/nanhai-faction-portraits-v2.webp')
+  await recoveryPage.locator('#art-retry').click()
+  await recoveryPage.locator('#art-loading').waitFor({state:'hidden'})
+  assert.equal(await recoveryPage.locator('#art-loading progress').getAttribute('value'),'100','retry should only unlock the game after the missing art decodes')
+  await recoveryPage.close()
   await page.route('http://127.0.0.1:8787/invites', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': `http://127.0.0.1:${port}` }, body: JSON.stringify({ invites: [{ code: 'A2BCDE', nickname: '海風玩家', capacity: 4, players: 2, available: 2, createdAt: Date.now(), expiresAt: Date.now() + 600000 }] }) }))
   await page.route('http://127.0.0.1:8787/matches', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': `http://127.0.0.1:${port}` }, body: JSON.stringify({ matches: [{ playedAt: Date.now(), map: '群島', players: [{ name: '台北玩家', city: { country: '台灣', city: '台北' } }, { name: '紐約玩家', city: null }], winner: '台北玩家', defeated: ['紐約玩家'], draw: false, durationSeconds: 180 }] }) }))
   const buildingAtlasResponsePromise = page.waitForResponse(response => response.url().includes('nanhai-building-atlas-v3'))
