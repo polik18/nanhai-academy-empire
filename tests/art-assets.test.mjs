@@ -33,6 +33,28 @@ test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔
   }
 })
 
+test('所有啟用美術都有逐檔 SHA-256 與誠實標示的來源狀態', () => {
+  const provenance = JSON.parse(readFileSync(`${assetRoot}ART-PROVENANCE.json`, 'utf8'))
+  const sourceNotes = readFileSync(`${assetRoot}ART-SOURCES.md`, 'utf8')
+  assert.equal(provenance.schemaVersion, 1)
+  assert.equal(provenance.scope, 'ACTIVE_GAME_ART_ASSETS')
+  assert.deepEqual(provenance.assets.map(asset => asset.file).sort(), [...ACTIVE_GAME_ART_ASSETS].sort(), 'each active renderer image must have exactly one provenance record')
+  for (const asset of provenance.assets) {
+    const digest = createHash('sha256').update(readFileSync(`${assetRoot}${asset.file}`)).digest('hex')
+    assert.equal(asset.sha256, digest, `${asset.file} must match its current file checksum`)
+    assert.ok(sourceNotes.includes(asset.file), `${asset.file} must have a human-readable source status`)
+    if (asset.sourceStatus === 'documented-original-generation') {
+      assert.equal(asset.rightsStatus, 'no-external-image-input-recorded')
+      assert.equal(asset.sourceRecord, 'src/assets/ART-SOURCES.md')
+      assert.ok(sourceNotes.includes(digest), `${asset.file} source note must carry its matching checksum`)
+    } else {
+      assert.equal(asset.sourceStatus, 'unverified-origin', `${asset.file} must use a recognized source status`)
+      assert.equal(asset.rightsStatus, 'unverified')
+      assert.match(asset.reviewNote, /human source review remains required/)
+    }
+  }
+})
+
 test('工業、現代與再生時代住宅使用各自的透明原創插畫',()=>{
   const expected={1:'nanhai-house-industrial-v1.webp',2:'nanhai-house-modern-v1.webp',3:'nanhai-house-renewable-v1.webp'}
   assert.deepEqual(ERA_HOUSE_ART,expected,'each later era must switch the house silhouette, not only tint ancient artwork')

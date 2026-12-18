@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "scope": "ACTIVE_GAME_ART_ASSETS",
+  "updated": "2026-12-18",
+  "assets": [
+    {
+      "file": "nanhai-building-atlas-v3.png",
+      "sha256": "beb6033ac1ead8f38e5f42f8dfed7ab28fc605958e71e7fcde3d222e87f9139d",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-building-atlas-industrial-v1.webp",
+      "sha256": "aab9596695f0d0c9286acc5c09f1fb2529779a45ec88cda307bce72a35718ef5",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-building-atlas-modern-v1.webp",
+      "sha256": "c83e29ed1433641ae6add4d80304d7924c0e4aad7ac25e3981546924245c8950",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-building-atlas-renewable-v1.webp",
+      "sha256": "2ff0f6eba00493aae3ca54de1bb90cac3802b1ec9595c43e40a177230830764e",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-jianguo-v1.png",
+      "sha256": "b6685b595e57220bf3efe1a3748eaec8be6a677fa58a202937053051bb3f656f",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-guoyu-v1.png",
+      "sha256": "0378d5c9d453074dfdc076f25c1e7fc265f1f10d9af1cfd97f34ea6ffeda5c54",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-shiyou-v1.png",
+      "sha256": "c27e3c64a6b02f3dc2ec732b00b94ca09de156c9ab8a13fd197b6e054090d421",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-jianguo-modern-v1.webp",
+      "sha256": "8f3fc419cfa87197f601cd8f5632012f7bed8e699bd0d1b92392cb9df70171fb",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-guoyu-modern-v1.webp",
+      "sha256": "b5e9f1973feb1d677ffa52752e13aca0f8c3fc7a2c5f32fcadb00696a59631ac",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-units-atlas-shiyou-modern-v1.webp",
+      "sha256": "1380e254cb3468c845e132b799026ab10fc37e2fdd44298b8b302df3d6a87b26",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-faction-portraits-v2.png",
+      "sha256": "8305c3fd3506523922f24a6d3c4e9727a6f9caf29d24c630cef9a1be4ed48204",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-resource-atlas-v1.webp",
+      "sha256": "1cafd369fc80364244dc12ee3d5d23b971d52caa5cbdd7703a830db883fb250f",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-landscape-atlas-v1.webp",
+      "sha256": "cab6dcc0909f240180d04f409aa5f4d0b9b5f31108a1fa6b19971a5e42ca89fb",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-terrain-texture-v1.webp",
+      "sha256": "db2a540b26897e021323090b5c8af3457ac246537dc203079d41b7bd4c04f2c3",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-aa-jianguo-v1.webp",
+      "sha256": "838f351c9268b473e3d757a726eca775efd8144e8761fb20f921b20f24bbfa04",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-aa-guoyu-v1.webp",
+      "sha256": "a28822550a0f6f2f8a3bdcda597d83015c008be3177fe5c93242a1ff88b4eaae",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-aa-shiyou-v1.webp",
+      "sha256": "2a0c80e2c206b787b9f5dd373e42af0b65915b01e2a31f574c2b02bf1efcc26b",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-mine-v1.webp",
+      "sha256": "42d84ce089c2b836ec4a0fdb3c8f14101ad0f754a889a5d8d6bcbe0c5eb53af8",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-quarry-v1.webp",
+      "sha256": "e8fa97dbc1482664e57ddb04f0ba977a0284153a027a18bc94cc72015719c6fc",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-ruins-v1.webp",
+      "sha256": "385a400f81a1020bd0f1d6a23bd453583f3c928dc029549e3582db40d5935940",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-shelter-v1.webp",
+      "sha256": "3cbdb62e7a2897abd07110b7e5f6f3abb7dfd3d8bc061e27f5e610fba584fa26",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+    },
+    {
+      "file": "nanhai-church-v1.png",
+      "sha256": "b648c29d3d90438b562587915180b9f02883bee565948c2e153eb2a0dd028c6f",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-windfarm-v1.webp",
+      "sha256": "208b3650a627e7a62694cd42ea40f402c3180edc9dc5b03a4635630d222174b3",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-house-industrial-v1.webp",
+      "sha256": "69bf34c33da691f071d3523a9aaa87be911b19a051176bdd31e41f3af8ee91a8",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-house-modern-v1.webp",
+      "sha256": "3aebe6bc2828931928a5f96410c1cc4c09428837f01471516fb362876ada588c",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-house-renewable-v1.webp",
+      "sha256": "78a255d644399e790589892e2108d6b51ada440adc1a97e88359081557b1c8e7",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    }
+  ]
+}
