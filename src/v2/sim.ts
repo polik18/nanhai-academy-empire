@@ -856,7 +856,7 @@ export class RTSGame {
     }
     const friendlyTransport=this.units.find(unit=>unit.team===team&&unit.type==='transport'&&unit.embarkedOn===null&&D(unit,{x,y})<38)
     const target=this.units.find(u=>u.embarkedOn===null&&!this.isAlly(u.team,team)&&D(u,{x,y})<28)??this.buildings.find(b=>!this.isAlly(b.team,team)&&D(b,{x,y})<BUILDING[b.type].radius+12)
-    const unfinished=mode==='move'?this.unfinishedBuildingAt(x,y,team):undefined
+    const unfinished=mode==='move'&&!friendlyTransport?this.unfinishedBuildingAt(x,y,team):undefined
     const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<(n.type==='stone'?58:42))
     if(!unfinished&&node?.type==='fuel'&&this.era[team]<2){for(const id of validIds){const worker=this.units.find(unit=>unit.id===id&&unit.type==='worker');if(worker)worker.harvestId=null}this.events.push({type:'warning',message:'能源採集需要先進入現代時代；目前不能採油。'});return false}
     const columns=Math.ceil(Math.sqrt(validIds.length)),rows=Math.ceil(validIds.length/columns)

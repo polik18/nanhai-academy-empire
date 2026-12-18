@@ -620,7 +620,7 @@ window.addEventListener('contextmenu',e=>{
   if(buildings.length&&!selected.length){const ids=buildings.map(building=>building.id);feedbackAtDestination(p.x,p.y,'rally');const ok=online&&(network.role==='guest'||network.authoritative)?(act({kind:'command',x:p.x,y:p.y,ids,mode:'rally'}),true):game.command(p.x,p.y,playerTeam,ids,'rally');toast(ok?'已設定生產集合點':'無法設定集合點：請選取可生產的建築。');updateHud();return}
   const mode=patrolCommandPending?'patrol':guardCommandPending?'guard':e.shiftKey?'attack-move':'move';patrolCommandPending=false;guardCommandPending=false
   if(selected.length&&selected.every(unit=>unit.buildingId!==undefined)){toast('拓荒者正在施工，完工後才能下達其他命令');return}
-  const continuation=mode==='move'&&selected.some(unit=>unit.type==='worker'&&unit.team===playerTeam&&unit.buildingId===undefined)?game.unfinishedBuildingAt(p.x,p.y,playerTeam):undefined
+  const continuation=mode==='move'&&!game.units.some(unit=>unit.team===playerTeam&&unit.type==='transport'&&unit.embarkedOn===null&&Math.hypot(unit.x-p.x,unit.y-p.y)<38)&&selected.some(unit=>unit.type==='worker'&&unit.team===playerTeam&&unit.buildingId===undefined)?game.unfinishedBuildingAt(p.x,p.y,playerTeam):undefined
   const blockedFuel=game.nodes.some(node=>node.type==='fuel'&&Math.hypot(node.x-p.x,node.y-p.y)<58)&&game.era[playerTeam]<2
   feedbackAtDestination(p.x,p.y,mode)
   const ok=online&&(network.role==='guest'||network.authoritative)?(act({kind:'command',x:p.x,y:p.y,ids:[...game.selected],mode}),true):game.command(p.x,p.y,playerTeam,undefined,mode)
