@@ -31,16 +31,49 @@ const canvas=document.querySelector<HTMLCanvasElement>('#world')!
 const mapHelp=document.getElementById('map-help')!
 const touchControls='ontouchstart'in window||navigator.maxTouchPoints>0
 if(touchControls)mapHelp.textContent='點選單位後點地面下令 · 拖曳平移 · 雙指縮放 · 雙擊同兵種全選'
-const renderer=new Renderer(canvas)
+const renderer=new Renderer(canvas,true)
 const artLoading=document.createElement('div');artLoading.id='art-loading';artLoading.className='';artLoading.setAttribute('role','status');artLoading.innerHTML='<strong>正在準備戰場素材</strong><progress max="100" value="0"></progress><output>0%</output><small>首次載入素材中，請稍候片刻；素材備妥後再顯示完整畫面</small><button id="art-retry" type="button" hidden>重試載入失敗素材</button>';document.body.append(artLoading)
-let artLoaded=false,artPercent=0,failedArtUrls:string[]=[],artPreload:Promise<boolean>
+let artLoaded=false,failedArtUrls:string[]=[],artPreload:Promise<boolean>
 const artProgress=artLoading.querySelector('progress') as HTMLProgressElement
 const artProgressLabel=artLoading.querySelector('output') as HTMLOutputElement
 const artStatus=artLoading.querySelector('small') as HTMLElement
 const artRetryButton=artLoading.querySelector('#art-retry') as HTMLButtonElement
-function loadGameArt(urls:readonly string[]=ACTIVE_GAME_ART_URLS){artLoading.classList.remove('hidden');artRetryButton.hidden=true;artStatus.textContent='首次載入素材中，請稍候片刻；素材備妥後再顯示完整畫面';artPercent=0;artProgress.value=0;artProgressLabel.value='0%';return preloadImageUrls(urls,undefined,(completed,total)=>{artPercent=completed;artProgress.value=total?Math.min(99,completed/total*100):0;artProgressLabel.value=`${completed}/${total}`}).then(results=>{failedArtUrls=results.filter(result=>!result.loaded).map(result=>result.url);artLoaded=failedArtUrls.length===0;if(!artLoaded){artProgress.value=99;artProgressLabel.value='載入失敗';artStatus.textContent=`${failedArtUrls.length} 張素材沒有載入成功。請檢查網路後重試：${failedArtUrls.map(url=>new URL(url).pathname.split('/').pop()).join('、')}`;artRetryButton.hidden=false;return false}artProgress.value=100;artProgressLabel.value='100%';artLoading.classList.add('hidden');return true})}
-artPreload=loadGameArt()
-artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length)artPreload=loadGameArt(failedArtUrls)})
+async function loadGameArt(urls:readonly string[],stage:'menu'|'battlefield'){
+  artRetryButton.hidden=true
+  artStatus.textContent=stage==='menu'?'正在準備勢力選單…':'正在準備戰場；等待期間可先設定勢力、音量與真人房間。'
+  artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在準備選單':'正在準備戰場素材'
+  artProgress.value=0
+  const results=await preloadImageUrls(urls,undefined,(completed,total)=>{
+    artProgress.value=total?Math.min(99,completed/total*100):0
+    artProgressLabel.value=`${completed}/${total}`
+  })
+  failedArtUrls=results.filter(result=>!result.loaded).map(result=>result.url)
+  if(failedArtUrls.length){
+    artLoaded=false
+    artProgress.value=99
+    artProgressLabel.value='載入失敗'
+    artStatus.textContent=`${failedArtUrls.length} 張素材沒有載入成功。請檢查網路後重試：${failedArtUrls.map(url=>new URL(url).pathname.split('/').pop()).join('、')}`
+    artRetryButton.hidden=false
+    artLoading.classList.remove('hidden')
+    return false
+  }
+  artLoaded=stage==='battlefield'
+  artProgress.value=100
+  artProgressLabel.value='100%'
+  artLoading.classList.add('hidden')
+  return true
+}
+async function prepareGameArt(){
+  artLoaded=false
+  const menuUrls=ACTIVE_GAME_ART_URLS.filter(url=>url.includes('nanhai-faction-portraits-v2'))
+  if(!await loadGameArt(menuUrls,'menu'))return false
+  artLoading.dataset.menuReady='true'
+  // Start renderer requests only after the menu's portrait has decoded.
+  renderer.loadArt()
+  return loadGameArt(ACTIVE_GAME_ART_URLS,'battlefield')
+}
+artPreload=prepareGameArt()
+artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length){artRetryButton.hidden=true;artPreload=prepareGameArt()}})
 const audio=new GameAudio()
 let audioUnlockPromise:Promise<void>|null=null
 function unlockAudio(){if(!audioUnlockPromise)audioUnlockPromise=audio.unlock().then(()=>{const button=document.getElementById('sound');button?.setAttribute('data-audio-ready','true');button?.setAttribute('aria-pressed','true');button?.setAttribute('aria-label','背景音樂與遊戲音效已開啟');if(button){button.textContent='聲音開';button.title='背景音樂與遊戲音效已開啟'}audio.commandFeedback('rally');const introButton=document.getElementById('intro-sound');if(introButton){introButton.textContent='音樂與音效已啟用';introButton.setAttribute('aria-pressed','true')}document.removeEventListener('pointerdown',unlockAudioFromGesture,true);document.removeEventListener('keydown',unlockAudioFromGesture,true)}).catch(error=>{audioUnlockPromise=null;document.getElementById('sound')?.setAttribute('data-audio-ready','false');throw error});return audioUnlockPromise}
@@ -182,7 +215,7 @@ teamModeSelect.addEventListener('change',()=>{
 })
 document.getElementById('map-choice')!.addEventListener('change',e=>{chosenMap=(e.target as HTMLSelectElement).value as MapId})
 
-async function receiveStartCheckpoint(checkpoint:GameCheckpoint, message:string){const count=checkpoint?.state?.factions?.length;if(!Number.isInteger(count))return;await artPreload;if(!artLoaded||!network.role||network.role==='host')return;online=true;playerTeam=network.team as Team;beginMatch(count!,[]);const restored=Boolean(game?.restoreCheckpoint(checkpoint));if(restored){authorityCheckpoint=checkpoint;updateHud();status(message)}}
+async function receiveStartCheckpoint(checkpoint:GameCheckpoint, message:string){const count=checkpoint?.state?.factions?.length;if(!Number.isInteger(count))return;if(!artLoaded)artLoading.classList.remove('hidden');await artPreload;if(!artLoaded||!network.role||network.role==='host')return;online=true;playerTeam=network.team as Team;beginMatch(count!,[]);const restored=Boolean(game?.restoreCheckpoint(checkpoint));if(restored){authorityCheckpoint=checkpoint;updateHud();status(message)}}
 function beginMatch(count:number,aiTeams:Team[]){if(!artLoaded){artLoading.classList.remove('hidden');void artPreload.then(ready=>{if(ready)beginMatch(count,aiTeams)});return}replayMode=false;replayPlaying=false;replayFinishNotified=false;authorityCheckpoint=null;const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='3v3'&&count===6?(team<3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap,!online&&aiTeams.length?aiDifficulty:'standard');game.setPlayerName(playerTeam,playerNickname());canvas.dataset.playerName=game.playerNames[playerTeam];canvas.setAttribute('aria-label',`${game.playerNames[playerTeam]}的南海爭霸戰場`);for(const [peerId,seat] of hostHumans){game.setPlayerName(seat,peerNicknames.get(peerId)??`玩家 ${seat+1}`);const faction=peerFactions.get(peerId);if(faction)game.setFaction(seat,faction)}started=true;document.getElementById('game-root')!.append(chatDock);chatDock.classList.remove('in-lobby');chatDock.classList.add('in-match');paused=false;buildMode=null;renderer.buildGhost=null;readyButton.classList.add('hidden');startOnlineButton.classList.add('hidden');const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');const matchmakingToggle=document.getElementById('matchmaking-toggle')!;matchmakingToggle.classList.toggle('hidden',online&&!matchmakingAiGame||tutorialActive||replayMode);updateMatchmakingButton();updateChatHudClearance();document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);unlockAudio().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(tutorialActive?'練習戰場已開始；完成右側步驟即可熟悉基本操作。':`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
 function start(){network.close();matchmakingAiGame=false;pendingChallengePeer=null;(document.getElementById('share-city') as HTMLInputElement).disabled=false;hostHumans.clear();peerFactions.clear();peerNicknames.clear();peerReady.clear();lobbyPlayers=[];roomReady=false;online=false;started=false;playerTeam=0;document.getElementById('start-online')!.classList.add('hidden');document.getElementById('ready-online')!.classList.add('hidden');beginMatch(matchSize,Array.from({length:matchSize-1},(_,i)=>i+1) as Team[])}
 function returnToMainMenu(){
@@ -288,7 +321,7 @@ const tutorialSteps=[
 ]
 function renderTutorial(){const step=tutorialSteps[tutorialIndex];document.getElementById('tutorial-progress')!.textContent=`實戰教學 ${tutorialIndex+1} / ${tutorialSteps.length}${tutorialStepDone?' · 已完成':''}`;document.getElementById('tutorial-title')!.textContent=step[0];document.getElementById('tutorial-copy')!.textContent=tutorialStepDone?step[2]:step[1];(document.getElementById('tutorial-back') as HTMLButtonElement).disabled=tutorialIndex===0;(document.getElementById('tutorial-next') as HTMLButtonElement).disabled=!tutorialStepDone;document.getElementById('tutorial-next')!.textContent=tutorialIndex===tutorialSteps.length-1?'開始正式戰役':'下一步'}
 function closeTutorial(){tutorialActive=false;const overlay=document.getElementById('tutorial-overlay')!;overlay.classList.add('hidden');overlay.classList.remove('tutorial-practice')}
-document.getElementById('tutorial-start')!.addEventListener('click',async()=>{if(!await artPreload)return;network.close();online=false;started=false;playerTeam=0;tutorialActive=true;tutorialIndex=0;tutorialStepDone=false;beginMatch(2,[]);tutorialInitialInfantry=game?.units.filter(unit=>unit.team===0&&unit.type==='infantry').length??0;const overlay=document.getElementById('tutorial-overlay')!;overlay.classList.add('tutorial-practice');renderTutorial();overlay.classList.remove('hidden')})
+document.getElementById('tutorial-start')!.addEventListener('click',async()=>{if(!artLoaded)artLoading.classList.remove('hidden');if(!await artPreload)return;network.close();online=false;started=false;playerTeam=0;tutorialActive=true;tutorialIndex=0;tutorialStepDone=false;beginMatch(2,[]);tutorialInitialInfantry=game?.units.filter(unit=>unit.team===0&&unit.type==='infantry').length??0;const overlay=document.getElementById('tutorial-overlay')!;overlay.classList.add('tutorial-practice');renderTutorial();overlay.classList.remove('hidden')})
 document.getElementById('tutorial-back')!.addEventListener('click',()=>{if(tutorialIndex>0){tutorialIndex--;tutorialStepDone=false;renderTutorial()}})
 document.getElementById('tutorial-next')!.addEventListener('click',()=>{if(!tutorialStepDone)return;if(tutorialIndex<tutorialSteps.length-1){tutorialIndex++;tutorialStepDone=false;renderTutorial()}else{closeTutorial();start()}})
 document.getElementById('tutorial-close')!.addEventListener('click',closeTutorial)
