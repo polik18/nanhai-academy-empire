@@ -74,9 +74,38 @@ export const BUILDING_ATLAS_CELLS = {
   outpost: [1, 2],
   tower: [2, 2],
   windfarm: [3, 2],
-} satisfies Record<Exclude<BuildingType, 'mine' | 'shelter'>, readonly [number, number]>
+  church: [1, 1],
+} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'shelter'>, readonly [number, number]>
 
 export const DEDICATED_BUILDING_ART = {
   mine: 'nanhai-mine-v1.webp',
+  quarry: 'nanhai-mine-v1.webp',
   shelter: 'nanhai-shelter-v1.webp',
-} satisfies Record<Extract<BuildingType, 'mine' | 'shelter'>, string>
+} satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'shelter'>, string>
+
+/** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
+export const ACTIVE_GAME_ART_URLS = [
+  new URL('../assets/nanhai-building-atlas-v3.png', import.meta.url).href,
+  new URL('../assets/nanhai-building-atlas-industrial-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-building-atlas-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-building-atlas-renewable-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-jianguo-v1.png', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-guoyu-v1.png', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-shiyou-v1.png', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-faction-portraits-v2.png', import.meta.url).href,
+  new URL('../assets/nanhai-resource-atlas-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-landscape-atlas-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-terrain-texture-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-aa-jianguo-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-mine-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-ruins-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-shelter-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-house-industrial-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-house-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-house-renewable-v1.webp', import.meta.url).href,
+] as const

@@ -144,6 +144,7 @@ export class Renderer {
     const [column,row]=cellPosition,size=clamp(BUILDING[b.type].radius*2.7,82,190),x=b.x-size/2,y=b.y-size*.88,c=this.ctx
     if(useEraHouse)c.drawImage(image,x,y,size,size)
     else c.drawImage(image,column*cell,row*cellHeight,cell,cellHeight,x,y,size,size)
+    if(b.type==='church'){c.save();c.translate(b.x,b.y-size*.38);c.shadowColor='#101820';c.shadowBlur=5;c.fillStyle='#f2dfad';c.strokeStyle='#493d2c';c.lineWidth=2;c.beginPath();c.arc(0,0,Math.max(5,size*.105),Math.PI,0);c.lineTo(size*.105,size*.15);c.lineTo(-size*.105,size*.15);c.closePath();c.fill();c.stroke();c.fillStyle='#f2d27e';c.fillRect(-2,-size*.58,4,size*.2);c.fillRect(-size*.065,-size*.52,size*.13,4);c.fillStyle='#31444b';c.beginPath();c.arc(0,size*.23,size*.085,Math.PI,0);c.lineTo(size*.085,size*.42);c.lineTo(-size*.085,size*.42);c.closePath();c.fill();c.restore()}
     const teamColor=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#ef8b79'
     c.save();c.textAlign='center';c.textBaseline='middle';c.font='800 11px system-ui,sans-serif'
     const label=BUILDING_NAMES[b.type],labelWidth=Math.max(42,c.measureText(label).width+16),labelX=b.x,labelY=b.y+7
@@ -193,7 +194,7 @@ export class Renderer {
   private building(b:BuildingState,game:RTSGame,team:Team,rememberedEra=game.era[b.team]){
     const c=this.ctx,r=BUILDING[b.type].radius,col=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#e17c6d'
     const era=rememberedEra
-    if(b.type==='mine'&&this.mineImage.complete&&this.mineImage.naturalWidth){const size=130,x=b.x-size/2,y=b.y-size*.78;c.drawImage(this.mineImage,x,y,size,size);T(c,'礦坑',b.x,b.y+15,10,'#fff2d5',800);this.hpBar(b.x,b.y-size*.72,76,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team);if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-5,y-5,size+10,size+10)}return}
+    if((b.type==='mine'||b.type==='quarry')&&this.mineImage.complete&&this.mineImage.naturalWidth){const size=130,x=b.x-size/2,y=b.y-size*.78;c.drawImage(this.mineImage,x,y,size,size);T(c,b.type==='mine'?'礦坑':'石礦',b.x,b.y+15,10,'#fff2d5',800);this.hpBar(b.x,b.y-size*.72,76,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team);if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-5,y-5,size+10,size+10)}return}
     if(b.type==='shelter'&&this.shelterImage.complete&&this.shelterImage.naturalWidth){const size=112,x=b.x-size/2,y=b.y-size*.78;c.drawImage(this.shelterImage,x,y,size,size);T(c,'防空洞',b.x,b.y+14,10,'#fff2d5',800);this.hpBar(b.x,b.y-size*.68,68,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team);if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(x-5,y-5,size+10,size+10)}return}
     if(!(b.type==='windfarm'&&era===0)&&this.buildingSprite(b,game,team,era))return
     c.save();c.translate(b.x,b.y);c.scale(1.12,1.12);c.translate(-b.x,-b.y)
@@ -398,7 +399,7 @@ export class Renderer {
     }else{
       c.lineJoin='round';c.lineCap='round';c.strokeStyle='#241f19';c.lineWidth=2
       if(u.type==='worker'){
-        c.fillStyle='#b99563';c.beginPath();c.moveTo(-8,10);c.lineTo(-6,-1);c.lineTo(5,-1);c.lineTo(9,10);c.closePath();c.fill();c.stroke();c.fillStyle='#e8bd84';c.beginPath();c.arc(0,-7,4.5,0,Math.PI*2);c.fill();c.stroke();R(c,-7,-13,14,3,2,'#765b38');R(c,-4,-16,8,4,2,'#9e7744');c.strokeStyle='#e8dfc6';c.lineWidth=2;c.beginPath();c.moveTo(6,-2);c.lineTo(13,-13);c.stroke();c.fillStyle='#b6c0b7';c.beginPath();c.moveTo(10,-14);c.lineTo(17,-18);c.lineTo(16,-11);c.closePath();c.fill();if(u.buildingId!==undefined){c.fillStyle='#ffe2a1';c.font='bold 12px system-ui';c.fillText('⚒',10,-13)}
+        c.fillStyle=u.healer?'#e6dec4':'#b99563';c.beginPath();c.moveTo(-8,10);c.lineTo(-6,-1);c.lineTo(5,-1);c.lineTo(9,10);c.closePath();c.fill();c.stroke();c.fillStyle='#e8bd84';c.beginPath();c.arc(0,-7,4.5,0,Math.PI*2);c.fill();c.stroke();R(c,-7,-13,14,3,2,'#765b38');R(c,-4,-16,8,4,2,'#9e7744');c.strokeStyle='#e8dfc6';c.lineWidth=2;c.beginPath();c.moveTo(6,-2);c.lineTo(13,-13);c.stroke();c.fillStyle='#b6c0b7';c.beginPath();c.moveTo(10,-14);c.lineTo(17,-18);c.lineTo(16,-11);c.closePath();c.fill();if(u.buildingId!==undefined){c.fillStyle='#ffe2a1';c.font='bold 12px system-ui';c.fillText('⚒',10,-13)}if(u.healer){c.strokeStyle='#f4d27e';c.lineWidth=2;c.beginPath();c.moveTo(-1,-14);c.lineTo(-1,-8);c.moveTo(-4,-12);c.lineTo(2,-12);c.stroke();c.fillStyle='#f4d27e';c.beginPath();c.arc(0,-16,2.5,Math.PI,Math.PI*2);c.fill()}
       }else if(u.type==='infantry'){
         c.fillStyle=col;c.beginPath();c.moveTo(-6,10);c.lineTo(-7,-3);c.lineTo(7,-3);c.lineTo(6,10);c.closePath();c.fill();c.stroke();c.fillStyle='#e4d6b6';c.beginPath();c.arc(0,-8,5,Math.PI,Math.PI*2);c.lineTo(5,-5);c.lineTo(-5,-5);c.closePath();c.fill();c.stroke();c.fillStyle='#b8c4be';c.beginPath();c.moveTo(-9,-2);c.lineTo(-14,0);c.lineTo(-12,9);c.lineTo(-7,11);c.closePath();c.fill();c.stroke();c.strokeStyle='#e8e0cc';c.lineWidth=2;c.beginPath();c.moveTo(8,4);c.lineTo(14,-9);c.lineTo(16,-12);c.stroke();c.strokeStyle='#8b7049';c.beginPath();c.moveTo(6,3);c.lineTo(10,5);c.stroke()
       }else if(u.type==='archer'){
@@ -443,6 +444,8 @@ export class Renderer {
           const angle=spark*Math.PI*2/7+(e.x+e.y)*.001,inner=e.size*(.18+age*.2),outer=e.size*(.38+age*.72),sx=e.x+Math.cos(angle)*inner,sy=e.y-rise+Math.sin(angle)*inner,ex=e.x+Math.cos(angle)*outer,ey=e.y-rise+Math.sin(angle)*outer+age*e.size*.22
           c.beginPath();c.moveTo(sx,sy);c.lineTo(ex,ey);c.stroke()
         }
+      }else if(e.type==='heal'){
+        const radius=e.size*(.45+age*.7);c.globalAlpha=life*.8;c.strokeStyle='#a5ffd0';c.shadowColor='#78ffc0';c.shadowBlur=13;c.lineWidth=2.4;c.beginPath();c.ellipse(e.x,e.y-age*7,radius*.72,radius,0,0,Math.PI*2);c.stroke();c.fillStyle='#d8ffe3';for(let spark=0;spark<5;spark++){const angle=spark*Math.PI*2/5+time*1.7,distance=radius*(.55+Math.sin(time*3+spark)*.12);c.beginPath();c.arc(e.x+Math.cos(angle)*distance,e.y+Math.sin(angle)*distance,1.6+life,0,Math.PI*2);c.fill()}
       }else if(e.type==='build'){
         c.globalAlpha=life*.72;c.strokeStyle='#f6d28b';c.lineWidth=2.5;c.beginPath();c.arc(e.x,e.y,e.size*(.38+age*.72),0,Math.PI*2);c.stroke()
         c.globalAlpha=life*.85;c.fillStyle='#ffe3a2'
@@ -466,7 +469,7 @@ export class Renderer {
     const memory=this.fogMemoryCtx;memory.setTransform(1,0,0,1,0,0);memory.globalAlpha=1;memory.globalCompositeOperation='source-over';memory.clearRect(0,0,WORLD.width,WORLD.height);memory.fillStyle='rgba(139,148,140,.42)';memory.fillRect(0,0,WORLD.width,WORLD.height);memory.globalCompositeOperation='destination-in';memory.drawImage(this.fogSeenCanvas,0,0);memory.globalCompositeOperation='destination-out';memory.drawImage(this.fogVisibleCanvas,0,0);memory.globalCompositeOperation='source-over'
     this.fogGame=game;this.fogTick=game.tick;this.fogTeam=team;this.ctx.drawImage(this.fogCanvas,0,0);this.ctx.drawImage(this.fogMemoryCanvas,0,0)
   }
-  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:this.buildGhost==='mine'?isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45&&game.nodes.some(node=>node.type==='metal'&&Math.hypot(node.x-x,node.y-y)<=180):isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800);c.globalAlpha=1}
+  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:this.buildGhost==='mine'||this.buildGhost==='quarry'?isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45&&game.nodes.some(node=>node.type===(this.buildGhost==='mine'?'metal':'stone')&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&Math.hypot(node.x-x,node.y-y)<=180):isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800);c.globalAlpha=1}
   private selection(){if(!this.drag)return;const c=this.ctx,a=this.drag.a,b=this.drag.b;c.strokeStyle='#ffe2a0';c.lineWidth=2;c.setLineDash([9,5]);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.setLineDash([])}
   private hoverLabel(game:RTSGame,team:Team){
     if(!this.hover)return

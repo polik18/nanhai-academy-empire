@@ -4,7 +4,7 @@ export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
 export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'aircraft' | 'interceptor' | 'bomber' | 'aa-vehicle'
-export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'outpost' | 'tower' | 'windfarm' | 'shelter'
+export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'quarry' | 'church' | 'outpost' | 'tower' | 'windfarm' | 'shelter'
 export type Point = { x: number; y: number }
 export type AIDifficulty = 'easy' | 'standard' | 'hard'
 export type MapId = 'strait' | 'lowland' | 'isles'
@@ -110,7 +110,7 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
 export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', 'aa-vehicle': '防空砲車' }
-export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞' }
+export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', quarry: '石礦', church: '教堂', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
 export const UNIT: Record<UnitType, { era: number; domain: Domain; home: BuildingType; cost: Wallet; hp: number; damage: number; range: number; speed: number; cooldown: number; pop: number }> = {
@@ -145,6 +145,8 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   house: { era: 0, cost: cost({ wood: 75 }), hp: 200, radius: 29, buildTime: 5 },
   farm: { era: 0, cost: cost({ wood: 95 }), hp: 250, radius: 32, buildTime: 7 },
   mine: { era: 0, cost: cost({ wood: 150, stone: 80, metal: 35 }), hp: 340, radius: 35, buildTime: 12 },
+  quarry: { era: 0, cost: cost({ wood: 110, stone: 65 }), hp: 330, radius: 35, buildTime: 10 },
+  church: { era: 0, cost: cost({ wood: 190, stone: 140 }), hp: 420, radius: 39, buildTime: 13 },
   outpost: { era: 0, cost: cost({ wood: 90, stone: 50 }), hp: 290, radius: 27, buildTime: 7 },
   tower: { era: 1, cost: cost({ wood: 80, stone: 120 }), hp: 380, radius: 29, buildTime: 9 },
   windfarm: { era: 2, cost: cost({ wood: 170, stone: 90, metal: 120 }), hp: 320, radius: 36, buildTime: 16 },
@@ -185,12 +187,12 @@ export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | Buil
 }
 export type PatrolOrder = { origin: Point; destination: Point; towardDestination: boolean }
 export type CombatBehavior = 'attack' | 'defense' | 'patrol'
-export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; behavior?: CombatBehavior; aiArmyTransport?: boolean; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point }
+export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; healer?: boolean; healingTargetId?: number; behavior?: CombatBehavior; aiArmyTransport?: boolean; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number }>; rallyPoint?: Point }
-export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; ruinId?: number; ruinBuildingType?: BuildingType }
-export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage'; time: number; maxTime: number; color: string; size: number; label?: string }
+export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; starterFor?: Team; ruinId?: number; ruinBuildingType?: BuildingType }
+export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage' | 'heal'; time: number; maxTime: number; color: string; size: number; label?: string }
 export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
-export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'air-raid' | 'air-raid-clear' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
+export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'heal' | 'air-raid' | 'air-raid-clear' | 'train' | 'advance' | 'research' | 'warning' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
   playerNames?: string[]
@@ -424,11 +426,25 @@ export class RTSGame {
       const amount=type==='food'?2100:type==='wood'?1600:type==='stone'?1100:type==='metal'?1300:800
       return [type,island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,amount]
     }))
-    const mapResources=this.mapId==='isles'?islesResources:resourceData
+    const mapResources=this.mapId==='isles'?islesResources:count<=2?resourceData:[]
     for (let i=0;i<mapResources.length;i++) {
       const [type,baseX,baseY,amount] = mapResources[i]
       const x = baseX * MAP_SCALE, y = (this.mapId === 'lowland' ? 105 + baseY * .82 : baseY) * MAP_SCALE
       this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount, ...(type==='wood'?{regrowthRate:2.5}:{}) })
+    }
+    if(this.mapId!=='isles'&&count>2){
+      // Equal local reserves for every mainland spawn. Natural resource sprites
+      // form a loose, hand-laid inward crescent, away from base footprints.
+      // The original two-player map keeps its mirrored neutral resource layout.
+      const starts=count===4?MAPS[this.mapId].starts4:MAPS[this.mapId].starts8.slice(0,count)
+      const resourceSites:Array<[Resource,number,number,number]>=[['food',330,-130,1000],['wood',415,-40,1275],['stone',355,110,700],['metal',490,55,700],['fuel',280,-220,587.5]]
+      for(let owner=0;owner<starts.length;owner++){
+        const start=starts[owner],inward=start.x<WORLD.width/2?1:-1
+        for(const [type,offsetX,offsetY,amount] of resourceSites){
+          const x=start.x+inward*offsetX,y=start.y+offsetY
+          this.nodes.push({id:this.id++,type,x,y,amount,maxAmount:amount,starterFor:owner as Team,...(type==='wood'?{regrowthRate:2.5}:{})})
+        }
+      }
     }
     this.replayStart = this.checkpoint()
   }
@@ -711,9 +727,10 @@ export class RTSGame {
     this.buildings.push(building)
     if(type==='farm')this.nodes.push({id:this.id++,type:'food',x,y,amount:500,maxAmount:900,regrowthRate:20,sourceBuildingId:building.id})
     if(type==='mine')this.nodes.push({id:this.id++,type:'metal',x,y,amount:280,maxAmount:900,regrowthRate:3.4,sourceBuildingId:building.id})
+    if(type==='quarry')this.nodes.push({id:this.id++,type:'stone',x,y,amount:260,maxAmount:900,regrowthRate:2.2,sourceBuildingId:building.id})
     return building
   }
-  population(team: Team) { return this.units.filter(u => u.team === team).reduce((sum, u) => sum + UNIT[u.type].pop, 0) }
+  population(team: Team) { return this.units.filter(u => u.team === team&&!u.healer).reduce((sum, u) => sum + UNIT[u.type].pop, 0) }
   populationCap(team: Team) { return 14 + this.buildings.filter(b => b.team === team && b.progress >= 1 && b.type === 'house').length * 8 + this.buildings.filter(b => b.team === team && b.progress >= 1 && b.type === 'hq').length * 6 }
   canAfford(team: Team, wallet: Wallet) { return (Object.keys(wallet) as Resource[]).every(k => this.wallets[team][k] >= wallet[k]) }
   private pay(team: Team, wallet: Wallet) { if (!this.canAfford(team,wallet)) return false; for(const k of Object.keys(wallet) as Resource[]) this.wallets[team][k]-=wallet[k]; return true }
@@ -754,11 +771,12 @@ export class RTSGame {
     if (this.buildings.some(building => D(building,{x,y}) < (building.type === 'hq' ? 105 : 75))) return '這個位置被其他建築擋住，請換一個位置。'
     const owned=this.buildings.some(building=>building.team===team&&building.progress>=1&&D(building,{x,y})<(building.type==='outpost'?320:building.type==='hq'?420:240))
     if(!owned)return '位置超出我方領土範圍；請靠近主城或前哨。'
-    const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&workerIds.includes(unit.id)&&!unit.buildingId&&unit.embarkedOn===null)
+    const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&!unit.healer&&workerIds.includes(unit.id)&&!unit.buildingId&&unit.embarkedOn===null)
     if(!workers.length)return '請先選取至少一名未在建造中的我方拓荒者。'
     const missing=(Object.keys(BUILDING[type].cost) as Resource[]).filter(resource=>this.wallets[team][resource]<BUILDING[type].cost[resource])
     if(missing.length)return `資源不足：${missing.map(resource=>`${RESOURCE_NAMES[resource]}需 ${BUILDING[type].cost[resource]}（目前 ${Math.floor(this.wallets[team][resource])}）`).join('、')}。`
-    if(type==='mine'&&!this.nodes.some(node=>node.type==='metal'&&D(node,{x,y})<=180))return '礦坑必須蓋在金屬礦脈附近（180 單位內），完工後會慢慢補充金屬。'
+    if(type==='mine'&&!this.nodes.some(node=>node.type==='metal'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&D(node,{x,y})<=180))return '礦坑必須蓋在金屬礦脈附近（180 單位內），完工後會慢慢補充金屬。'
+    if(type==='quarry'&&!this.nodes.some(node=>node.type==='stone'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&D(node,{x,y})<=180))return '石礦必須蓋在石堆附近（180 單位內），完工後會慢慢補充石材。'
     return ''
   }
   build(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
@@ -794,19 +812,19 @@ export class RTSGame {
     // Units often overlap while gathering or building. Pick the closest hit,
     // using draw order only to break ties, instead of whichever unit happens
     // to be last in the simulation array.
-    const u = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&hit.unit.embarkedOn===null&&hit.unit.shelteredIn===undefined&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
+    const u = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&!hit.unit.healer&&hit.unit.embarkedOn===null&&hit.unit.shelteredIn===undefined&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
     if (u) { this.selected.add(u.id); return }
     const b = [...this.buildings].reverse().find(v => v.team === team && D(v,{x,y})<BUILDING[v.type].radius+9)
     if (b) this.selected.add(b.id)
   }
   selectSameTypeVisible(x: number, y: number, team: Team, view: { left: number; top: number; right: number; bottom: number }) {
-    const clicked = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&hit.unit.embarkedOn===null&&hit.unit.shelteredIn===undefined&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
+    const clicked = this.units.map((unit,index)=>({unit,index,distance:D(unit,{x,y})})).filter(hit=>hit.unit.team===team&&!hit.unit.healer&&hit.unit.embarkedOn===null&&hit.unit.shelteredIn===undefined&&hit.distance<24).sort((a,b)=>a.distance-b.distance||b.index-a.index)[0]?.unit
     if (!clicked) return 0
-    const ids = this.units.filter(unit => unit.team === team && unit.type === clicked.type && unit.embarkedOn === null && unit.shelteredIn===undefined && unit.x >= view.left && unit.x <= view.right && unit.y >= view.top && unit.y <= view.bottom && this.isVisible(team, unit)).map(unit => unit.id)
+    const ids = this.units.filter(unit => unit.team === team && !unit.healer && unit.type === clicked.type && unit.embarkedOn === null && unit.shelteredIn===undefined && unit.x >= view.left && unit.x <= view.right && unit.y >= view.top && unit.y <= view.bottom && this.isVisible(team, unit)).map(unit => unit.id)
     this.selected = new Set(ids)
     return ids.length
   }
-  selectRect(a: Point,b: Point,add=false,team:Team=0) { if(!add)this.selected.clear(); for(const u of this.units) if(u.team===team&&u.embarkedOn===null&&u.shelteredIn===undefined&&u.x>=Math.min(a.x,b.x)&&u.x<=Math.max(a.x,b.x)&&u.y>=Math.min(a.y,b.y)&&u.y<=Math.max(a.y,b.y))this.selected.add(u.id) }
+  selectRect(a: Point,b: Point,add=false,team:Team=0) { if(!add)this.selected.clear(); for(const u of this.units) if(u.team===team&&!u.healer&&u.embarkedOn===null&&u.shelteredIn===undefined&&u.x>=Math.min(a.x,b.x)&&u.x<=Math.max(a.x,b.x)&&u.y>=Math.min(a.y,b.y)&&u.y<=Math.max(a.y,b.y))this.selected.add(u.id) }
   selectAll(team:Team=0) { this.selected=new Set(this.units.filter(u=>u.team===team&&u.embarkedOn===null&&u.shelteredIn===undefined&&u.type!=='worker').map(u=>u.id)) }
   command(x: number,y: number,team:Team=0,unitIds:number[]=[...this.selected],mode:'move'|'attack-move'|'patrol'|'guard'|'rally'|'behavior-attack'|'behavior-defense'='move') {
     if(this.winner!==null||this.draw||!Number.isFinite(x)||!Number.isFinite(y))return false
@@ -818,7 +836,7 @@ export class RTSGame {
       this.recordReplay({kind:'command',x:point.x,y:point.y,team,ids:producers.map(building=>building.id),mode:'rally'})
       return true
     }
-    const validIds = unitIds.filter(id => this.units.some(unit => unit.id === id && unit.team === team && unit.embarkedOn === null && !unit.buildingId))
+    const validIds = unitIds.filter(id => this.units.some(unit => unit.id === id && unit.team === team && !unit.healer&&unit.embarkedOn === null && !unit.buildingId))
     if(!validIds.length){if(unitIds.some(id=>this.units.some(unit=>unit.id===id&&unit.team===team&&unit.buildingId!==undefined)))this.alertOnce('builder-working','拓荒者正在施工，建築完成後才能下達其他命令。');return false}
     if(mode==='behavior-attack'||mode==='behavior-defense'){
       for(const unit of this.units.filter(value=>validIds.includes(value.id)&&value.team===team&&value.type!=='worker'&&value.type!=='transport')){
@@ -835,7 +853,8 @@ export class RTSGame {
     }
     const friendlyTransport=this.units.find(unit=>unit.team===team&&unit.type==='transport'&&unit.embarkedOn===null&&D(unit,{x,y})<38)
     const target=this.units.find(u=>u.embarkedOn===null&&!this.isAlly(u.team,team)&&D(u,{x,y})<28)??this.buildings.find(b=>!this.isAlly(b.team,team)&&D(b,{x,y})<BUILDING[b.type].radius+12)
-    const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<32)
+    const node=this.nodes.find(n=>n.amount>0&&D(n,{x,y})<(n.type==='stone'?58:42))
+    if(node?.type==='fuel'&&this.era[team]<2){for(const id of validIds){const worker=this.units.find(unit=>unit.id===id&&unit.type==='worker');if(worker)worker.harvestId=null}this.events.push({type:'warning',message:'能源採集需要先進入現代時代；目前不能採油。'});return false}
     const columns=Math.ceil(Math.sqrt(validIds.length)),rows=Math.ceil(validIds.length/columns)
     let formationIndex=0
     for(const u of this.units){ if(!validIds.includes(u.id)||u.team!==team)continue
@@ -1007,8 +1026,14 @@ export class RTSGame {
     for(const building of this.buildings)if(building.type==='windfarm'&&building.progress>=1&&building.hp>0)this.wallets[building.team].fuel+=.4*dt
     const buildingTeams=new Map(this.buildings.map(building=>[building.id,building.team]))
     for(const unit of this.units)if(unit.buildingId!==undefined&&(!buildingTeams.has(unit.buildingId)||buildingTeams.get(unit.buildingId)!==unit.team))delete unit.buildingId
+    for(const church of this.buildings.filter(building=>building.type==='church'&&building.progress>=1&&building.hp>0)){
+      const wounded=this.units.filter(unit=>unit.team===church.team&&!unit.healer&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.hp<unit.maxHp-1&&D(unit,church)<=230).sort((a,b)=>D(a,church)-D(b,church)||a.id-b.id)[0]
+      const priest=this.units.find(unit=>unit.healer&&unit.team===church.team&&unit.targetId===church.id)
+      if(wounded&&!priest){const priestUnit=this.spawnUnit(church.team,'worker',church.x,church.y+BUILDING.church.radius+10);priestUnit.healer=true;priestUnit.targetId=church.id;priestUnit.healingTargetId=wounded.id;priestUnit.target={x:wounded.x,y:wounded.y}}
+    }
     for(const u of this.fairOrder(this.units)){
       if(u.embarkedOn!==null||u.shelteredIn!==undefined)continue
+      if(u.healer){const church=this.buildings.find(building=>building.id===u.targetId&&building.type==='church'&&building.hp>0),patient=this.units.find(unit=>unit.id===u.healingTargetId&&unit.team===u.team&&!unit.healer&&unit.hp<unit.maxHp);if(!church||!patient){this.units=this.units.filter(unit=>unit.id!==u.id);continue}if(D(u,patient)>34){u.target={x:patient.x,y:patient.y};this.move(u,patient,dt,27);continue}u.target=null;const healed=Math.min(patient.maxHp-patient.hp,22*dt);patient.hp+=healed;if(healed>0&&this.tick%10===u.id%10){this.effects.push({type:'heal',x:patient.x,y:patient.y-10,time:.72,maxTime:.72,color:'#8dffb4',size:24});if(this.tick%24===u.id%24)this.events.push({type:'heal',x:patient.x,y:patient.y,team:u.team})}if(patient.hp>=patient.maxHp-.5)this.units=this.units.filter(unit=>unit.id!==u.id);continue}
       if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),angle=builders.length?index/builders.length*Math.PI*2:0,offset=BUILDING[building.type].radius+24,point=building.type==='dock'?coastalPoint(this.mapId,building,'land',BUILDING.dock.radius+20):{x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset};this.move(u,point,dt,4);continue}
       const stat=UNIT[u.type],range=stat.range*(this.factions[u.team]==='shiyou'&&this.hasTech(u.team,'tidewing')&&(UNIT[u.type].domain==='air'||NAVAL_COMBAT_TYPES.includes(u.type))?1.15:1);u.attackTimer=Math.max(0,u.attackTimer-dt)
       if(u.boardTargetId!==null){

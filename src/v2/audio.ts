@@ -254,6 +254,7 @@ export class GameAudio {
     else if(eventType==='hit'){this.impactNoise(.075,.14,1900);this.tone([520,590,650,720][variation],.075,'square',.075,0,.7);this.tone([210,245,270,300][variation],.11,'triangle',.12,.015,.45);this.tone(1050,.028,'sine',.04,.025,.85)}
     else if (eventType === 'blast') { this.impactNoise(.24,.19,310,.02);this.tone([110,123,130,146][variation],.36,'sawtooth',.19,0,.38); this.tone([55,62,65,73][variation],.46,'triangle',.13,.02,.65) }
     else if (eventType === 'build') { this.tone([247,260,294,330][variation],.12,'triangle',.1,0,1.35); this.tone([370,390,440,494][variation],.14,'sine',.06,.09,1.15) }
+    else if (eventType === 'heal') { this.tone([523,587,659,784][variation],.16,'sine',.07,0,.95);this.tone([784,880,988,1046][variation],.22,'triangle',.045,.11,1.1) }
     else if (eventType === 'train') { this.tone([440,480,523,587][variation],.08,'triangle',.06); this.tone([587,660,698,784][variation],.13,'triangle',.05,.08) }
     else if (eventType === 'advance') { [220,277,330,440].forEach((f,i)=>this.tone(f,.55,'sine',.06,i*.13,1.01)) }
     else if (eventType === 'research') { [440,554,659].forEach((f,i)=>this.tone(f,.22,'triangle',.045,i*.075,1.2)) }

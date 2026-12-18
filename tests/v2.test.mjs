@@ -107,6 +107,40 @@ test('礦坑須蓋在礦脈旁並緩慢再生金屬', () => {
   assert.equal(game.restoreCheckpoint(game.checkpoint()), true, '礦坑及再生礦脈狀態需可存檔還原')
 })
 
+test('石堆可採集，石礦必須靠近石堆且會再生石材', () => {
+  const game=new RTSGame('jianguo','guoyu',false)
+  const deposit=game.nodes.find(node=>node.type==='stone')
+  const worker=selectWorker(game)
+  game.spawnBuilding(0,'outpost',deposit.x-100,deposit.y,true)
+  game.wallets[0].wood=500;game.wallets[0].stone=500
+  assert.match(game.buildFailureReason('quarry',deposit.x+195,deposit.y,0,[worker.id]),/石堆附近/)
+  assert.equal(game.build('quarry',deposit.x+65,deposit.y+90,0,[worker.id]),true)
+  const quarry=game.buildings.find(building=>building.type==='quarry')
+  quarry.progress=1
+  const stone=game.nodes.find(node=>node.sourceBuildingId===quarry.id)
+  stone.amount=100;game.update(.2)
+  assert.ok(stone.amount>100&&stone.amount<stone.maxAmount)
+  const rock=game.nodes.find(node=>node.type==='stone'&&node.sourceBuildingId===undefined)
+  delete worker.buildingId
+  worker.x=rock.x;worker.y=rock.y;game.command(rock.x,rock.y,0,[worker.id]);game.update(.2)
+  assert.ok(rock.amount<rock.maxAmount,'visible natural stone deposits should be harvestable')
+})
+
+test('教堂會派牧師靠近受傷友軍治療並回報治療事件',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  const church=game.spawnBuilding(0,'church',1000,700,true)
+  const patient=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
+  patient.x=church.x+100;patient.y=church.y;patient.hp-=60
+  game.update(.05)
+  const priest=game.units.find(unit=>unit.healer&&unit.targetId===church.id)
+  assert.ok(priest,'a priest should emerge from a ready church')
+  let healingEvent=false
+  for(let i=0;i<100;i++){game.update(.05);healingEvent ||= game.drainEvents().some(event=>event.type==='heal')}
+  assert.ok(patient.hp>patient.maxHp-60,'the priest should restore health')
+  assert.ok(healingEvent,'healing should be exposed as a battle event for sound and feedback')
+  assert.equal(game.population(0),game.units.filter(unit=>unit.team===0&&!unit.healer).reduce((sum,unit)=>sum+UNIT[unit.type].pop,0))
+})
+
 test('建築被摧毀後留下廢墟，拓荒者能帶回可回收材料', () => {
   const game = new RTSGame('jianguo', 'guoyu', false)
   const target = game.buildings.find(building => building.team === 1 && building.type === 'barracks')
@@ -769,7 +803,8 @@ test('採集物必須運回主城才入帳，火器紀前不可採集燃料', ()
 
   g.selected = new Set([worker.id])
   const fuelNode=g.nodes.find(node=>node.type==='fuel')
-  g.command(fuelNode.x,fuelNode.y)
+  assert.equal(g.command(fuelNode.x,fuelNode.y),false,'時代未解鎖時不能假裝採油命令成功')
+  assert.match(g.drainEvents().find(event=>event.type==='warning')?.message??'',/現代時代.*不能採油/,'採油失敗必須立即回傳清楚原因')
   for (let i = 0; i < 500; i++) g.update(.05)
   assert.equal(g.wallets[0].fuel, 0)
   assert.equal(fuelNode.amount, 800)
@@ -902,6 +937,30 @@ test('海峽與大陸地圖的資源點沿東西出生點鏡像配置',()=>{
       const mirrored=game.nodes.filter(node=>node.type===type).map(node=>`${(WORLD.width-node.x).toFixed(6)},${node.y.toFixed(6)},${node.amount}`).sort()
       assert.deepEqual(points,mirrored,`${map}: ${type} 資源必須鏡像，避免出生席位資源差`)
     }
+  }
+})
+
+test('四至八席大陸戰局每個出生點都有等量、鏡像且位於陸地的五種資源',()=>{
+  const expected={food:1000,wood:1275,stone:700,metal:700,fuel:587.5}
+  for(const map of ['strait','lowland'])for(const count of [4,6,8]){
+    const game=new RTSGame('jianguo','guoyu',false,count,[],undefined,map)
+    const starts=count===4?MAPS[map].starts4:MAPS[map].starts8.slice(0,count)
+    for(let team=0;team<count;team++){
+      const site=game.nodes.filter(node=>node.starterFor===team)
+      assert.deepEqual(Object.fromEntries(Object.keys(expected).map(type=>[type,site.filter(node=>node.type===type).reduce((sum,node)=>sum+node.amount,0)])),expected,`${map}/${count}: 席位 ${team+1} 的資源儲量應相同`)
+      assert.ok(site.every(node=>isLandAt(map,node.x,node.y)&&coastDistance(map,node.x,node.y)>=45),`${map}/${count}: 資源景點必須落在可採集陸地`)
+      assert.ok(site.every(node=>Math.hypot(node.x-starts[team].x,node.y-starts[team].y)<=500),`${map}/${count}: 起始資源應在合理步行範圍內`)
+      if(team%2===0&&team+1<count){
+        const reflected=site.map(node=>`${(WORLD.width-node.x).toFixed(4)},${node.y.toFixed(4)},${node.type},${node.amount}`).sort()
+        const east=game.nodes.filter(node=>node.starterFor===team+1).map(node=>`${node.x.toFixed(4)},${node.y.toFixed(4)},${node.type},${node.amount}`).sort()
+        assert.deepEqual(reflected,east,`${map}/${count}: 左右出生資源景點應自然鏡像`)
+      }
+    }
+  }
+  for(const count of [4,8]){
+    const game=new RTSGame('jianguo','guoyu',false,count,[],undefined,'isles')
+    const islandTotals=Array.from({length:4},(_,region)=>Object.fromEntries(Object.keys(expected).map(type=>[type,game.nodes.filter(node=>node.type===type&&landRegionAt('isles',node.x,node.y)===region).reduce((sum,node)=>sum+node.amount,0)])))
+    for(const totals of islandTotals.slice(1))assert.deepEqual(totals,islandTotals[0],`群島 ${count} 席戰局每座島的資源總量必須相同`)
   }
 })
 

@@ -95,3 +95,10 @@ button:disabled{cursor:not-allowed;opacity:.45;filter:saturate(.55)}
 @media(max-width:600px){#chat-dock{inset:auto 8px max(8px,env(safe-area-inset-bottom)) auto;width:min(340px,calc(100vw - 16px))}#chat-dock.in-lobby{position:relative;inset:auto;width:min(100%,calc(100vw - 32px))}#chat-dock.in-match{inset:auto 8px calc(var(--chat-bottom-clearance,220px) + max(8px,env(safe-area-inset-bottom,0px))) auto;width:min(360px,calc(100vw - 16px));align-items:stretch;gap:6px}#chat-dock.in-match>#chat-toggle{align-self:flex-end;min-width:132px}#chat-dock.in-match.open>#chat-toggle{align-self:stretch;width:100%}#chat-dock.in-match .chat-panel{max-height:min(38dvh,calc(100dvh - var(--chat-bottom-clearance,220px) - 86px));padding:9px;border-radius:14px}#chat-dock.in-match .chat-log{height:clamp(78px,18dvh,150px);max-height:21dvh}#chat-dock.in-match .chat-form input{font-size:16px}}
 @media(max-height:600px) and (orientation:landscape){#chat-dock.in-match .chat-panel{max-height:calc(100dvh - var(--chat-bottom-clearance,170px) - 70px)}#chat-dock.in-match .chat-log{height:clamp(52px,15dvh,100px);max-height:16dvh}}
 .public-match-panel{display:grid;gap:7px;margin-top:8px;padding:10px;border:1px solid #d9b57f30;border-radius:9px;background:#08151d75;text-align:left}.public-match-panel>small{color:#9eb0ad;font-size:9px;line-height:1.5}
+
+/* Keep action feedback above pause and intro overlays; preload only blocks match entry. */
+#toast{z-index:1000}
+#art-loading{position:fixed;z-index:1001;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#09151eef;color:#f5dfae;text-align:center;font-size:18px}
+#art-loading.hidden{display:none}
+#art-loading progress{width:min(320px,72vw);height:12px;accent-color:#e6c37f}
+#art-loading small{color:#b7c5c1;font-size:12px}
