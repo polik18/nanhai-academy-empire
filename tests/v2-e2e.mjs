@@ -30,6 +30,7 @@ try {
       return drawImage.call(this, image, ...args)
     }
   })
+  if(process.env.V2_TEST_CPU_RATE){const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.V2_TEST_CPU_RATE)})}
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   const recoveryPage=await browser.newPage({viewport:{width:800,height:600}})
@@ -353,8 +354,21 @@ try {
   await page.mouse.click(barracksPoint.x,barracksPoint.y)
   await page.locator('#selection-name').filter({ hasText: '兵營' }).waitFor()
   await page.locator('[data-tab="train"]').click()
-  await page.locator('#command-grid button').filter({ hasText: '步兵' }).click()
-  await page.locator('#toast').filter({ hasText: '步兵已加入兵營佇列' }).waitFor()
+  const pendingInfantry=page.locator('#command-grid button[data-train-unit="infantry"]')
+  await pendingInfantry.hover()
+  await pendingInfantry.evaluate(card=>{
+    window.__pressedInfantryCard=card
+    card.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse',pointerId:73}))
+    card.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'mouse',pointerId:73}))
+  })
+  await page.waitForTimeout(450)
+  assert.equal(await page.evaluate(()=>window.__pressedInfantryCard?.isConnected),true,'pointerup must preserve the pressed card until the delayed click arrives')
+  await pendingInfantry.click()
+  try{await page.locator('#toast').filter({ hasText: '步兵已加入兵營佇列' }).waitFor()}
+  catch(error){
+    console.error('TRAINING FAILURE CONTEXT',await page.evaluate(()=>({toast:document.querySelector('#toast')?.textContent,population:document.querySelector('#population')?.textContent,resources:document.querySelector('#resource-hud')?.textContent,selection:document.querySelector('#selection-detail')?.textContent,card:document.querySelector('[data-train-unit="infantry"]')?.outerHTML})))
+    throw error
+  }
   const infantryCard=page.locator('#command-grid button[data-train-unit="infantry"]')
   await page.waitForFunction(()=>Boolean(document.querySelector('#command-grid button[data-train-unit="infantry"]')?.getAttribute('data-producer-id')))
   assert.ok(await infantryCard.getAttribute('data-producer-id'),'所選兵營的訓練卡應標記實際生產點')
