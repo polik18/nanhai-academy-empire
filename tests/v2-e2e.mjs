@@ -56,8 +56,8 @@ try {
   assert.equal(Number(await page.locator('#art-loading progress').getAttribute('value')), 100, 'intro should appear only after game art is decoded')
   const aaArtwork=await Promise.all(['jianguo','guoyu','shiyou'].map(faction=>page.request.get(`http://127.0.0.1:${port}/src/assets/nanhai-aa-${faction}-v1.webp`)))
   assert.ok(aaArtwork.every(response=>response.status()===200),'each faction anti-air unit artwork should load successfully')
-  const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-ruins-v1.webp','nanhai-shelter-v1.webp','nanhai-church-v1.png'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))
-  assert.ok(newGameArt.every(response=>response.status()===200),'the mine, church, shelter and salvageable ruin illustrations should load successfully')
+  const newGameArt=await Promise.all(['nanhai-mine-v1.webp','nanhai-quarry-v1.webp','nanhai-ruins-v1.webp','nanhai-shelter-v1.webp','nanhai-church-v1.png'].map(asset=>page.request.get(`http://127.0.0.1:${port}/src/assets/${asset}`)))
+  assert.ok(newGameArt.every(response=>response.status()===200),'the mine, quarry, church, shelter and salvageable ruin illustrations should load successfully')
   assert.equal(await page.locator('#air-raid-banner').getAttribute('role'),'alert','air raid warning should be exposed as an accessible persistent alert')
   assert.match(await page.locator('#air-raid-banner').textContent(),/空襲警報/)
   await page.locator('#intro h1').waitFor()
@@ -188,16 +188,16 @@ try {
     const used = new Set()
     const drawImage = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-      if (image instanceof HTMLImageElement && /modern-v1\.webp|nanhai-church-v1\.png|nanhai-windfarm-v1\.webp/.test(image.currentSrc || image.src)) used.add(image.currentSrc || image.src)
+      if (image instanceof HTMLImageElement && /modern-v1\.webp|nanhai-church-v1\.png|nanhai-windfarm-v1\.webp|nanhai-quarry-v1\.webp/.test(image.currentSrc || image.src)) used.add(image.currentSrc || image.src)
       return drawImage.call(this, image, ...args)
     }
     const match = new RTSGame('jianguo', 'guoyu', false)
     match.era[0] = 2
     const worker=match.units.find(unit=>unit.team===0&&unit.type==='worker'),hq=match.buildings.find(building=>building.team===0&&building.type==='hq')
-    if(worker&&hq)match.buildings.push({id:999_991,type:'church',team:0,x:worker.x+90,y:worker.y+90,hp:420,maxHp:420,progress:1,queue:[]},{id:999_992,type:'windfarm',team:0,x:worker.x+210,y:worker.y+90,hp:320,maxHp:320,progress:1,queue:[]})
+    if(worker&&hq)match.buildings.push({id:999_991,type:'church',team:0,x:worker.x+90,y:worker.y+90,hp:420,maxHp:420,progress:1,queue:[]},{id:999_992,type:'windfarm',team:0,x:worker.x+210,y:worker.y+90,hp:320,maxHp:320,progress:1,queue:[]},{id:999_993,type:'quarry',team:0,x:worker.x+330,y:worker.y+90,hp:380,maxHp:380,progress:1,queue:[]})
     const canvas = document.createElement('canvas')
     const evolvedRenderer = new Renderer(canvas)
-    await Promise.all([evolvedRenderer.churchImage.decode(),evolvedRenderer.windfarmImage.decode()])
+    await Promise.all([evolvedRenderer.churchImage.decode(),evolvedRenderer.windfarmImage.decode(),evolvedRenderer.quarryImage.decode()])
     evolvedRenderer.render(match, 1, 0)
     match.era[0] = 0
     evolvedRenderer.render(match, 1.5, 0)
@@ -211,6 +211,7 @@ try {
   assert.ok(evolvedAssets.some(url => url.includes('units-atlas-jianguo-modern-v1')), 'modern-era units should use their faction-specific evolved atlas')
   assert.ok(evolvedAssets.some(url => url.includes('nanhai-church-v1.png')), 'the in-world church renderer should draw its dedicated raster illustration')
   assert.ok(evolvedAssets.some(url => url.includes('nanhai-windfarm-v1.webp')), 'the ancient-era windfarm renderer should draw its dedicated raster illustration')
+  assert.ok(evolvedAssets.some(url => url.includes('nanhai-quarry-v1.webp')), 'the in-world quarry renderer should draw its dedicated raster illustration')
   const fogMemory=await page.evaluate(async()=>{
     const [{RTSGame},{Renderer}]=await Promise.all([import('/src/v2/sim.ts'),import('/src/v2/render.ts')])
     const match=new RTSGame('jianguo','guoyu',false),worker=match.units.find(unit=>unit.team===0&&unit.type==='worker'),node=match.nodes.find(resource=>resource.type==='metal'),enemyHq=match.buildings.find(building=>building.team===1&&building.type==='hq'),canvas=document.createElement('canvas'),renderer=new Renderer(canvas)
@@ -251,6 +252,9 @@ try {
   await page.locator('[data-tab="build"]').click()
   await page.mouse.click(532, 389)
   await page.locator('#selection-name').filter({ hasText: '拓荒者' }).waitFor()
+  const quarryCard=page.locator('#command-grid button').filter({hasText:'石礦'})
+  const quarryCardImage=await quarryCard.locator('.command-art').evaluate(element=>getComputedStyle(element).backgroundImage)
+  assert.ok(quarryCardImage.includes('nanhai-quarry-v1.webp'),'the live build card should show the dedicated quarry art')
   const houseCard=page.locator('#command-grid button').filter({hasText:'民居'})
   await houseCard.hover()
   await houseCard.evaluate(element=>{window.__commandCardDuringHover=element})

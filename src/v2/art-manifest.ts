@@ -20,6 +20,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
   'nanhai-mine-v1.webp',
+  'nanhai-quarry-v1.webp',
   'nanhai-ruins-v1.webp',
   'nanhai-shelter-v1.webp',
   'nanhai-church-v1.png',
@@ -80,7 +81,7 @@ export const BUILDING_ATLAS_CELLS = {
 
 export const DEDICATED_BUILDING_ART = {
   mine: 'nanhai-mine-v1.webp',
-  quarry: 'nanhai-mine-v1.webp',
+  quarry: 'nanhai-quarry-v1.webp',
   shelter: 'nanhai-shelter-v1.webp',
   church: 'nanhai-church-v1.png',
   windfarm: 'nanhai-windfarm-v1.webp',
@@ -106,6 +107,7 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-mine-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-quarry-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-ruins-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-shelter-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-church-v1.png', import.meta.url).href,
