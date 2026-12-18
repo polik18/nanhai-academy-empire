@@ -59,3 +59,11 @@ test('教堂使用透明專屬插畫並記錄生成來源',()=>{
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'church art needs a traceable generation prompt and matching SHA-256')
 })
+
+test('古代風力發電站使用透明專屬插畫並記錄生成來源',()=>{
+  const name='nanhai-windfarm-v1.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes.toString('ascii',12,16),'VP8X','windfarm sprite must retain an alpha-capable extended WebP format')
+  assert.ok((bytes[20]&0x10)!==0,'windfarm sprite must retain transparent background pixels')
+  const sha=createHash('sha256').update(bytes).digest('hex')
+  assert.ok(sources.includes(name)&&sources.includes(sha),'windfarm art needs a traceable generation prompt and matching SHA-256')
+})
