@@ -105,6 +105,8 @@ try {
   await hostPage.locator('#battle-gate').waitFor({state:'visible'})
   await hostPage.waitForTimeout(1200)
   assert.equal(await hostPage.evaluate(()=>window.__gameDebug.tick()),0,'host must not advance while challenger artwork is still blocked')
+  await hostPage.keyboard.press('Escape')
+  assert.equal(await hostPage.locator('#pause').isVisible(),false,'Escape during preparation must not silently pause the host behind the gate')
   assert.equal(await acceptedPlayer.locator('#top-hud').isVisible(),false,'challenger must still be loading rather than starting late')
   releaseChallengerArt()
   await acceptedPlayer.locator('#art-retry').waitFor({state:'visible'})
