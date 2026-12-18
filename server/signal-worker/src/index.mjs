@@ -373,6 +373,25 @@ export class SignalLobby extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname === '/invites') {
+      const origin = request.headers.get('Origin') || ''
+      const allowedOrigin = env.ALLOWED_ORIGIN || 'https://polik18.github.io'
+      const allowed = origin === allowedOrigin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      const headers = { 'access-control-allow-origin': allowed ? (origin || allowedOrigin) : allowedOrigin, 'access-control-allow-methods': 'GET, OPTIONS', 'cache-control': 'no-store', vary: 'Origin', 'content-type': 'application/json; charset=utf-8' }
+      if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers })
+      if (!allowed) return new Response(JSON.stringify({ error: 'Origin is not allowed' }), { status: 403, headers })
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers })
+      const signal = env.SIGNAL_LOBBY.get(env.SIGNAL_LOBBY.idFromName('global'))
+      const authority = env.AUTHORITY_LOBBY.get(env.AUTHORITY_LOBBY.idFromName('authority-v2'))
+      const [signalResponse, authorityResponse] = await Promise.all([
+        signal.fetch(new Request(new URL('/invites', url), { headers: { origin: origin || allowedOrigin, accept: 'application/json' } })),
+        authority.fetch(new Request(new URL('/authority/invites', url), { headers: { origin: origin || allowedOrigin, accept: 'application/json' } }))
+      ])
+      if (!signalResponse.ok || !authorityResponse.ok) return new Response(JSON.stringify({ error: '公開邀請清單暫時無法載入' }), { status: 502, headers })
+      const [signalData, authorityData] = await Promise.all([signalResponse.json(), authorityResponse.json()])
+      const invites = [...(signalData.invites || []), ...(authorityData.invites || [])].sort((a, b) => b.createdAt - a.createdAt)
+      return new Response(JSON.stringify({ invites }), { status: 200, headers })
+    }
     // The optional TURN relay is normally disabled. Return that state directly
     // at the Worker edge so browser clients can fail over to STUN without
     // waiting for the lobby Durable Object to receive a code update.

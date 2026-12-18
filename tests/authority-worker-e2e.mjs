@@ -75,6 +75,19 @@ try {
   const room = await created
   assert.match(room.code, /^[A-HJ-NP-Z2-9]{6}$/)
 
+  const publicInviteStatus = hostPacket('invite-status')
+  host.send(JSON.stringify({ type: 'publish-invite', nickname: '權威房主' }))
+  assert.equal((await publicInviteStatus).published, true, 'authority host must be able to publish a public invite')
+  const publishedInvitesResponse = await fetch(`${origin}/invites`, { headers: { origin: browserOrigin } })
+  assert.equal(publishedInvitesResponse.status, 200)
+  const publishedInvites = await publishedInvitesResponse.json()
+  assert.ok(publishedInvites.invites.some(invite => invite.code === room.code && invite.nickname === '權威房主' && invite.available === 7), 'the public list must include authority rooms with available seats')
+  const cancelledInviteStatus = hostPacket('invite-status')
+  host.send(JSON.stringify({ type: 'unpublish-invite' }))
+  assert.equal((await cancelledInviteStatus).published, false, 'authority host must receive confirmation when cancelling a public invite')
+  const cancelledInvites = await (await fetch(`${origin}/invites`, { headers: { origin: browserOrigin } })).json()
+  assert.equal(cancelledInvites.invites.some(invite => invite.code === room.code), false, 'cancelled authority invites must disappear from the public list')
+
   const players = [{ socket: host, packet: hostPacket }]
   let returningSeatToken = ''
   for (let team = 1; team < 8; team++) {

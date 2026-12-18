@@ -50,6 +50,7 @@ export class AuthorityLobby extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url)
+    if (url.pathname === '/authority/invites') return this.invitesRequest(request)
     if (url.pathname === '/authority/health') {
       const rooms = [...this.rooms.values()]
       const seats = rooms.flatMap(room => [...room.seats.values()])
@@ -69,6 +70,28 @@ export class AuthorityLobby extends DurableObject {
     server.addEventListener('close', () => this.drop(server))
     server.addEventListener('error', () => this.drop(server))
     return new Response(null, { status: 101, webSocket: client })
+  }
+
+  async invitesRequest(request) {
+    const allowedOrigin = this.env.ALLOWED_ORIGIN || 'https://polik18.github.io'
+    const origin = request.headers.get('Origin') || ''
+    const allowed = origin === allowedOrigin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    const headers = { 'access-control-allow-origin': allowed ? (origin || allowedOrigin) : allowedOrigin, 'access-control-allow-methods': 'GET, OPTIONS', 'cache-control': 'no-store', vary: 'Origin' }
+    if (request.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers })
+    if (!allowed) return Response.json({ error: 'Origin is not allowed' }, { status: 403, headers })
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers })
+    const now = Date.now()
+    const invites = []
+    for (const room of this.rooms.values()) {
+      const host = room.seats.get(0)
+      const invite = room.publicInvite
+      const connected = [...room.seats.values()].filter(seat => seat.socket?.readyState === WebSocket.OPEN).length
+      const available = room.capacity - connected
+      if (!invite || room.started || !host?.socket || available <= 0 || invite.expiresAt <= now) continue
+      invites.push({ code: room.code, nickname: invite.nickname, capacity: room.capacity, players: connected, available, createdAt: invite.createdAt, expiresAt: invite.expiresAt })
+    }
+    invites.sort((a, b) => a.createdAt - b.createdAt)
+    return Response.json({ invites }, { headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } })
   }
 
   connected(room) { return [...room.seats.values()].filter(seat => seat.socket?.readyState === WebSocket.OPEN).length }
@@ -170,7 +193,7 @@ export class AuthorityLobby extends DurableObject {
     const id = clientId(packet.clientId)
     const seats = new Map()
     for (let team = 0; team < capacity; team++) seats.set(team, { team, socket: null, clientId: team === 0 ? id : null, reconnectToken: team === 0 ? token() : null, faction: team === 0 ? packet.faction : 'jianguo', ready: false, latency: null, lastSeen: Date.now() })
-    const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, seats, game: null, started: false, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map() }
+    const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, seats, game: null, started: false, publicInvite: null, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map() }
     this.rooms.set(code, room)
     this.acceptSeat(socket, room, seats.get(0), true)
   }
@@ -203,6 +226,7 @@ export class AuthorityLobby extends DurableObject {
     factions.forEach((faction, team) => game.setFaction(team, faction))
     room.game = game
     room.started = true
+    room.publicInvite = null
     game.setAiTeams(this.aiTeams(room))
     for (const seat of room.seats.values()) if (seat.socket) {
       const checkpoint = game.checkpointFor(seat.team)
@@ -246,6 +270,21 @@ export class AuthorityLobby extends DurableObject {
       const seat = room?.seats.get(session.team)
       if (!room || !seat || seat.socket !== socket) return
       room.lastActivity = now
+      if (packet.type === 'publish-invite' || packet.type === 'unpublish-invite') {
+        if (session.team !== 0) { send(socket, { type: 'invite-status', ok: false, message: '只有房主可以管理公開邀請' }); return }
+        if (room.started) { room.publicInvite = null; send(socket, { type: 'invite-status', ok: false, published: false, message: '戰局已開始，公開邀請已自動下架' }); return }
+        if (packet.type === 'unpublish-invite') {
+          room.publicInvite = null
+          send(socket, { type: 'invite-status', ok: true, published: false, message: '公開邀請已取消' })
+          return
+        }
+        const connected = [...room.seats.values()].filter(candidate => candidate.socket?.readyState === WebSocket.OPEN).length
+        if (connected >= room.capacity) { send(socket, { type: 'invite-status', ok: false, published: false, message: '房間已滿，無法公開邀請' }); return }
+        const nickname = typeof packet.nickname === 'string' ? packet.nickname.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) || '匿名房主' : '匿名房主'
+        room.publicInvite = { nickname, createdAt: now, expiresAt: now + 30 * 60 * 1000 }
+        send(socket, { type: 'invite-status', ok: true, published: true, expiresAt: room.publicInvite.expiresAt, message: '公開邀請已上架，30 分鐘後自動失效' })
+        return
+      }
       if (packet.type === 'hello' && !room.started && typeof packet.faction === 'string' && packet.faction in FACTIONS) {
         seat.faction = packet.faction
         seat.ready = false

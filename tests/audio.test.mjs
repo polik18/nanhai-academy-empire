@@ -79,6 +79,51 @@ test('home sound check previews sword, bow and hoof recordings in sequence',asyn
   }finally{globalThis.setTimeout=originalSetTimeout}
 })
 
+test('music and battle audio can be enabled independently and their preferences persist locally',async()=>{
+  const original={Audio:globalThis.Audio,AudioContext:globalThis.AudioContext,fetch:globalThis.fetch,localStorage:globalThis.localStorage}
+  const values=new Map()
+  const gains=[]
+  class RunningAudioContext {
+    state='running';currentTime=0;sampleRate=8000;destination={}
+    createGain(){const node={gain:{value:0},connect(){}};gains.push(node.gain);return node}
+    resume(){return Promise.resolve()}
+    decodeAudioData(){return Promise.resolve({})}
+  }
+  class FakeAudio {
+    paused=true;volume=1;loop=false;preload=''
+    addEventListener(){}
+    play(){this.paused=false;return Promise.resolve()}
+    pause(){this.paused=true}
+  }
+  globalThis.AudioContext=RunningAudioContext
+  globalThis.Audio=FakeAudio
+  globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)})
+  globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
+  try{
+    const audio=new GameAudio()
+    await audio.unlock()
+    assert.deepEqual(audio.enabled,{music:true,sfx:true})
+    assert.equal(gains[0].value,.68*.82)
+    assert.equal(gains[1].value,.46)
+    audio.setMusicEnabled(false)
+    assert.equal(gains[1].value,0)
+    assert.equal(audio.musicElement.volume,0)
+    assert.equal(gains[0].value,.68*.82,'muting music must not mute battle effects')
+    audio.setSfxEnabled(false)
+    assert.equal(gains[0].value,0)
+    audio.setMusicEnabled(true)
+    assert.equal(gains[1].value,.46)
+    assert.equal(gains[0].value,0,'enabling music must not re-enable battle effects')
+    assert.deepEqual(new GameAudio().enabled,{music:true,sfx:false})
+  }finally{
+    globalThis.Audio=original.Audio
+    globalThis.AudioContext=original.AudioContext
+    globalThis.fetch=original.fetch
+    if(original.localStorage===undefined)delete globalThis.localStorage
+    else globalThis.localStorage=original.localStorage
+  }
+})
+
 test('naval shots and naval impacts use bundled battle recordings with separate crowd throttles',()=>{
   const started=[]
   const context={

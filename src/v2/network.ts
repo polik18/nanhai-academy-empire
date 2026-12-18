@@ -163,6 +163,10 @@ export class V2Multiplayer {
         if (typeof data !== 'string') return
         let message: Record<string, unknown>
         try { message = JSON.parse(data) } catch { return }
+        if (message.type === 'invite-status') {
+          this.onInviteStatus(message as typeof message & { ok: boolean; published?: boolean; expiresAt?: number; message: string })
+          return
+        }
         if (message.type === 'error') {
           if (settled && message.requestId) this.onPacket(message, 'authority')
           else fail(new Error(String(message.message || '連線錯誤')))
@@ -314,6 +318,7 @@ export class V2Multiplayer {
         if (typeof event.data !== 'string') return
         let message: Record<string, unknown>
         try { message = JSON.parse(event.data) } catch { return }
+        if (message.type === 'invite-status') { this.onInviteStatus(message as typeof message & { ok: boolean; published?: boolean; expiresAt?: number; message: string }); return }
         if (message.type === 'error') { if(settled&&message.requestId)this.onPacket(message,'authority');else fail(new Error(String(message.message||'連線錯誤')));return }
         if (message.type === 'created' || message.type === 'joined') {
           this.code = String(message.code || '')
@@ -384,7 +389,12 @@ export class V2Multiplayer {
     return Array.isArray(data.invites) ? data.invites.filter(invite => invite && /^[A-HJ-NP-Z2-9]{6}$/.test(invite.code) && Number.isFinite(invite.expiresAt) && invite.expiresAt > Date.now()) : []
   }
 
-  private sendSignalControl(packet: unknown) { if (this.socket?.readyState !== WebSocket.OPEN) return false; this.socket.send(JSON.stringify(packet)); return true }
+  private sendSignalControl(packet: unknown) {
+    if (this.authoritative) return this.sendAuthorityData(packet)
+    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    this.socket.send(JSON.stringify(packet))
+    return true
+  }
   publishInvite(nickname: string) { return this.sendSignalControl({ type: 'publish-invite', nickname: nickname.slice(0, 24) }) }
   unpublishInvite() { return this.sendSignalControl({ type: 'unpublish-invite' }) }
   recordPublicMatch(result: { map: string; players: string[]; winnerTeam: number | null; draw: boolean; durationSeconds: number; alliances: number[] }) { return this.sendSignalControl({ type: 'record-match', result }) }
