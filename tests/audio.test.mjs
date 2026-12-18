@@ -29,9 +29,9 @@ test('music playback is requested synchronously with the first user gesture on s
     assert.deepEqual(order,['resume','play'],'the music play request must happen before awaiting the suspended context resume')
     resumeContext()
     await unlock
-    assert.ok(Math.abs(gains[0].value-1.2)<1e-9,'default battle effects should use the louder limited output')
+    assert.ok(Math.abs(gains[0].value-1.5)<1e-9,'default battle effects should use the louder limited output')
     audio.setSfxVolume(.5)
-    assert.equal(gains[0].value,.6,'the SFX volume control should scale the clearer default output')
+    assert.equal(gains[0].value,.75,'the SFX volume control should scale the clearer default output')
   }finally{
     globalThis.Audio=original.Audio
     globalThis.AudioContext=original.AudioContext
@@ -105,16 +105,16 @@ test('music and battle audio can be enabled independently and their preferences 
     const audio=new GameAudio()
     await audio.unlock()
     assert.deepEqual(audio.enabled,{music:true,sfx:true})
-    assert.equal(gains[0].value,1.2)
-    assert.equal(gains[1].value,.15)
+    assert.equal(gains[0].value,1.5)
+    assert.equal(gains[1].value,.08)
     audio.setMusicEnabled(false)
     assert.equal(gains[1].value,0)
     assert.equal(audio.musicElement.volume,0)
-    assert.equal(gains[0].value,1.2,'muting music must not mute battle effects')
+    assert.equal(gains[0].value,1.5,'muting music must not mute battle effects')
     audio.setSfxEnabled(false)
     assert.equal(gains[0].value,0)
     audio.setMusicEnabled(true)
-    assert.equal(gains[1].value,.15)
+    assert.equal(gains[1].value,.08)
     assert.equal(gains[0].value,0,'enabling music must not re-enable battle effects')
     assert.deepEqual(new GameAudio().enabled,{music:true,sfx:false})
   }finally{
@@ -131,11 +131,13 @@ test('existing players with untouched older defaults receive the clearer mix whi
   globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
   try{
     const audio=new GameAudio()
-    assert.deepEqual(audio.volumes,{music:.15,sfx:1})
-    assert.equal(values.get('nanhai-v2-music-volume'),'0.15')
+    assert.deepEqual(audio.volumes,{music:.08,sfx:1})
+    assert.equal(values.get('nanhai-v2-music-volume'),'0.08')
     assert.equal(values.get('nanhai-v2-sfx-volume'),'1')
     values.set('nanhai-v2-music-volume','0.55');values.set('nanhai-v2-sfx-volume','0.73')
     assert.deepEqual(new GameAudio().volumes,{music:.55,sfx:.73},'explicitly adjusted player values must be preserved')
+    values.set('nanhai-v2-music-volume','0.15')
+    assert.equal(new GameAudio().volumes.music,.08,'the immediately previous untouched music default should also migrate')
   }finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original}
 })
 

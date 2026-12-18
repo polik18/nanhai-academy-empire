@@ -72,7 +72,7 @@ try {
   assert.equal(await page.locator('#share-city').isChecked(), true, 'city sharing should default on with a clear opt-out')
   assert.match(await page.locator('.share-city-choice').textContent(), /不讀 GPS，可取消勾選/)
   assert.equal(await page.locator('#ai-difficulty').inputValue(), 'easy', '單人 AI 預設應較友善，仍可由玩家選擇標準或困難')
-  assert.equal(await page.locator('#music-volume').inputValue(), '15', 'fresh players should hear quiet background music by default')
+  assert.equal(await page.locator('#music-volume').inputValue(), '8', 'fresh players should hear quiet background music by default')
   assert.equal(await page.locator('#sfx-volume').inputValue(), '100', 'fresh players should hear battle effects clearly by default')
   const musicResponsePromise = page.waitForResponse(response => decodeURIComponent(response.url()).includes('The March of Kings.mp3'))
   const battleSampleNames=['bow-release','horse-hooves-ground','horse-hooves-grass','naval-cannon-fire','naval-cannon-hit-ship','sword-clash-01','sword-clash-02','sword-clash-03','sword-clash-04']

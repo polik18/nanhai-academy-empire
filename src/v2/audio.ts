@@ -31,7 +31,7 @@ export class GameAudio {
   private battleSamplesPromise:Promise<void>|null=null
   private last: Record<string, number> = {}
   private lastCommandFeedback = 0
-  private musicVolume = this.savedVolume('nanhai-v2-music-volume', .15, [.30, .46])
+  private musicVolume = this.savedVolume('nanhai-v2-music-volume', .08, [.15, .30, .46])
   private sfxVolume = this.savedVolume('nanhai-v2-sfx-volume', 1, [.95, .82])
   private musicEnabled = this.savedEnabled('nanhai-v2-music-enabled')
   private sfxEnabled = this.savedEnabled('nanhai-v2-sfx-enabled')
@@ -52,7 +52,7 @@ export class GameAudio {
     if (!this.ctx) {
       this.ctx = new AudioContext()
       this.output = this.ctx.createGain()
-      this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.2 * this.sfxVolume
+      this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.5 * this.sfxVolume
       this.sfxLimiter = this.ctx.createDynamicsCompressor()
       this.sfxLimiter.threshold.value = -8
       this.sfxLimiter.knee.value = 12
@@ -108,8 +108,8 @@ export class GameAudio {
     if(!this.ctx)await this.unlock()
     await this.battleSamplesPromise
     if(!this.ctx||!this.battleSamples.has('navalCannon')||!this.battleSamples.has('navalHit'))return false
-    if(!this.playSample('navalCannon',1,.3))return false
-    setTimeout(()=>this.playSample('navalHit',1,.3),1050)
+    if(!this.playSample('navalCannon',1,.42))return false
+    setTimeout(()=>this.playSample('navalHit',1,.42),1050)
     return true
   }
   async previewBattleSounds(){
@@ -193,7 +193,7 @@ export class GameAudio {
   setSfxVolume(value: number) {
     this.sfxVolume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
     try { localStorage.setItem('nanhai-v2-sfx-volume', String(this.sfxVolume)) } catch {}
-    if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.2 * this.sfxVolume
+    if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.5 * this.sfxVolume
   }
   setMusicEnabled(value: boolean) {
     this.musicEnabled = Boolean(value)
@@ -204,11 +204,11 @@ export class GameAudio {
   setSfxEnabled(value: boolean) {
     this.sfxEnabled = Boolean(value)
     try { localStorage.setItem('nanhai-v2-sfx-enabled', String(this.sfxEnabled)) } catch {}
-    if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.2 * this.sfxVolume
+    if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.5 * this.sfxVolume
   }
   get volumes() { return { music: this.musicVolume, sfx: this.sfxVolume } }
   get enabled() { return { music: this.musicEnabled, sfx: this.sfxEnabled } }
-  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.2 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted || !this.musicEnabled ? 0 : this.musicVolume; if (this.musicElement) this.musicElement.volume = this.muted || !this.musicEnabled ? 0 : this.musicVolume; return this.muted }
+  toggleMute() { this.muted = !this.muted; if (this.output) this.output.gain.value = this.muted || !this.sfxEnabled ? 0 : 1.5 * this.sfxVolume; if (this.musicOutput) this.musicOutput.gain.value = this.muted || !this.musicEnabled ? 0 : this.musicVolume; if (this.musicElement) this.musicElement.volume = this.muted || !this.musicEnabled ? 0 : this.musicVolume; return this.muted }
   private tone(freq: number, duration: number, kind: OscillatorType, volume: number, delay = 0, fall = .05) {
     if (!this.ctx || !this.output || this.muted) return
     const at = this.ctx.currentTime + delay
@@ -250,7 +250,7 @@ export class GameAudio {
       eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
       eventType==='shot'&&unitType==='archer'?'bowRelease':
       eventType==='hit'&&(unitType==='infantry'||unitType==='cavalry')?`swordClash${(variation%4)+1}`:null
-    if(sample&&this.playSample(sample,.94+(variation%4)*.04,sample.startsWith('horse')?.23:sample.startsWith('naval')?.18:.34))return
+    if(sample&&this.playSample(sample,.94+(variation%4)*.04,sample.startsWith('horse')?.34:sample.startsWith('naval')?.42:.52))return
     if(eventType==='work'&&workKind==='build'){this.impactNoise(.065,.11,1650);this.tone([185,210,235,260][variation],.085,'triangle',.12,0,.52);this.tone([740,880,990,1120][variation],.045,'square',.035,.025,.35)}
     else if(eventType==='work'){this.impactNoise(.055,.075,980);this.tone([245,275,305,340][variation],.07,'triangle',.1,0,.48);this.tone([520,590,660,720][variation],.035,'sine',.03,.025,.62)}
     else if(eventType==='hoof'){for(let i=0;i<3;i++){this.impactNoise(.045,.095,180+i*18,i*.09);this.tone([92,102,110,122][(variation+i)%4],.07,'triangle',.12,i*.09,.58)}}
