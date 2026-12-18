@@ -62,6 +62,23 @@ test('陸軍會繞開建築障礙並抵達障礙後方的移動目標', () => {
   assert.ok(Math.hypot(unit.x - 1240, unit.y - 700) < 10, 'unit should reach the destination beyond the building')
 })
 
+test('單位會繞過連續建築形成的障礙牆，不在牆前來回卡住', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const unit = game.units.find(value => value.team === 0 && value.type === 'worker')
+  const template = game.buildings.find(value => value.team === 0 && value.type === 'barracks')
+  game.buildings = Array.from({ length: 5 }, (_, index) => ({ ...template, id: 100 + index, x: 1100, y: 550 + index * 70, progress: 1 }))
+  unit.x = 960; unit.y = 700; unit.target = { x: 1500, y: 700 }
+  game.units = [unit]
+  let minimumClearance = Infinity
+  for (let tick = 0; tick < 600 && unit.target; tick++) {
+    game.update(.05)
+    minimumClearance = Math.min(minimumClearance, ...game.buildings.map(value => Math.hypot(unit.x - value.x, unit.y - value.y)))
+  }
+  assert.ok(minimumClearance >= BUILDING.barracks.radius + 12, 'path around a group of buildings must preserve collision clearance')
+  assert.ok(Math.hypot(unit.x - 1500, unit.y - 700) < 10, 'unit should navigate around the blocked route and reach its destination')
+})
+
 test('右鍵地面目標保留點選位置，多單位以疏開隊形抵達', () => {
   const game = new RTSGame('jianguo', 'guoyu', false)
   game.mapId = 'lowland'
@@ -410,6 +427,16 @@ test('建築工人會走到工地並投入施工，多人施工較快且忙碌�
   assert.ok(single.g.selected.has(firstWorker.id),'建築完成後原先選取的拓荒者仍應保持選取')
 })
 
+test('海岸港口的陸側工作位置能讓多名工人到場並完成施工',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  const workers=game.units.filter(unit=>unit.team===0&&unit.type==='worker').slice(0,2)
+  assert.equal(game.build('dock',370,1353,0,workers.map(worker=>worker.id)),true,'已驗證可建的岸邊位置應接受施工')
+  const dock=game.buildings.find(building=>building.type==='dock')
+  for(let i=0;i<2400&&dock.progress<1;i++){game.update(.05);game.drainEvents()}
+  assert.equal(dock.progress,1,'岸邊工地不能讓工人永遠停在施工範圍外')
+  assert.ok(workers.every(worker=>worker.buildingId===undefined),'完工後所有工人解除施工指派')
+})
+
 test('施工者死亡後保留進度，己方工人可免費續建並由多人加速，存檔與重播可還原',()=>{
   const original=new RTSGame('jianguo')
   const workers=original.units.filter(unit=>unit.team===0&&unit.type==='worker')
@@ -445,6 +472,63 @@ test('施工者死亡後保留進度，己方工人可免費續建並由多人�
   assert.ok(playback)
   assert.equal(playback.seekReplay(resumed.replayData().endTick),true)
   assert.equal(playback.replayVerified,true,'續建沿用 command 指令，可重播核對最終 hash')
+})
+
+test('取消未完工建築返還未施工材料並釋放工人，可由重播重現',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker')
+  assert.equal(game.build('house',480,1200,0,[worker.id]),true)
+  const building=game.buildings.find(item=>item.type==='house')
+  for(let i=0;i<200&&building.progress===0;i++){game.update(.05);game.drainEvents()}
+  assert.ok(building.progress>0&&building.progress<1)
+  const before=structuredClone(game.wallets[0])
+  const expectedRefund=Math.floor(BUILDING.house.cost.wood*(1-building.progress)*.75)
+  assert.equal(game.cancelConstruction(building.id,0),true)
+  game.drainEvents()
+  assert.ok(!game.buildings.some(item=>item.id===building.id),'取消後工地應移除')
+  assert.equal(worker.buildingId,undefined,'取消後施工者應恢復可操作')
+  assert.equal(game.wallets[0].wood,before.wood+expectedRefund,'退款只計未施工部分並向下取整')
+  const replay=loadReplay(game.replayData())
+  assert.ok(replay)
+  assert.equal(replay.seekReplay(game.replayData().endTick),true)
+  assert.equal(replay.replayVerified,true,'取消施工須寫入可驗證重播')
+})
+
+test('AI 缺少的建築需支付費用、派遣工人並等待施工',()=>{
+  let game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  game.era[1]=1
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  game.spawnBuilding(1,'farm',hq.x+235,hq.y+190,true)
+  game.spawnBuilding(1,'farm',hq.x-235,hq.y+190,true)
+  const destroyedStable=game.spawnBuilding(1,'stable',hq.x+250,hq.y+250,true)
+  destroyedStable.hp=0;game.update(.05);game.drainEvents()
+  const recovered=new RTSGame('jianguo')
+  assert.equal(recovered.restoreCheckpoint(game.checkpoint()),true,'AI 建築損失需跟隨 checkpoint 保存')
+  game=recovered
+  const wallet=structuredClone(game.wallets[1])
+  game.aiTurn(1)
+  const stable=game.buildings.find(building=>building.team===1&&building.type==='stable')
+  assert.ok(stable,'AI 應嘗試補回被摧毀的馬廄')
+  assert.ok(stable.progress<1,'AI 建築不能免費瞬間完工')
+  assert.ok(game.wallets[1].wood<wallet.wood||game.wallets[1].stone<wallet.stone,'AI 建築必須支付材料')
+  assert.ok(game.units.some(unit=>unit.team===1&&unit.buildingId===stable.id),'AI 應派拓荒者施工')
+  assert.ok(hq)
+})
+
+test('拆除模式可摧毀非主城己方建築，普通命令不會誤傷己方',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  const infantry=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
+  const farm=game.spawnBuilding(0,'farm',650,650,true)
+  infantry.x=500;infantry.y=650
+  assert.equal(game.command(farm.x,farm.y,0,[infantry.id],'move'),true)
+  assert.notEqual(infantry.targetId,farm.id,'一般移動不能鎖定己方建築')
+  assert.equal(game.command(farm.x,farm.y,0,[infantry.id],'demolish'),true,'明確拆除模式可指定己方建築')
+  assert.equal(infantry.targetId,farm.id)
+  for(let i=0;i<800&&game.buildings.some(building=>building.id===farm.id);i++){game.update(.05);game.drainEvents()}
+  assert.ok(!game.buildings.some(building=>building.id===farm.id),'己方建築應能由作戰部隊摧毀')
+  const hq=game.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.equal(game.command(hq.x,hq.y,0,[infantry.id],'demolish'),false,'主城不可使用拆除模式')
 })
 
 test('續建只接手未完工己方建築，敵方工地仍是攻擊目標',()=>{
