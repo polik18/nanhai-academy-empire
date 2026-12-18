@@ -79,6 +79,17 @@ try {
   assert.equal(publicInvites.invites[0].available, 3)
   assert.ok(publicInvites.invites[0].expiresAt > Date.now())
 
+  const unpublishResult = packet(host, 'invite-status')
+  host.send(JSON.stringify({ type: 'unpublish-invite' }))
+  const unpublished = await unpublishResult
+  assert.equal(unpublished.ok, true, 'the host should receive confirmation when cancelling a public invite')
+  assert.equal(unpublished.published, false)
+  const cancelledInvites = await (await fetch(`${origin}/invites`, { headers: { origin: 'http://localhost:5173' } })).json()
+  assert.equal(cancelledInvites.invites.some(invite => invite.code === code), false, 'cancelled invitations must disappear from the public listing')
+  const republishResult = packet(host, 'invite-status')
+  host.send(JSON.stringify({ type: 'publish-invite', nickname: '海風玩家' }))
+  assert.equal((await republishResult).published, true, 'the host should be able to publish the same room again')
+
   const pong = packet(host, 'pong')
   host.send(JSON.stringify({ type: 'ping', nonce: 1700000000 }))
   assert.deepEqual(await pong, { type: 'pong', nonce: 1700000000 }, 'signal keepalive should receive an acknowledgment')
