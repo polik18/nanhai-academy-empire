@@ -38,7 +38,7 @@ try {
   await recoveryPage.route('**/nanhai-faction-portraits-v2.webp',route=>portraitBlocked?route.abort():route.continue())
   await recoveryPage.goto(`http://127.0.0.1:${port}/`)
   await recoveryPage.locator('#art-retry').waitFor({state:'visible'})
-  assert.match(await recoveryPage.locator('#art-loading small').textContent(),/素材沒有載入成功/,'the game should explain a failed artwork request')
+  assert.match(await recoveryPage.locator('#art-loading small').textContent(),/戰場圖像尚未到位/,'the game should explain a failed artwork request')
   assert.notEqual(await recoveryPage.locator('#art-loading progress').getAttribute('value'),'100','failed artwork must not be reported as fully loaded')
   portraitBlocked=false
   await recoveryPage.unroute('**/nanhai-faction-portraits-v2.webp')
