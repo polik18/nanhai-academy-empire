@@ -1103,7 +1103,7 @@ export class RTSGame {
     this.units=this.units.filter(unit=>alive(unit)&&!(unit.embarkedOn!==null&&sunkenShips.has(unit.embarkedOn)))
     for(const unit of this.units)if(unit.embarkedOn!==null&&!this.units.some(ship=>ship.id===unit.embarkedOn&&ship.type==='transport'))unit.hp=0
     this.units=this.units.filter(alive);this.buildings=this.buildings.filter(alive)
-    const resourceBuildingIds=new Set(this.buildings.filter(b=>b.type==='farm'||b.type==='mine').map(b=>b.id))
+    const resourceBuildingIds=new Set(this.buildings.filter(b=>b.type==='farm'||b.type==='mine'||b.type==='quarry').map(b=>b.id))
     this.nodes=this.nodes.filter(node=>(node.sourceBuildingId===undefined||resourceBuildingIds.has(node.sourceBuildingId))&&(!node.ruinId||node.amount>0))
     for(const building of dead){
       if(building.type==='hq')continue

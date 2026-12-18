@@ -119,9 +119,16 @@ test('石堆可採集，石礦必須靠近石堆且會再生石材', () => {
   quarry.progress=1
   const stone=game.nodes.find(node=>node.sourceBuildingId===quarry.id)
   stone.amount=100;game.update(.2)
+  assert.ok(game.nodes.includes(stone),'completed quarry output must survive the world resource cleanup pass')
   assert.ok(stone.amount>100&&stone.amount<stone.maxAmount)
-  const rock=game.nodes.find(node=>node.type==='stone'&&node.sourceBuildingId===undefined)
   delete worker.buildingId
+  worker.x=stone.x;worker.y=stone.y
+  const walletBefore=game.wallets[0].stone
+  assert.equal(game.command(stone.x,stone.y,0,[worker.id]),true,'workers must accept the quarry stone node as a harvest target')
+  for(let i=0;i<500;i++)game.update(.05)
+  assert.ok(stone.amount<stone.maxAmount,'workers should remove stone from the quarry output')
+  assert.ok(game.wallets[0].stone>walletBefore,'harvested quarry stone must return to the player wallet')
+  const rock=game.nodes.find(node=>node.type==='stone'&&node.sourceBuildingId===undefined)
   worker.x=rock.x;worker.y=rock.y;game.command(rock.x,rock.y,0,[worker.id]);game.update(.2)
   assert.ok(rock.amount<rock.maxAmount,'visible natural stone deposits should be harvestable')
 })
