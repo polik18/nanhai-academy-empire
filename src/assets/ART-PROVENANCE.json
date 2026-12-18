@@ -33,22 +33,22 @@
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
     },
     {
-      "file": "nanhai-units-atlas-jianguo-v1.png",
-      "sha256": "b6685b595e57220bf3efe1a3748eaec8be6a677fa58a202937053051bb3f656f",
+      "file": "nanhai-units-atlas-jianguo-v1.webp",
+      "sha256": "c52d0c0018124478f331c0e324c5bd64fc062f830f2356fb3b392c0275d60b5d",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
     },
     {
-      "file": "nanhai-units-atlas-guoyu-v1.png",
-      "sha256": "0378d5c9d453074dfdc076f25c1e7fc265f1f10d9af1cfd97f34ea6ffeda5c54",
+      "file": "nanhai-units-atlas-guoyu-v1.webp",
+      "sha256": "d057fc519801f2e8733df1831112a09bb73c64f6adde8ccadb0ed70f0f304ef7",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
     },
     {
-      "file": "nanhai-units-atlas-shiyou-v1.png",
-      "sha256": "c27e3c64a6b02f3dc2ec732b00b94ca09de156c9ab8a13fd197b6e054090d421",
+      "file": "nanhai-units-atlas-shiyou-v1.webp",
+      "sha256": "fb41e681a922db3adce7b2fcec194c8527fdefe9373ccdd0046e578e76363f8b",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
@@ -75,8 +75,8 @@
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
     },
     {
-      "file": "nanhai-faction-portraits-v2.png",
-      "sha256": "8305c3fd3506523922f24a6d3c4e9727a6f9caf29d24c630cef9a1be4ed48204",
+      "file": "nanhai-faction-portraits-v2.webp",
+      "sha256": "44907d74e0a9bced75ea8b4306f404f92caafdf3a10de9e3bb63aba8499ef6c6",
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "sourceRecord": "src/assets/ART-SOURCES.md"
@@ -152,8 +152,8 @@
       "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
     },
     {
-      "file": "nanhai-church-v1.png",
-      "sha256": "b648c29d3d90438b562587915180b9f02883bee565948c2e153eb2a0dd028c6f",
+      "file": "nanhai-church-v1.webp",
+      "sha256": "550cadc11c9c3308428f5cab5742a433b881142cfa482de83d182202a56e5565",
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "sourceRecord": "src/assets/ART-SOURCES.md"

@@ -116,10 +116,10 @@ function hideToast(t:number){if(t>toastUntil)document.getElementById('toast')!.c
 function costText(data:Record<Resource,number>){return (Object.keys(RESOURCE_NAMES) as Resource[]).filter(k=>data[k]>0).map(k=>`${RESOURCE_NAMES[k]} ${data[k]}`).join(' · ')||'免費'}
 const unitSpriteIndex:Record<string,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13,'aa-vehicle':4}
 const buildingSpriteCell:Record<string,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2],windfarm:[3,2]}
-const unitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.png',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.png',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.png',import.meta.url).href}
+const unitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const modernUnitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
 const buildingSheetUrl=new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href
-const churchImageUrl=new URL('../assets/nanhai-church-v1.png',import.meta.url).href
+const churchImageUrl=new URL('../assets/nanhai-church-v1.webp',import.meta.url).href
 const windfarmImageUrl=new URL('../assets/nanhai-windfarm-v1.webp',import.meta.url).href
 const buildingEraSheetUrls=[buildingSheetUrl,new URL('../assets/nanhai-building-atlas-industrial-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-modern-v1.webp',import.meta.url).href,new URL('../assets/nanhai-building-atlas-renewable-v1.webp',import.meta.url).href]
 const aaVehicleSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-aa-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-aa-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-aa-shiyou-v1.webp',import.meta.url).href}
@@ -147,7 +147,7 @@ const options=document.getElementById('faction-options')!
 nicknameInput.value=localStorage.getItem('nanhai-player-nickname')??''
 function playerNickname(){const value=nicknameInput.value.trim().replace(/[<>]/g,'').slice(0,16);return value||'玩家'}
 nicknameInput.addEventListener('input',()=>{nicknameInput.value=nicknameInput.value.slice(0,16);localStorage.setItem('nanhai-player-nickname',nicknameInput.value.trim())})
-const factionPortraitSheet=new URL('../assets/nanhai-faction-portraits-v2.png',import.meta.url).href
+const factionPortraitSheet=new URL('../assets/nanhai-faction-portraits-v2.webp',import.meta.url).href
 for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className=`faction-choice ${id}`;b.dataset.faction=id;b.innerHTML=`<span class="faction-portrait" style="--faction:${f.color}"><img class="portrait-sheet ${id}" src="${factionPortraitSheet}" alt="${f.name}角色插畫"></span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
 function selectFaction(id:Faction){chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id));if(online&&!started){localReady=false;if(network.authoritative||network.role==='guest')network.send({type:'hello',faction:chosen,nickname:playerNickname()});else if(network.role==='host')broadcastPeerLobby();renderLobbyControls()}}

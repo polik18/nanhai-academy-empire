@@ -6,7 +6,7 @@ import { BUILDING_ATLAS_CELLS, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_H
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
-const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.png',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.png',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.png',import.meta.url).href}
+const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const AA_VEHICLE_URL:Record<Faction,string>=Object.fromEntries(Object.entries(DEDICATED_UNIT_ART['aa-vehicle']).map(([faction,asset])=>[faction,new URL(`../assets/${asset}`,import.meta.url).href])) as Record<Faction,string>
 const MODERN_UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
 

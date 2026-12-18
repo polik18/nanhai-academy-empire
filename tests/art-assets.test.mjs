@@ -74,17 +74,24 @@ test('工業、現代與再生時代住宅使用各自的透明原創插畫',()=
 })
 
 test('新的勢力立繪有透明通道及可追溯原創提示記錄',()=>{
-  const name='nanhai-faction-portraits-v2.png',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
-  assert.equal(bytes[25],6,'portrait sheet must retain RGBA transparency')
+  const name='nanhai-faction-portraits-v2.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes.toString('ascii',12,16),'VP8L','lossless portrait sheet must use WebP lossless encoding')
+  assert.ok((bytes[24]&0x10)!==0,'portrait sheet must retain RGBA transparency')
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'active portrait sheet must have a matching source prompt and SHA-256 provenance entry')
 })
 
 test('教堂使用透明專屬插畫並記錄生成來源',()=>{
-  const name='nanhai-church-v1.png',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
-  assert.equal(bytes[25],6,'church sprite must retain RGBA transparency')
+  const name='nanhai-church-v1.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes.toString('ascii',12,16),'VP8L','lossless church sprite must use WebP lossless encoding')
+  assert.ok((bytes[24]&0x10)!==0,'church sprite must retain RGBA transparency')
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'church art needs a traceable generation prompt and matching SHA-256')
+})
+
+test('cold-start V2 art download stays within the 13.5 MiB budget',()=>{
+  const bytes=ACTIVE_GAME_ART_ASSETS.reduce((total,name)=>total+statSync(`${assetRoot}${name}`).size,0)
+  assert.ok(bytes<=13.5*1024*1024,`active art is ${(bytes/1024/1024).toFixed(2)} MiB; budget is 13.5 MiB`)
 })
 
 test('古代風力發電站使用透明專屬插畫並記錄生成來源',()=>{
