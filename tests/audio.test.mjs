@@ -10,6 +10,7 @@ test('music playback is requested synchronously with the first user gesture on s
   class SuspendedAudioContext {
     state='suspended';currentTime=0;sampleRate=8000;destination={}
     createGain(){const node={gain:{value:0},connect(){}};gains.push(node.gain);return node}
+    createDynamicsCompressor(){return{threshold:{value:0},knee:{value:0},ratio:{value:0},attack:{value:0},release:{value:0},connect(){}}}
     resume(){order.push('resume');return new Promise(resolve=>{resumeContext=()=>{this.state='running';order.push('resumed');resolve()}})}
     decodeAudioData(){return Promise.resolve({})}
   }
@@ -28,9 +29,9 @@ test('music playback is requested synchronously with the first user gesture on s
     assert.deepEqual(order,['resume','play'],'the music play request must happen before awaiting the suspended context resume')
     resumeContext()
     await unlock
-    assert.ok(Math.abs(gains[0].value-.9*.95)<1e-9,'default battle effects should be louder than the reduced background music')
+    assert.ok(Math.abs(gains[0].value-1.2)<1e-9,'default battle effects should use the louder limited output')
     audio.setSfxVolume(.5)
-    assert.equal(gains[0].value,.45,'the SFX volume control should scale the clearer default output')
+    assert.equal(gains[0].value,.6,'the SFX volume control should scale the clearer default output')
   }finally{
     globalThis.Audio=original.Audio
     globalThis.AudioContext=original.AudioContext
@@ -86,6 +87,7 @@ test('music and battle audio can be enabled independently and their preferences 
   class RunningAudioContext {
     state='running';currentTime=0;sampleRate=8000;destination={}
     createGain(){const node={gain:{value:0},connect(){}};gains.push(node.gain);return node}
+    createDynamicsCompressor(){return{threshold:{value:0},knee:{value:0},ratio:{value:0},attack:{value:0},release:{value:0},connect(){}}}
     resume(){return Promise.resolve()}
     decodeAudioData(){return Promise.resolve({})}
   }
@@ -103,16 +105,16 @@ test('music and battle audio can be enabled independently and their preferences 
     const audio=new GameAudio()
     await audio.unlock()
     assert.deepEqual(audio.enabled,{music:true,sfx:true})
-    assert.equal(gains[0].value,.9*.95)
-    assert.equal(gains[1].value,.30)
+    assert.equal(gains[0].value,1.2)
+    assert.equal(gains[1].value,.15)
     audio.setMusicEnabled(false)
     assert.equal(gains[1].value,0)
     assert.equal(audio.musicElement.volume,0)
-    assert.equal(gains[0].value,.9*.95,'muting music must not mute battle effects')
+    assert.equal(gains[0].value,1.2,'muting music must not mute battle effects')
     audio.setSfxEnabled(false)
     assert.equal(gains[0].value,0)
     audio.setMusicEnabled(true)
-    assert.equal(gains[1].value,.30)
+    assert.equal(gains[1].value,.15)
     assert.equal(gains[0].value,0,'enabling music must not re-enable battle effects')
     assert.deepEqual(new GameAudio().enabled,{music:true,sfx:false})
   }finally{
@@ -124,14 +126,14 @@ test('music and battle audio can be enabled independently and their preferences 
   }
 })
 
-test('existing players with untouched legacy defaults receive the clearer mix while custom volumes stay unchanged',()=>{
+test('existing players with untouched older defaults receive the clearer mix while custom volumes stay unchanged',()=>{
   const original=globalThis.localStorage,values=new Map([['nanhai-v2-music-volume','0.46'],['nanhai-v2-sfx-volume','0.82']])
   globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
   try{
     const audio=new GameAudio()
-    assert.deepEqual(audio.volumes,{music:.30,sfx:.95})
-    assert.equal(values.get('nanhai-v2-music-volume'),'0.3')
-    assert.equal(values.get('nanhai-v2-sfx-volume'),'0.95')
+    assert.deepEqual(audio.volumes,{music:.15,sfx:1})
+    assert.equal(values.get('nanhai-v2-music-volume'),'0.15')
+    assert.equal(values.get('nanhai-v2-sfx-volume'),'1')
     values.set('nanhai-v2-music-volume','0.55');values.set('nanhai-v2-sfx-volume','0.73')
     assert.deepEqual(new GameAudio().volumes,{music:.55,sfx:.73},'explicitly adjusted player values must be preserved')
   }finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original}
