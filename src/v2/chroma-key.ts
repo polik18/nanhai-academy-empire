@@ -1,4 +1,4 @@
-/** Remove magenta chroma pixels only when connected to the image edge. */
+/** Remove magenta and antialiased magenta spill only when connected to the image edge. */
 export function removeMagentaBackdrop(pixels: Uint8ClampedArray, width: number, height: number) {
   if (pixels.length !== width * height * 4) throw new Error('RGBA buffer dimensions do not match')
   const seen = new Uint8Array(width * height)
@@ -6,7 +6,7 @@ export function removeMagentaBackdrop(pixels: Uint8ClampedArray, width: number, 
   let head = 0, tail = 0
   const isBackdrop = (index: number) => {
     const offset = index * 4, r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2]
-    return r > 130 && b > 130 && g < 140 && Math.abs(r - b) < 110 && Math.min(r, b) - g > 30
+    return r > 130 && b > 130 && g < 190 && Math.abs(r - b) < 80 && Math.min(r, b) - g > 25
   }
   const add = (index: number) => {
     if (seen[index] || !isBackdrop(index)) return

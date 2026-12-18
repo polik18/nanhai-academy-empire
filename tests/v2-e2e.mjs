@@ -38,6 +38,8 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   const buildingAtlasResponse = await buildingAtlasResponsePromise
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
+  const buildingAtlasAlpha=await page.evaluate(async()=>{const image=new Image();image.src='/src/assets/nanhai-building-atlas-v3.png';await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null;context.drawImage(image,0,0);const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;return{corners:[pixels[3],pixels[(canvas.width-1)*4+3],pixels[((canvas.height-1)*canvas.width)*4+3],pixels[(canvas.height*canvas.width-1)*4+3]],gutter:pixels[(Math.floor(canvas.height/2)*canvas.width+Math.floor(canvas.width/2))*4+3]}})
+  assert.ok(buildingAtlasAlpha&&buildingAtlasAlpha.corners.every(alpha=>alpha===0)&&buildingAtlasAlpha.gutter===0,'legacy building atlas must have a static transparent matte before entering the browser')
   const decodedArt = await page.evaluate(async assets => {
     const result = []
     for (const name of assets) {

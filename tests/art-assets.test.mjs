@@ -33,6 +33,11 @@ test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔
   }
 })
 
+test('主建築圖集已使用透明素材，不在瀏覽器載入時執行像素去背',()=>{
+  const renderer=readFileSync(new URL('../src/v2/render.ts',import.meta.url),'utf8')
+  assert.doesNotMatch(renderer,/removeMagentaBackdrop|getImageData\(0,0,canvas\.width,canvas\.height\)/,'renderer should draw the cleaned atlas directly instead of scanning its full pixel buffer')
+})
+
 test('所有啟用美術都有逐檔 SHA-256 與誠實標示的來源狀態', () => {
   const provenance = JSON.parse(readFileSync(`${assetRoot}ART-PROVENANCE.json`, 'utf8'))
   const sourceNotes = readFileSync(`${assetRoot}ART-SOURCES.md`, 'utf8')
