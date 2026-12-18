@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { getP2PNetworkProfile } from './p2p-network-profiles.mjs'
 
 const code = String(process.argv[2] || process.env.ROOM_CODE || '').trim().toUpperCase()
 assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'room code must be a six-character P2P room')
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+const impairmentProfile = getP2PNetworkProfile(networkProfile)
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
-assert.ok(['normal', 'lossy', 'udp-blocked'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal, lossy, or udp-blocked')
 assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 120, 'P2P_SOAK_MINUTES must be an integer from 0 to 120')
-if (networkProfile === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
+if (impairmentProfile.kind === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   headless: true,
@@ -63,13 +64,13 @@ try {
   })
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' })
   await page.locator('#intro h1').waitFor()
-  if (networkProfile === 'lossy') {
+  if (impairmentProfile.kind === 'netem') {
     const routes = execFileSync('ip', ['route', 'show', 'default'], { encoding: 'utf8' })
     netemDevice = routes.match(/\bdev\s+(\S+)/)?.[1] || null
     assert.ok(netemDevice, 'cannot identify the GitHub runner interface for packet-loss testing')
-    execFileSync('sudo', ['tc', 'qdisc', 'replace', 'dev', netemDevice, 'root', 'netem', 'delay', '80ms', '20ms', 'loss', '2%'])
-    console.log(`P2P impairment enabled on guest egress (${netemDevice}): 80 ms ±20 ms delay, 2% packet loss`)
-  } else if (networkProfile === 'udp-blocked') {
+    execFileSync('sudo', ['tc', 'qdisc', 'replace', 'dev', netemDevice, 'root', 'netem', 'delay', `${impairmentProfile.delayMs}ms`, `${impairmentProfile.jitterMs}ms`, 'loss', `${impairmentProfile.lossPercent}%`])
+    console.log(`P2P impairment enabled on guest egress (${netemDevice}): ${impairmentProfile.delayMs} ms ±${impairmentProfile.jitterMs} ms delay, ${impairmentProfile.lossPercent}% packet loss`)
+  } else if (impairmentProfile.kind === 'udp-blocked') {
     const routes = execFileSync('ip', ['route', 'show', 'default'], { encoding: 'utf8' })
     udpBlockedDevice = routes.match(/\bdev\s+(\S+)/)?.[1] || null
     assert.ok(udpBlockedDevice, 'cannot identify the GitHub runner interface for UDP restriction testing')

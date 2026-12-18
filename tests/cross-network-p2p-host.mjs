@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { getP2PNetworkProfile } from './p2p-network-profiles.mjs'
 
 const repository = 'polik18/nanhai-academy-empire'
 const workflow = 'cross-network-p2p.yml'
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
+const impairmentProfile = getP2PNetworkProfile(networkProfile)
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
-assert.ok(['normal', 'lossy', 'udp-blocked'].includes(networkProfile), 'P2P_NETWORK_PROFILE must be normal, lossy, or udp-blocked')
 assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 120, 'P2P_SOAK_MINUTES must be an integer from 0 to 120')
-if (networkProfile === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
+if (impairmentProfile.kind === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
