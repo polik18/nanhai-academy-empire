@@ -36,8 +36,8 @@ async function joinRoomFromUi(page, code) {
 }
 async function leaveMatchForMenu(page) {
   page.once('dialog', dialog => dialog.accept())
-  await page.locator('#menu-button').click()
-  await page.locator('#leave-match').click()
+  if(await page.locator('#battle-gate').isVisible())await page.locator('#battle-leave').click()
+  else{await page.locator('#menu-button').click();await page.locator('#leave-match').click()}
   await page.locator('#intro').waitFor({ state: 'visible' })
 }
 
@@ -184,6 +184,7 @@ try {
   await waitFor(eightPages[0],()=>{const button=document.querySelector('#start-online');return button&&!button.disabled},'eight-seat host should start after all humans are ready')
   await eightPages[0].locator('#start-online').click()
   await Promise.all(eightPages.map(page=>page.locator('#top-hud').waitFor({state:'visible'})))
+  await Promise.all(eightPages.map(page=>page.locator('#battle-gate').waitFor({state:'hidden',timeout:30_000})))
   assert.equal(await eightPages[7].locator('#world').getAttribute('data-player-name'),'南海玩家8','nickname should remain attached to the guest seat after checkpoint sync')
   await Promise.all(eightPages.map(async(page,index)=>{
     try { await page.locator('#battle-info').filter({hasText:'我方 24'}).waitFor({timeout:30_000}) }
