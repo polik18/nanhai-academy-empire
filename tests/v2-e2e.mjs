@@ -259,6 +259,7 @@ try {
   assert.equal(await page.locator('#command-grid button').filter({ hasText: '鐵壁衛隊' }).count(), 0, 'only the selected faction should see its exclusive doctrine')
   assert.equal(await page.locator('#command-grid button').filter({ hasText: '潮翼偵察' }).count(), 0, 'other faction doctrines should stay hidden')
   await page.locator('[data-tab="build"]').click()
+  assert.equal(await page.evaluate(()=>window.__gameDebug?.centerOn('hq',0)),true,'reset the camera after pan coverage before using the fixed construction coordinates')
   await page.mouse.click(532, 389)
   await page.locator('#selection-name').filter({ hasText: '拓荒者' }).waitFor()
   const quarryCard=page.locator('#command-grid button').filter({hasText:'石礦'})

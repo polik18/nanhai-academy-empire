@@ -44,7 +44,7 @@ document.addEventListener('pointerdown',unlockAudioFromGesture,true)
 document.addEventListener('keydown',unlockAudioFromGesture,true)
 function feedbackAtDestination(x:number,y:number,mode:string){const markerMode=mode==='attack-move'?'attack-move':mode==='patrol'?'patrol':mode==='rally'?'rally':'move';renderer.commandMarker(x,y,markerMode);audio.commandFeedback(markerMode)}
 let game:RTSGame|null=null
-if(import.meta.env.DEV)(window as Window&{__gameDebug?:{screenPointFor:(type:BuildingType,team:Team)=>Point|null}}).__gameDebug={screenPointFor:(type,team)=>{const building=game?.buildings.find(value=>value.type===type&&value.team===team);return building?{x:(building.x-renderer.camera.x)*renderer.camera.zoom,y:(building.y-renderer.camera.y)*renderer.camera.zoom}:null}}
+if(import.meta.env.DEV)(window as Window&{__gameDebug?:{screenPointFor:(type:BuildingType,team:Team)=>Point|null;centerOn:(type:BuildingType,team:Team)=>boolean}}).__gameDebug={screenPointFor:(type,team)=>{const building=game?.buildings.find(value=>value.type===type&&value.team===team);return building?{x:(building.x-renderer.camera.x)*renderer.camera.zoom,y:(building.y-renderer.camera.y)*renderer.camera.zoom}:null},centerOn:(type,team)=>{const building=game?.buildings.find(value=>value.type===type&&value.team===team);if(!building)return false;renderer.center(building.x,building.y);return true}}
 let authorityCheckpoint:GameCheckpoint|null=null
 const peerCheckpoints=new Map<string,GameCheckpoint>()
 const peerSnapshotCounts=new Map<string,number>()
