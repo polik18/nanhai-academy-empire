@@ -38,8 +38,49 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   const buildingAtlasResponse = await buildingAtlasResponsePromise
   assert.equal(buildingAtlasResponse.status(), 200, 'building artwork atlas should load')
-  const buildingAtlasAlpha=await page.evaluate(async()=>{const image=new Image();image.src='/src/assets/nanhai-building-atlas-v3.png';await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null;context.drawImage(image,0,0);const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;return{corners:[pixels[3],pixels[(canvas.width-1)*4+3],pixels[((canvas.height-1)*canvas.width)*4+3],pixels[(canvas.height*canvas.width-1)*4+3]],gutter:pixels[(Math.floor(canvas.height/2)*canvas.width+Math.floor(canvas.width/2))*4+3]}})
-  assert.ok(buildingAtlasAlpha&&buildingAtlasAlpha.corners.every(alpha=>alpha===0)&&buildingAtlasAlpha.gutter===0,'legacy building atlas must have a static transparent matte before entering the browser')
+  const buildingAtlasAlpha = await page.evaluate(async () => {
+    const image = new Image()
+    image.src = '/src/assets/nanhai-building-atlas-v3.webp'
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return null
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const alphaAt = (x, y) => pixels[(y * canvas.width + x) * 4 + 3]
+    const cellWidth = canvas.width / 4
+    const cellHeight = canvas.height / 3
+    const cellCoverage = []
+    for (let row = 0; row < 3; row++) {
+      for (let column = 0; column < 4; column++) {
+        let count = 0
+        for (let y = Math.floor(row * cellHeight); y < Math.floor((row + 1) * cellHeight); y++) {
+          for (let x = Math.floor(column * cellWidth); x < Math.floor((column + 1) * cellWidth); x++) {
+            if (alphaAt(x, y) > 8) count++
+          }
+        }
+        cellCoverage.push(count)
+      }
+    }
+    let clearGutters = true
+    for (let column = 1; column < 4; column++) {
+      const x = Math.floor(column * cellWidth)
+      for (let y = 0; y < canvas.height; y++) if (alphaAt(x, y) > 8) clearGutters = false
+    }
+    for (let row = 1; row < 3; row++) {
+      const y = Math.floor(row * cellHeight)
+      for (let x = 0; x < canvas.width; x++) if (alphaAt(x, y) > 8) clearGutters = false
+    }
+    return {
+      corners: [alphaAt(0, 0), alphaAt(canvas.width - 1, 0), alphaAt(0, canvas.height - 1), alphaAt(canvas.width - 1, canvas.height - 1)],
+      rowGutter: alphaAt(Math.floor(canvas.width / 8), Math.floor(canvas.height / 3)),
+      cellCoverage,
+      clearGutters
+    }
+  })
+  assert.ok(buildingAtlasAlpha && buildingAtlasAlpha.corners.every(alpha => alpha <= 1) && buildingAtlasAlpha.rowGutter <= 1 && buildingAtlasAlpha.cellCoverage.length === 12 && buildingAtlasAlpha.cellCoverage.every(count => count > 1000) && buildingAtlasAlpha.clearGutters, `building atlas must contain twelve separate painted cells with transparent margins and clean grid gutters: ${JSON.stringify(buildingAtlasAlpha)}`)
   const decodedArt = await page.evaluate(async assets => {
     const result = []
     for (const name of assets) {

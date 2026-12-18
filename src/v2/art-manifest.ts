@@ -2,7 +2,7 @@ import type { BuildingType, Faction, UnitType } from './sim'
 
 /** Artwork used by the public V2 renderer. Tests decode every file in this list. */
 export const ACTIVE_GAME_ART_ASSETS = [
-  'nanhai-building-atlas-v3.png',
+  'nanhai-building-atlas-v3.webp',
   'nanhai-building-atlas-industrial-v1.webp',
   'nanhai-building-atlas-modern-v1.webp',
   'nanhai-building-atlas-renewable-v1.webp',
@@ -89,7 +89,7 @@ export const DEDICATED_BUILDING_ART = {
 
 /** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
 export const ACTIVE_GAME_ART_URLS = [
-  new URL('../assets/nanhai-building-atlas-v3.png', import.meta.url).href,
+  new URL('../assets/nanhai-building-atlas-v3.webp', import.meta.url).href,
   new URL('../assets/nanhai-building-atlas-industrial-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-building-atlas-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-building-atlas-renewable-v1.webp', import.meta.url).href,

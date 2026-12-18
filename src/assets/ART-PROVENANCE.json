@@ -4,11 +4,12 @@
   "updated": "2026-12-18",
   "assets": [
     {
-      "file": "nanhai-building-atlas-v3.png",
-      "sha256": "81a8631334aad7f5c45044595b11ee432a4ea74181994d203192b203321c14b3",
-      "sourceStatus": "unverified-origin",
-      "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required."
+      "file": "nanhai-building-atlas-v3.webp",
+      "sha256": "e3b73b36809390ec1122f45c87b76ad583f802a0da96dfacde695810ee635f72",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation; no external image input was used. Human visual review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
       "file": "nanhai-building-atlas-industrial-v1.webp",
