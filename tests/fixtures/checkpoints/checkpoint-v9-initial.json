@@ -1,0 +1,521 @@
+{
+  "version": 9,
+  "hash": "0c74c390",
+  "state": {
+    "factions": [
+      "jianguo",
+      "guoyu"
+    ],
+    "playerNames": [
+      "玩家",
+      "玩家 2"
+    ],
+    "alliances": [
+      0,
+      1
+    ],
+    "mapId": "strait",
+    "technologies": [
+      [],
+      []
+    ],
+    "researchQueue": [
+      null,
+      null
+    ],
+    "eraQueue": [
+      null,
+      null
+    ],
+    "era": [
+      0,
+      0
+    ],
+    "wallets": [
+      {
+        "food": 420,
+        "wood": 480,
+        "stone": 240,
+        "metal": 220,
+        "fuel": 0
+      },
+      {
+        "food": 420,
+        "wood": 480,
+        "stone": 240,
+        "metal": 220,
+        "fuel": 0
+      }
+    ],
+    "units": [
+      {
+        "id": 4,
+        "type": "worker",
+        "team": 0,
+        "x": 436,
+        "y": 971.9999999999999,
+        "hp": 71.5,
+        "maxHp": 71.5,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 5,
+        "type": "worker",
+        "team": 0,
+        "x": 463,
+        "y": 989.9999999999999,
+        "hp": 71.5,
+        "maxHp": 71.5,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 6,
+        "type": "worker",
+        "team": 0,
+        "x": 490,
+        "y": 1007.9999999999999,
+        "hp": 71.5,
+        "maxHp": 71.5,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 7,
+        "type": "worker",
+        "team": 0,
+        "x": 517,
+        "y": 1026,
+        "hp": 71.5,
+        "maxHp": 71.5,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 8,
+        "type": "infantry",
+        "team": 0,
+        "x": 586,
+        "y": 981.9999999999999,
+        "hp": 126.50000000000001,
+        "maxHp": 126.50000000000001,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 9,
+        "type": "archer",
+        "team": 0,
+        "x": 576,
+        "y": 1027,
+        "hp": 82.5,
+        "maxHp": 82.5,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 13,
+        "type": "worker",
+        "team": 1,
+        "x": 2644,
+        "y": 971.9999999999999,
+        "hp": 65,
+        "maxHp": 65,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 14,
+        "type": "worker",
+        "team": 1,
+        "x": 2617,
+        "y": 989.9999999999999,
+        "hp": 65,
+        "maxHp": 65,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 15,
+        "type": "worker",
+        "team": 1,
+        "x": 2590,
+        "y": 1007.9999999999999,
+        "hp": 65,
+        "maxHp": 65,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 16,
+        "type": "worker",
+        "team": 1,
+        "x": 2563,
+        "y": 1026,
+        "hp": 65,
+        "maxHp": 65,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 17,
+        "type": "infantry",
+        "team": 1,
+        "x": 2494,
+        "y": 981.9999999999999,
+        "hp": 115,
+        "maxHp": 115,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      },
+      {
+        "id": 18,
+        "type": "archer",
+        "team": 1,
+        "x": 2504,
+        "y": 1027,
+        "hp": 75,
+        "maxHp": 75,
+        "target": null,
+        "targetId": null,
+        "harvestId": null,
+        "attackTimer": 0,
+        "carrying": 0,
+        "carryResource": null,
+        "embarkedOn": null,
+        "boardTargetId": null,
+        "behavior": "attack",
+        "attackMove": false
+      }
+    ],
+    "buildings": [
+      {
+        "id": 1,
+        "type": "hq",
+        "team": 0,
+        "x": 371,
+        "y": 1021.9999999999999,
+        "hp": 1320,
+        "maxHp": 1320,
+        "progress": 1,
+        "queue": []
+      },
+      {
+        "id": 2,
+        "type": "barracks",
+        "team": 0,
+        "x": 536,
+        "y": 906.9999999999999,
+        "hp": 473.00000000000006,
+        "maxHp": 473.00000000000006,
+        "progress": 1,
+        "queue": []
+      },
+      {
+        "id": 3,
+        "type": "range",
+        "team": 0,
+        "x": 526,
+        "y": 1127,
+        "hp": 385.00000000000006,
+        "maxHp": 385.00000000000006,
+        "progress": 1,
+        "queue": []
+      },
+      {
+        "id": 10,
+        "type": "hq",
+        "team": 1,
+        "x": 2709,
+        "y": 1021.9999999999999,
+        "hp": 1200,
+        "maxHp": 1200,
+        "progress": 1,
+        "queue": []
+      },
+      {
+        "id": 11,
+        "type": "barracks",
+        "team": 1,
+        "x": 2544,
+        "y": 906.9999999999999,
+        "hp": 430,
+        "maxHp": 430,
+        "progress": 1,
+        "queue": []
+      },
+      {
+        "id": 12,
+        "type": "range",
+        "team": 1,
+        "x": 2554,
+        "y": 1127,
+        "hp": 350,
+        "maxHp": 350,
+        "progress": 1,
+        "queue": []
+      }
+    ],
+    "nodes": [
+      {
+        "id": 19,
+        "type": "food",
+        "x": 503.99999999999994,
+        "y": 616,
+        "amount": 850,
+        "maxAmount": 850
+      },
+      {
+        "id": 20,
+        "type": "food",
+        "x": 1204,
+        "y": 937.9999999999999,
+        "amount": 800,
+        "maxAmount": 800
+      },
+      {
+        "id": 21,
+        "type": "food",
+        "x": 1875.9999999999998,
+        "y": 937.9999999999999,
+        "amount": 800,
+        "maxAmount": 800
+      },
+      {
+        "id": 22,
+        "type": "food",
+        "x": 2576,
+        "y": 616,
+        "amount": 850,
+        "maxAmount": 850
+      },
+      {
+        "id": 23,
+        "type": "food",
+        "x": 1540,
+        "y": 560,
+        "amount": 700,
+        "maxAmount": 700
+      },
+      {
+        "id": 24,
+        "type": "wood",
+        "x": 658,
+        "y": 448,
+        "amount": 1100,
+        "maxAmount": 1100,
+        "regrowthRate": 2.5
+      },
+      {
+        "id": 25,
+        "type": "wood",
+        "x": 1078,
+        "y": 1232,
+        "amount": 1000,
+        "maxAmount": 1000,
+        "regrowthRate": 2.5
+      },
+      {
+        "id": 26,
+        "type": "wood",
+        "x": 2001.9999999999998,
+        "y": 1232,
+        "amount": 1000,
+        "maxAmount": 1000,
+        "regrowthRate": 2.5
+      },
+      {
+        "id": 27,
+        "type": "wood",
+        "x": 2422,
+        "y": 448,
+        "amount": 1100,
+        "maxAmount": 1100,
+        "regrowthRate": 2.5
+      },
+      {
+        "id": 28,
+        "type": "wood",
+        "x": 1540,
+        "y": 1120,
+        "amount": 900,
+        "maxAmount": 900,
+        "regrowthRate": 2.5
+      },
+      {
+        "id": 29,
+        "type": "stone",
+        "x": 882,
+        "y": 728,
+        "amount": 900,
+        "maxAmount": 900
+      },
+      {
+        "id": 30,
+        "type": "stone",
+        "x": 2198,
+        "y": 728,
+        "amount": 900,
+        "maxAmount": 900
+      },
+      {
+        "id": 31,
+        "type": "stone",
+        "x": 1540,
+        "y": 868,
+        "amount": 1000,
+        "maxAmount": 1000
+      },
+      {
+        "id": 32,
+        "type": "metal",
+        "x": 979.9999999999999,
+        "y": 350,
+        "amount": 900,
+        "maxAmount": 900
+      },
+      {
+        "id": 33,
+        "type": "metal",
+        "x": 2100,
+        "y": 350,
+        "amount": 900,
+        "maxAmount": 900
+      },
+      {
+        "id": 34,
+        "type": "metal",
+        "x": 1540,
+        "y": 1330,
+        "amount": 1000,
+        "maxAmount": 1000
+      },
+      {
+        "id": 35,
+        "type": "fuel",
+        "x": 882,
+        "y": 1316,
+        "amount": 800,
+        "maxAmount": 800
+      },
+      {
+        "id": 36,
+        "type": "fuel",
+        "x": 2198,
+        "y": 1316,
+        "amount": 800,
+        "maxAmount": 800
+      },
+      {
+        "id": 37,
+        "type": "fuel",
+        "x": 1540,
+        "y": 1267,
+        "amount": 750,
+        "maxAmount": 750
+      }
+    ],
+    "effects": [],
+    "projectiles": [],
+    "events": [],
+    "selected": [],
+    "tick": 0,
+    "time": 0,
+    "winner": null,
+    "id": 38,
+    "aiClock": 0,
+    "aiEnabled": false,
+    "aiTeams": [],
+    "warnings": [],
+    "aiDifficulty": "easy"
+  }
+}

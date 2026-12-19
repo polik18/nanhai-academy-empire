@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, checkpointTransfer, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
@@ -1095,6 +1096,23 @@ test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
     assert.equal(restored.restoreCheckpoint(invalid),false,'即使雜湊正確，結構損壞的快照也必須拒絕')
     assert.equal(restored.stateHash(),before,'拒絕損壞快照不得部分覆寫現有戰局')
   }
+})
+
+test('支援格式 fixture 固定 checkpoint v9 與 replay v1，拒絕不支援版本', async () => {
+  const checkpoint=JSON.parse(await readFile(new URL('./fixtures/checkpoints/checkpoint-v9-initial.json',import.meta.url),'utf8'))
+  const restored=new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(checkpoint),true)
+  assert.equal(restored.stateHash(),checkpoint.hash)
+  assert.equal(restored.restoreCheckpoint({...checkpoint,version:8}),false,'checkpoint v8 沒有相容讀取器，必須明確拒絕')
+  assert.equal(restored.restoreCheckpoint({...checkpoint,state:undefined}),false,'缺少快照內容必須拒絕')
+
+  const replayData=JSON.parse(await readFile(new URL('./fixtures/checkpoints/replay-v1-training.json',import.meta.url),'utf8'))
+  const replay=loadReplay(replayData)
+  assert.ok(replay,'固定 replay v1 應可載入')
+  assert.equal(replay.seekReplay(replay.replayEndTick),true)
+  assert.equal(replay.replayVerified,true,'固定 replay v1 應重播到相同結尾 hash')
+  assert.equal(loadReplay({...replayData,version:2}),null,'replay v2 未支援時必須明確拒絕')
+  assert.equal(loadReplay({...replayData,actions:[{kind:'train',unit:'infantry',team:0,tick:replayData.endTick+1}]}),null,'超出重播範圍的命令必須拒絕')
 })
 
 test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {

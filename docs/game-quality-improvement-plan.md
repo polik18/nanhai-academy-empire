@@ -1,5 +1,10 @@
 # 南海爭霸 V2 全專案品質改善計畫
 
+## v1.6 執行狀態（2026-12-19）
+
+- 已為現行支援的 checkpoint v9 與 replay v1 建立固定 fixture：`tests/fixtures/checkpoints/checkpoint-v9-initial.json`、`replay-v1-training.json`。回歸驗證兩者可還原／播放到相同 hash；checkpoint v8、replay v2、缺少快照及超出重播 tick 的命令均明確拒絕。
+- 目前不宣稱支援舊於 v9 的 checkpoint 或 v1 的 replay。完整壞檔矩陣仍待涵蓋截斷檔、錯型別、缺欄位、重複 ID、非法關聯、上限與混合舊資料；現有 fixture 只是現行格式的相容基線。
+
 ## v1.5 執行狀態（2026-12-19）
 
 - checkpoint 驗證補齊已知物件陣列：建物佇列、資源節點、特效、投射物、戰鬥事件、AI 難度／隊伍與警報欄位；非法內容即使重新計算成匹配 hash 仍會拒絕，現有戰局維持原樣。重播匯入改用自有列舉鍵檢查，拒絕 `constructor` 等原型屬性作兵種、建築及科技名稱。
