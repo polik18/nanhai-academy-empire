@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, WORLD, MAPS } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, checkpointTransfer, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
@@ -1015,14 +1015,43 @@ test('雙方主城同時殲滅判平手並透過 checkpoint／差量同步',()=>
   assert.equal(g.draw,true)
   assert.equal(g.winner,null)
   assert.equal(g.didWin(0),false)
-  const final=g.checkpoint(),delta=diffCheckpoint(first,final)
-  assert.deepEqual(applyCheckpointDelta(first,delta),final)
+  const final=g.checkpoint(),transfer=checkpointTransfer(first,final)
+  assert.equal(transfer?.kind,'full','新增終局欄位時應傳完整快照')
+  assert.deepEqual(transfer.state,final)
   const restored=new RTSGame('jianguo','guoyu',false)
   assert.equal(restored.restoreCheckpoint(final),true)
   assert.equal(restored.draw,true)
   const tick=restored.tick
   restored.update(.05)
   assert.equal(restored.tick,tick,'平手結束後模擬必須停止')
+})
+
+test('快照差量遇到欄位移除或頂層可選欄位變化會安全退回完整快照',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  const infantry=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
+  game.command(650,650,0,[infantry.id],'patrol')
+  const patrol=game.checkpoint()
+  game.command(700,700,0,[infantry.id],'move')
+  const moved=game.checkpoint(),transfer=checkpointTransfer(patrol,moved)
+  assert.equal(transfer?.kind,'delta','刪除巡邏欄位時，以完整單位 upsert 表達差量')
+  assert.deepEqual(applyCheckpointDelta(patrol,transfer.delta),moved)
+
+  const hq=game.buildings.find(building=>building.team===0&&building.type==='hq')
+  const bomber=game.spawnUnit(1,'bomber',hq.x+80,hq.y)
+  game.update(.05);game.drainEvents()
+  const underRaid=game.checkpointFor(0)
+  assert.deepEqual(underRaid.state.airRaidTeams,[0])
+  const startRaid=checkpointTransfer(patrol,underRaid)
+  assert.equal(startRaid?.kind,'full','新增頂層空襲欄位時須回退完整席位快照')
+  assert.deepEqual(startRaid.state,underRaid)
+
+  game.units=game.units.filter(unit=>unit.id!==bomber.id)
+  for(let tick=0;tick<101;tick++){game.update(.05);game.drainEvents()}
+  const clear=game.checkpointFor(0)
+  assert.equal(clear.state.airRaidTeams,undefined)
+  const endRaid=checkpointTransfer(underRaid,clear)
+  assert.equal(endRaid?.kind,'full','刪除頂層空襲欄位時須回退完整席位快照')
+  assert.deepEqual(endRaid.state,clear)
 })
 
 test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {

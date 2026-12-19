@@ -234,9 +234,15 @@ export type GameCheckpointDelta = {
   fields: Record<string, unknown>
   entities: Partial<Record<'units' | 'buildings' | 'nodes', { remove: number[]; upsert: Array<{ id: number; full: boolean; values: Record<string, unknown> }> }>>
 }
+export type GameCheckpointTransfer =
+  | { kind: 'full'; state: GameCheckpoint }
+  | { kind: 'delta'; delta: GameCheckpointDelta }
 const ENTITY_KEYS = ['units', 'buildings', 'nodes'] as const
 export function diffCheckpoint(previous: GameCheckpoint, next: GameCheckpoint): GameCheckpointDelta | null {
   if (previous.version !== 9 || next.version !== 9) return null
+  const previousFields = Object.keys(previous.state).filter(key => !(ENTITY_KEYS as readonly string[]).includes(key)).sort()
+  const nextFields = Object.keys(next.state).filter(key => !(ENTITY_KEYS as readonly string[]).includes(key)).sort()
+  if (stableStringify(previousFields) !== stableStringify(nextFields)) return null
   const fields: Record<string, unknown> = {}
   for (const key of Object.keys(next.state) as Array<keyof GameSnapshot>) {
     if ((ENTITY_KEYS as readonly string[]).includes(key)) continue
@@ -251,6 +257,10 @@ export function diffCheckpoint(previous: GameCheckpoint, next: GameCheckpoint): 
     for (const [id, entity] of newEntities) {
       const old = oldEntities.get(id)
       if (!old) { upsert.push({ id, full: true, values: structuredClone(entity) as unknown as Record<string, unknown> }); continue }
+      if (Object.keys(old).some(field => !Object.prototype.hasOwnProperty.call(entity, field))) {
+        upsert.push({ id, full: true, values: structuredClone(entity) as unknown as Record<string, unknown> })
+        continue
+      }
       const values: Record<string, unknown> = {}
       for (const field of Object.keys(entity) as Array<keyof typeof entity>)
         if (stableStringify(old[field]) !== stableStringify(entity[field])) values[field] = structuredClone(entity[field])
@@ -259,7 +269,14 @@ export function diffCheckpoint(previous: GameCheckpoint, next: GameCheckpoint): 
     if (remove.length || upsert.length) entities[key] = { remove, upsert }
   }
   if (!Object.keys(fields).length && !Object.keys(entities).length && previous.hash === next.hash) return null
-  return { version: 9, baseHash: previous.hash, hash: next.hash, fields, entities }
+  const delta = { version: 9 as const, baseHash: previous.hash, hash: next.hash, fields, entities }
+  return applyCheckpointDelta(previous, delta) ? delta : null
+}
+export function checkpointTransfer(previous: GameCheckpoint | undefined, next: GameCheckpoint, forceFull = false): GameCheckpointTransfer | null {
+  if (forceFull || !previous) return { kind: 'full', state: next }
+  if (previous.hash === next.hash) return null
+  const delta = diffCheckpoint(previous, next)
+  return delta ? { kind: 'delta', delta } : { kind: 'full', state: next }
 }
 export function applyCheckpointDelta(previous: GameCheckpoint, input: unknown): GameCheckpoint | null {
   if (!input || typeof input !== 'object') return null
