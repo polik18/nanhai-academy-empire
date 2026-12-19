@@ -21,7 +21,7 @@ test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
 test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔頭', () => {
   assert.equal(new Set(ACTIVE_GAME_ART_ASSETS).size, ACTIVE_GAME_ART_ASSETS.length, '素材清冊不可重複')
   const rendererSources = ['../src/v2/main.ts', '../src/v2/render.ts', '../src/v2/art-manifest.ts'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
-  const referencedAssets = new Set([...rendererSources.matchAll(/nanhai-[\w-]+\.(?:png|webp)/g)].map(match => match[0]))
+  const referencedAssets = new Set([...rendererSources.matchAll(/nanhai-[\w-]+\.(?:png|webp)/g)].map(match => match[0]).filter(name=>!name.startsWith('nanhai-home-hero-')))
   assert.deepEqual([...ACTIVE_GAME_ART_ASSETS].sort(), [...referencedAssets].sort(), '新增或移除 V2 renderer 圖檔時必須同步維護素材清冊')
   for (const name of ACTIVE_GAME_ART_ASSETS) {
     const path = `${assetRoot}${name}`
@@ -57,6 +57,21 @@ test('所有啟用美術都有逐檔 SHA-256 與誠實標示的來源狀態', ()
       assert.equal(asset.rightsStatus, 'unverified')
       assert.match(asset.reviewNote, /human source review remains required/)
     }
+  }
+})
+
+test('首頁依螢幕方向使用獨立直式與橫式主視覺素材',()=>{
+  const main=readFileSync(new URL('../src/v2/main.ts',import.meta.url),'utf8')
+  const sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  const assets=[['nanhai-home-hero-portrait-v1.webp','62c225c1458a45a952f8333580b347928f0c90d72de1df1c0251edd3978ac441'],['nanhai-home-hero-landscape-v1.webp','841bc3b2a64af0d59f5e229e5eb620b5783c92516154379058cae383cb5e4646']]
+  assert.match(main,/media="\(max-width: 920px\) and \(orientation: portrait\)"/,'portrait screens must select the portrait art without cropping the landscape composition')
+  assert.match(main,/class="intro-art"/,'home hero art must be integrated into the intro layout')
+  for(const [name,sha] of assets){
+    const bytes=readFileSync(`${assetRoot}${name}`)
+    assert.equal(bytes.toString('ascii',0,4),'RIFF',`${name} must be a WebP asset`)
+    assert.equal(bytes.toString('ascii',8,12),'WEBP',`${name} must have a valid WebP header`)
+    assert.ok(sources.includes(name)&&sources.includes(sha),`${name} must retain the user-source note and checksum`)
+    assert.match(main,new RegExp(name.replaceAll('.','\\.')))
   }
 })
 

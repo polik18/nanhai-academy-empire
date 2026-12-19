@@ -932,6 +932,24 @@ test('群島 AI 只保留一艘軍用運輸船，其他船仍可執行資源運�
   assert.equal(!!second.aiArmyTransport,false,'其他船須保留給工人與資源運輸')
 })
 
+test('群島 AI 找不到安全拓展島時會讓資源運輸船返航卸下工人',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,4,[],[0,1,2,3],'isles','standard')
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  const ship=game.spawnUnit(1,'transport',WORLD.width/2,WORLD.height/2)
+  const cargo=game.units.filter(unit=>unit.team===1&&unit.type==='worker').slice(0,3)
+  for(const worker of cargo){worker.embarkedOn=ship.id;worker.harvestId=null;worker.boardTargetId=null}
+  game.aiTeams=[1]
+
+  game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
+
+  assert.ok(ship.target,'載有工人的資源船應取得返航航點，不可停在海上等待不存在的拓展島')
+  assert.ok(!isLandAt('isles',ship.target.x,ship.target.y),'返航航點應設在安全海域')
+  const landing=coastalPoint('isles',hq,'land',50),homeSea=coastalPoint('isles',landing,'sea',45)
+  ship.x=homeSea.x;ship.y=homeSea.y;ship.target=null
+  game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
+  assert.ok(cargo.every(worker=>worker.embarkedOn===null&&worker.boardTargetId===null),'返航抵達主城岸邊後應卸下乘員，避免工人長期留在船上')
+})
+
 test('群島 AI 會先建立登陸灘頭，等待主城總攻時機',()=>{
   const g=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'isles','standard')
   const enemyHq=g.buildings.find(building=>building.team===0&&building.type==='hq')
