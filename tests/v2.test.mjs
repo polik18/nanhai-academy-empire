@@ -549,6 +549,23 @@ test('AI 缺少的建築需支付費用、派遣工人並等待施工',()=>{
   assert.ok(hq)
 })
 
+test('AI 的核心周邊建築被摧毀後，零資源且沒有工人時不得免費長回來',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  game.era[1]=1
+  game.wallets[1]={food:0,wood:0,stone:0,metal:0,fuel:0}
+  game.units=game.units.filter(unit=>unit.team!==1||unit.type!=='worker')
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  const lost=['farm','stable','dock'].map((type,index)=>game.spawnBuilding(1,type,hq.x+250+index*150,hq.y+240,true))
+  for(const building of lost)building.hp=0
+  game.update(.05)
+  game.drainEvents()
+  const restored=new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(game.checkpoint()),true,'建築損失紀錄應隨存檔保存')
+  for(let tick=0;tick<500;tick++){restored.update(.05);restored.drainEvents()}
+  for(const type of ['farm','stable','dock'])assert.equal(restored.buildings.some(building=>building.team===1&&building.type===type),false,`${type} 不得在沒有材料與施工者時自行復生`)
+})
+
 test('拆除模式可摧毀非主城己方建築，普通命令不會誤傷己方',()=>{
   const game=new RTSGame('jianguo','guoyu',false)
   const infantry=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
