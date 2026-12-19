@@ -1035,6 +1035,28 @@ test('四方 AI 混戰能在三張地圖完成主城殲滅勝利',()=>{
   }
 })
 
+test('群島 AI 會先付費興建外島前哨，不被軍用運輸與時代建築預算卡住',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,'isles','standard')
+  g.aiTeams=[1]
+  g.era[1]=3
+  g.time=700
+  const island=MAPS.isles.islands[3]
+  const worker=g.units.find(unit=>unit.team===1&&unit.type==='worker')
+  assert.ok(worker)
+  worker.x=island.x
+  worker.y=island.y
+  g.wallets[1]={food:1000,wood:200,stone:500,metal:500,fuel:500}
+  const before={...g.wallets[1]}
+  const accepted=g.aiBuildBuilding(1,'outpost',{x:island.x,y:island.y})
+  const outpost=g.buildings.find(building=>building.team===1&&building.type==='outpost')
+  assert.equal(accepted,true,'已登陸工人應能先建立資源島前哨')
+  assert.ok(outpost)
+  assert.equal(outpost.progress,0,'前哨仍須由工人實際施工')
+  assert.equal(worker.buildingId,outpost.id,'必須指派工人到前哨施工')
+  assert.equal(g.wallets[1].wood,before.wood-BUILDING.outpost.cost.wood,'前哨必須支付木材')
+  assert.equal(g.wallets[1].stone,before.stone-BUILDING.outpost.cost.stone,'前哨必須支付石材')
+})
+
 test('群島 AI 出生島資源耗盡時會以運輸船登陸並建立外島前哨',()=>{
   const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,'isles')
   const hq=g.buildings.find(b=>b.team===1&&b.type==='hq'),home=landRegionAt('isles',hq.x,hq.y)

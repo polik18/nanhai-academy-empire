@@ -1320,11 +1320,11 @@ export class RTSGame {
     if(this.buildings.some(building=>building.team===team&&building.type===type&&building.progress<1))return false
     const dockUnderway=this.buildings.some(building=>building.team===team&&building.type==='dock')
     const reserve:Wallet=empty()
-    if(type!=='dock'&&this.era[team]>=1&&!dockUnderway)for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
+    if(type!=='dock'&&type!=='outpost'&&this.era[team]>=1&&!dockUnderway)for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
     const airfieldReserved=this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield')
-    if(type!=='airfield'&&airfieldReserved)for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
+    if(type!=='airfield'&&type!=='outpost'&&airfieldReserved)for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
     const armyTransportReserve=this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport'))
-    if(type!=='dock'&&armyTransportReserve)for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
+    if(type!=='dock'&&type!=='outpost'&&armyTransportReserve)for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
     if((Object.keys(reserve) as Resource[]).some(resource=>this.wallets[team][resource]-BUILDING[type].cost[resource]<reserve[resource]))return false
     const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
     if(!workers.length)return false
