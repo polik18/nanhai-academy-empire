@@ -1024,9 +1024,9 @@ export class RTSGame {
     if(route&&blockedByBuilding(next)){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);angle=Math.atan2(p.y-u.y,p.x-u.x);step=Math.min(speed*dt,d-gap);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
     if(!route&&!retryBlocked&&blockedByBuilding(next)){
-      const grid=36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows
-      const cellPoint=(id:number):Point=>({x:(id%columns)*grid+grid/2,y:Math.floor(id/columns)*grid+grid/2})
-      const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.floor(point.x/grid)))
+      const grid=36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
+      const cellPoint=(id:number):Point=>({x:WORLD.width/2+((id%columns)-centerColumn)*grid,y:Math.floor(id/columns)*grid+grid/2})
+      const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.round((point.x-WORLD.width/2)/grid+centerColumn)))
       const startCell=cellAt(start), costs=new Float64Array(total), previous=new Int32Array(total), closed=new Uint8Array(total)
       costs.fill(Infinity);previous.fill(-1);costs[startCell]=0
       const heapIds:number[]=[],heapScores:number[]=[]
@@ -1046,7 +1046,8 @@ export class RTSGame {
         const current=pop();if(closed[current])continue;closed[current]=1
         if(D(cellPoint(current),p)<=gap+grid*.65){reached=current;break}
         const cx=current%columns,cy=Math.floor(current/columns)
-        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+        const xDirection=p.x>=cellPoint(current).x?1:-1,xOffsets=xDirection===1?[1,0,-1]:[-1,0,1]
+        for(let oy=-1;oy<=1;oy++)for(const ox of xOffsets){
           if(!ox&&!oy)continue
           const nx=cx+ox,ny=cy+oy;if(nx<0||nx>=columns||ny<0||ny>=rows)continue
           const id=ny*columns+nx;if(closed[id]||!canOccupy(id))continue
@@ -1099,16 +1100,24 @@ export class RTSGame {
     if(isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=clearance)return point
     return coastalPoint(this.mapId,point,'land',clearance)
   }
-  private constructionWorkPoint(building:{id?:number;type:BuildingType;x:number;y:number},index:number,count:number):Point|null {
+  private constructionWorkPoint(building:{id?:number;team?:Team;type:BuildingType;x:number;y:number},index:number,count:number):Point|null {
+    const hq=building.team===undefined?undefined:this.buildings.find(item=>item.team===building.team&&item.type==='hq')
+    const baseAngle=hq?Math.atan2(hq.y-building.y,hq.x-building.x):0
+    const direction=hq&&building.x>hq.x?-1:1
+    const slotAngle=baseAngle+direction*index/Math.max(1,count)*Math.PI*2
     if(building.type==='dock'){
-      const point=coastalPoint(this.mapId,{x:building.x+Math.cos(index/count*Math.PI*2)*12,y:building.y+Math.sin(index/count*Math.PI*2)*12},'land',37)
-      return isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37&&D(point,building)<=BUILDING.dock.radius+55?point:null
+      for(let attempt=0;attempt<16;attempt++){
+        const angle=slotAngle+direction*attempt*Math.PI/8
+        const point=coastalPoint(this.mapId,{x:building.x+Math.cos(angle)*12,y:building.y+Math.sin(angle)*12},'land',37)
+        if(isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37&&D(point,building)<=BUILDING.dock.radius+55)return point
+      }
+      return null
     }
-    const region=landRegionAt(this.mapId,building.x,building.y),baseAngle=index/count*Math.PI*2,offset=BUILDING[building.type].radius+24
-    const legacyPoint={x:building.x+Math.cos(baseAngle)*offset,y:building.y+Math.sin(baseAngle)*offset}
+    const region=landRegionAt(this.mapId,building.x,building.y),offset=BUILDING[building.type].radius+24
+    const legacyPoint={x:building.x+Math.cos(slotAngle)*offset,y:building.y+Math.sin(slotAngle)*offset}
     if(isLandAt(this.mapId,legacyPoint.x,legacyPoint.y)&&coastDistance(this.mapId,legacyPoint.x,legacyPoint.y)>=37)return legacyPoint
     for(let attempt=0;attempt<16;attempt++){
-      const angle=baseAngle+attempt*Math.PI/8,point={x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset}
+      const angle=slotAngle+direction*attempt*Math.PI/8,point={x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset}
       if(!isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<37)continue
       if(MAPS[this.mapId].islands.length&&landRegionAt(this.mapId,point.x,point.y)!==region)continue
       if(this.buildings.some(other=>other.id!==building.id&&D(point,other)<BUILDING[other.type].radius+25))continue
@@ -1342,15 +1351,17 @@ export class RTSGame {
       const sites:Point[]=[]
       if(type==='dock')sites.push(coastalPoint(this.mapId,anchor,'land',0))
       else sites.push(anchor)
+      const hq=this.buildings.find(building=>building.team===team&&building.type==='hq')
+      const direction=hq&&hq.x>WORLD.width/2?-1:1
       for(let ring=1;ring<=5;ring++)for(let spoke=0;spoke<8;spoke++){
-        const angle=(spoke/8)*Math.PI*2
+        const angle=direction===1?(spoke/8)*Math.PI*2:Math.PI-(spoke/8)*Math.PI*2
         const distance=ring*(BUILDING[type].radius+34)
         const point={x:anchor.x+Math.cos(angle)*distance,y:anchor.y+Math.sin(angle)*distance}
         sites.push(type==='dock'?coastalPoint(this.mapId,point,'land',0):this.landSite(point,BUILDING[type].radius+18))
       }
       for(const site of sites){
         if(type!=='dock'&&this.buildings.some(building=>D(building,site)<BUILDING[type].radius+BUILDING[building.type].radius+42))continue
-        if(!this.constructionWorkPoint({type,x:site.x,y:site.y},0,1))continue
+        if(!this.constructionWorkPoint({type,team,x:site.x,y:site.y},0,1))continue
         for(const worker of workers){
           if(this.mapId==='isles'&&landRegionAt(this.mapId,worker.x,worker.y)!==landRegionAt(this.mapId,site.x,site.y))continue
           if(this.buildFailureReason(type,site.x,site.y,team,[worker.id]))continue

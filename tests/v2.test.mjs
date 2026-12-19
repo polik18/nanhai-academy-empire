@@ -1889,3 +1889,49 @@ test('三種 AI 難度的週期決策都會輪替席位順序', () => {
     assert.deepEqual(turns, [0, 1, 1, 0, 0, 1], `${difficulty} AI should rotate which seat acts first`)
   }
 })
+
+test('左右鏡像席位的工地施工點也必須鏡像', () => {
+  const game = new RTSGame('jianguo', 'jianguo', false, 2, [], [0, 1], 'lowland')
+  const sites = [
+    ['farm', 241, 1202],
+    ['dock', 560, coastlineAt('lowland', 560)]
+  ]
+  for (const [type, x, y] of sites) {
+    const left = game.spawnBuilding(0, type, x, y, false)
+    const right = game.spawnBuilding(1, type, WORLD.width - x, y, false)
+    const leftPoint = game.constructionWorkPoint(left, 0, 1)
+    const rightPoint = game.constructionWorkPoint(right, 0, 1)
+    assert.ok(leftPoint && rightPoint, `${type}: 兩側都必須找得到施工點`)
+    assert.ok(Math.abs(WORLD.width - leftPoint.x - rightPoint.x) < 1e-7, `${type}: 右側施工點應為左側鏡像`)
+    assert.ok(Math.abs(leftPoint.y - rightPoint.y) < 1e-7, `${type}: 鏡像施工點的 y 座標應相同`)
+  }
+})
+
+test('AI 建築原始位置受阻時會按出生席位鏡像搜尋候選點', () => {
+  const game = new RTSGame('jianguo', 'jianguo', false, 2, [], [0, 1], 'lowland')
+  game.spawnBuilding(0, 'tower', 700, 1000, true)
+  game.spawnBuilding(1, 'tower', WORLD.width - 700, 1000, true)
+  assert.equal(game.aiBuildBuilding(0, 'farm', { x: 700, y: 1000 }), true)
+  assert.equal(game.aiBuildBuilding(1, 'farm', { x: WORLD.width - 700, y: 1000 }), true)
+  const farms = game.buildings.filter(building => building.type === 'farm')
+  assert.equal(farms.length, 2)
+  assert.ok(Math.abs(WORLD.width - farms[0].x - farms[1].x) < 1e-7, '兩側農田必須水平鏡像')
+  assert.ok(Math.abs(farms[0].y - farms[1].y) < 1e-7, '兩側農田必須保持相同縱座標')
+})
+
+test('左右鏡像工人繞過鏡像建築時應走對稱路徑', () => {
+  const game = new RTSGame('jianguo', 'jianguo', false, 2, [], [0, 1], 'lowland')
+  game.spawnBuilding(0, 'tower', 700, 972, true)
+  game.spawnBuilding(1, 'tower', WORLD.width - 700, 972, true)
+  const left = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+  const right = game.units.find(unit => unit.team === 1 && unit.type === 'worker')
+  assert.ok(left && right)
+  assert.equal(game.command(1100, 972, 0, [left.id]), true)
+  assert.equal(game.command(WORLD.width - 1100, 972, 1, [right.id]), true)
+  for (let tick = 0; tick < 180; tick++) {
+    game.update(0.05)
+    assert.ok(Math.abs(WORLD.width - left.x - right.x) < 1e-6, `tick ${tick}: 水平位置應鏡像`)
+    assert.ok(Math.abs(left.y - right.y) < 1e-6, `tick ${tick}: 繞障路徑不應偏向任一席位`)
+  }
+  assert.ok(left.x > 800 && right.x < WORLD.width - 800, '兩人都應繞過障礙朝目標前進')
+})
