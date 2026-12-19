@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, checkpointTransfer, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
+import { tutorialStepComplete } from '../src/v2/tutorial.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
@@ -1105,6 +1106,27 @@ test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
     assert.equal(restored.restoreCheckpoint(invalid),false,`${label} 即使雜湊正確也必須拒絕`)
     assert.equal(restored.stateHash(),before,'拒絕損壞快照不得部分覆寫現有戰局')
   }
+})
+
+test('教學只接受對應的採集、民居與步兵訓練行為', () => {
+  const game=new RTSGame('jianguo','guoyu',false)
+  const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker')
+  assert.equal(tutorialStepComplete(game,0,0),false)
+  game.select(worker.x,worker.y)
+  assert.equal(tutorialStepComplete(game,0,0),true)
+  game.command(100,100,0,[worker.id])
+  assert.equal(tutorialStepComplete(game,1,0),false,'只移動到空地不算完成採集教學')
+  const food=game.nodes.find(node=>node.type==='food')
+  game.command(food.x,food.y,0,[worker.id])
+  assert.equal(tutorialStepComplete(game,1,0),true,'必須成功指派食物或木材資源點')
+  game.spawnBuilding(0,'farm',700,500,true)
+  assert.equal(tutorialStepComplete(game,2,0),false,'完成農田不能冒充民居建造')
+  game.spawnBuilding(0,'house',800,500,true)
+  assert.equal(tutorialStepComplete(game,2,0),true)
+  const initialInfantry=game.units.filter(unit=>unit.team===0&&unit.type==='infantry').length
+  assert.equal(tutorialStepComplete(game,3,initialInfantry),false)
+  assert.equal(game.train('infantry',0),true)
+  assert.equal(tutorialStepComplete(game,3,initialInfantry),true,'步兵進入生產佇列即可完成訓練步驟')
 })
 
 test('支援格式 fixture 固定 checkpoint v9 與 replay v1，拒絕不支援版本', async () => {
