@@ -397,7 +397,7 @@ export class V2Multiplayer {
   }
   publishInvite(nickname: string) { return this.sendSignalControl({ type: 'publish-invite', nickname: nickname.slice(0, 24) }) }
   unpublishInvite() { return this.sendSignalControl({ type: 'unpublish-invite' }) }
-  recordPublicMatch(result: { map: string; players: string[]; winnerTeam: number | null; draw: boolean; durationSeconds: number; alliances: number[] }) { return this.sendSignalControl({ type: 'record-match', result }) }
+  recordPublicMatch(result: { map: string; players: string[]; winnerTeam: number | null; draw: boolean; durationSeconds: number; alliances: number[] }, roundId = 0) { return this.sendSignalControl({ type: 'record-match', result: { ...result, roundId } }) }
   async publicMatches(): Promise<V2PublicMatch[]> {
     const response = await fetch(workerApiUrl('matches'), { headers: { accept: 'application/json' }, cache: 'no-store' })
     if (!response.ok) throw new Error(`南海風雲錄讀取失敗（HTTP ${response.status}）`)

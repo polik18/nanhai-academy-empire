@@ -279,6 +279,7 @@ export class SignalLobby extends DurableObject {
         return
       }
       const result = msg.result
+      const roundId = Number.isInteger(result.roundId) && result.roundId >= 0 && result.roundId <= 1_000_000 ? result.roundId : 0
       const map = typeof result.map === 'string' && MAP_NAMES[result.map] ? result.map : ''
       const names = Array.isArray(result.players) ? result.players.slice(0, 8).map(value => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) || '匿名玩家' : '匿名玩家') : []
       const winnerTeam = Number.isInteger(result.winnerTeam) && result.winnerTeam >= 0 && result.winnerTeam < names.length ? result.winnerTeam : null
@@ -293,7 +294,9 @@ export class SignalLobby extends DurableObject {
       const { host: matchHost, guests: matchGuests } = this.room(state.code)
       const locations = new Map([[0, matchHost?.state.publicLocation || null], ...matchGuests.map(member => [Number(member.state.peerId.slice(1)), member.state.publicLocation || null])])
       const players = names.map((name, team) => ({ name, city: locations.get(team) || null }))
-      const entry = { id: state.code, playedAt: state.publicMatchStartedAt || Date.now(), endedAt: Date.now(), map: MAP_NAMES[map], players, winner: result.draw === true ? null : winners.join('、'), defeated: result.draw === true ? [] : defeated, draw: result.draw === true, durationSeconds: Number.isFinite(result.durationSeconds) ? Math.max(0, Math.min(86400, Math.floor(result.durationSeconds))) : null }
+      const durationSeconds = Number.isFinite(result.durationSeconds) ? Math.max(0, Math.min(86400, Math.floor(result.durationSeconds))) : null
+      const endedAt = Date.now()
+      const entry = { id: `${state.code}:${roundId}`, playedAt: roundId === 0 ? (state.publicMatchStartedAt || Math.max(0, endedAt - (durationSeconds || 0) * 1000)) : Math.max(0, endedAt - (durationSeconds || 0) * 1000), endedAt, map: MAP_NAMES[map], players, winner: result.draw === true ? null : winners.join('、'), defeated: result.draw === true ? [] : defeated, draw: result.draw === true, durationSeconds }
       await this.ctx.storage.transaction(async storage => {
         const stored = await storage.get(MATCH_HISTORY_KEY) || []
         const history = [entry, ...stored.filter(item => item.id !== entry.id)].slice(0, 10)
