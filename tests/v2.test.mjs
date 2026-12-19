@@ -79,6 +79,31 @@ test('單位會繞過連續建築形成的障礙牆，不在牆前來回卡住',
   assert.ok(Math.hypot(unit.x - 1500, unit.y - 700) < 10, 'unit should navigate around the blocked route and reach its destination')
 })
 
+test('路點快取不影響中途存檔還原或障礙路徑重播', () => {
+  const game = new RTSGame('jianguo', 'guoyu', false)
+  game.mapId = 'lowland'
+  const worker = game.units.find(value => value.team === 0 && value.type === 'worker')
+  game.units = [worker]
+  game.buildings = []
+  for (let index = 0; index < 5; index++) game.spawnBuilding(0, 'barracks', 1100, 550 + index * 70, true)
+  worker.x = 960; worker.y = 700
+  game.setPlayerName(0, '路徑驗收')
+  assert.equal(game.command(1500, 700, 0, [worker.id]), true)
+  for (let tick = 0; tick < 18; tick++) game.update(.05)
+  const restored = new RTSGame('jianguo')
+  assert.equal(restored.restoreCheckpoint(JSON.parse(JSON.stringify(game.checkpoint()))), true, '中途存檔須能還原在障礙路徑上')
+  assert.equal(restored.stateHash(), game.stateHash())
+  for (let tick = 0; tick < 240; tick++) {
+    game.update(.05); restored.update(.05)
+    assert.equal(restored.stateHash(), game.stateHash(), `還原後的路徑模擬需在 tick ${game.tick} 保持一致`)
+  }
+  const replay = loadReplay(JSON.parse(JSON.stringify(game.replayData())))
+  assert.ok(replay)
+  assert.equal(replay.seekReplay(replay.replayEndTick), true)
+  assert.equal(replay.replayVerified, true, '障礙路徑命令需能完整重播驗證')
+  assert.ok(Math.hypot(worker.x - 1500, worker.y - 700) < 10, '存檔還原後仍須抵達目的地')
+})
+
 test('右鍵地面目標保留點選位置，多單位以疏開隊形抵達', () => {
   const game = new RTSGame('jianguo', 'guoyu', false)
   game.mapId = 'lowland'
