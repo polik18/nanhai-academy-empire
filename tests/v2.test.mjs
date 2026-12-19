@@ -1879,3 +1879,13 @@ test('困難 AI 遭遇敵空軍會以公平費用生產防空砲車', () => {
   assert.ok(forge.queue.some(item => item.type === 'aa-vehicle'))
   assert.equal(game.wallets[1].metal < 2000, true, 'AI 必須支付正常單位費用')
 })
+
+test('三種 AI 難度的週期決策都會輪替席位順序', () => {
+  for (const [difficulty, cadence] of [['easy', 10], ['standard', 4], ['hard', 2]]) {
+    const game = new RTSGame('jianguo', 'shiyou', true, 2, [0, 1], [0, 1], 'lowland', difficulty)
+    const turns = []
+    game.aiTurn = team => turns.push(team)
+    for (let i = 0; i < cadence * 10 * 3 + 10; i++) game.update(0.1)
+    assert.deepEqual(turns, [0, 1, 1, 0, 0, 1], `${difficulty} AI should rotate which seat acts first`)
+  }
+})

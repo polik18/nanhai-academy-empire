@@ -1299,7 +1299,7 @@ export class RTSGame {
     const threatened=threatenedTeams.length>0
     if(threatened){this.alarmClearClock=0;this.airRaidActive=true;this.alarmClock+=dt;for(const team of threatenedTeams)if(!this.airRaidTeams.has(team)){this.airRaidTeams.add(team);this.events.push({type:'air-raid',team,message:'空襲警報：附近有敵機威脅，請疏散人員！'})}}
     else if(this.airRaidActive){this.alarmClearClock+=dt;if(this.alarmClearClock>=5){for(const team of this.airRaidTeams)this.events.push({type:'air-raid-clear',team,message:'空襲警報解除'});this.airRaidTeams.clear();this.airRaidActive=false;this.alarmClock=0;this.alarmClearClock=0}}
-    if(this.aiEnabled){this.aiClock+=dt;if(this.aiClock>=(this.aiDifficulty==='easy'?10:this.aiDifficulty==='hard'?2:4)){this.aiClock=0;for(const team of this.fairOrder(this.aiTeams))this.aiTurn(team)}}
+    if(this.aiEnabled){const cadence=this.aiDifficulty==='easy'?10:this.aiDifficulty==='hard'?2:4;this.aiClock+=dt;if(this.aiClock>=cadence){this.aiClock=0;const aiTurnIndex=Math.round(this.time/cadence);const teams=aiTurnIndex%2===0?[...this.aiTeams].reverse():this.aiTeams;for(const team of teams)this.aiTurn(team)}}
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
   private aiShouldAssault(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840)}
