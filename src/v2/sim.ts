@@ -507,6 +507,32 @@ export class RTSGame {
     }
     return true
   }
+  async seekReplayAsync(targetTick: number, cancelled: () => boolean = () => false, batchSize = 400): Promise<boolean> {
+    const source = this.replaySource
+    if (!source || !Number.isFinite(targetTick) || !Number.isInteger(batchSize) || batchSize < 1) return false
+    const target = clamp(Math.trunc(targetTick), source.initial.state.tick, source.endTick)
+    if (!this.restoreCheckpoint(source.initial, true)) return false
+    this.replaySource = source
+    this.beginReplay(source.actions, source.endTick, source.finalHash)
+    this.replaySource = source
+    let steps = 0
+    const maxSteps = source.endTick - source.initial.state.tick + 1
+    while (this.tick < target && !this.replayComplete && this.winner === null && !this.draw && steps < maxSteps) {
+      if (cancelled()) return false
+      this.update(.05)
+      this.drainEvents()
+      steps++
+      if (steps % batchSize === 0) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0))
+        if (cancelled()) return false
+      }
+    }
+    if (this.tick >= source.endTick && !this.replayComplete) {
+      this.update(.05)
+      this.drainEvents()
+    }
+    return !cancelled()
+  }
   private snapshotState(): GameSnapshot {
     const state: GameSnapshot = {
       factions: [...this.factions], playerNames: [...this.playerNames], alliances: [...this.alliances], mapId: this.mapId, technologies: structuredClone(this.technologies), researchQueue: structuredClone(this.researchQueue), eraQueue: structuredClone(this.eraQueue), era: [...this.era], wallets: structuredClone(this.wallets),
@@ -558,7 +584,7 @@ export class RTSGame {
     if (!owns(MAPS, state.mapId)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
     if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !owns(TECHNOLOGIES, tech)))) return false
-    if (state.researchQueue !== undefined && (!Array.isArray(state.researchQueue) || state.researchQueue.length !== state.factions.length || state.researchQueue.some(queue => queue !== null && (!queue || !(queue.tech in TECHNOLOGIES) || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
+    if (state.researchQueue !== undefined && (!Array.isArray(state.researchQueue) || state.researchQueue.length !== state.factions.length || state.researchQueue.some(queue => queue !== null && (!queue || !owns(TECHNOLOGIES, queue.tech) || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (state.eraQueue !== undefined && (!Array.isArray(state.eraQueue) || state.eraQueue.length !== state.factions.length || state.eraQueue.some(queue => queue !== null && (!queue || !Number.isInteger(queue.target) || queue.target < 1 || queue.target > 3 || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
     if(state.airRaidTeams!==undefined&&(!Array.isArray(state.airRaidTeams)||state.airRaidTeams.some(team=>!Number.isInteger(team)||team<0||team>=state.factions.length)||new Set(state.airRaidTeams).size!==state.airRaidTeams.length))return false
@@ -566,6 +592,10 @@ export class RTSGame {
     if (state.units.some(unit => !unit || !Number.isInteger(unit.id) || unit.id < 1 || !owns(UNIT, unit.type) || !Number.isInteger(unit.team) || unit.team < 0 || unit.team >= state.factions.length || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.hp) || !Number.isFinite(unit.maxHp) || unit.maxHp <= 0 || unit.hp > unit.maxHp || !Number.isFinite(unit.carrying) || unit.carrying < 0 || (unit.embarkedOn !== null && !Number.isInteger(unit.embarkedOn)) || (unit.boardTargetId !== null && !Number.isInteger(unit.boardTargetId)) || (unit.buildingId !== undefined && !Number.isInteger(unit.buildingId)))) return false
     if (state.buildings.some(building => !building || !Number.isInteger(building.id) || building.id < 1 || !owns(BUILDING, building.type) || !Number.isInteger(building.team) || building.team < 0 || building.team >= state.factions.length || !Number.isFinite(building.x) || !Number.isFinite(building.y) || !Number.isFinite(building.hp) || !Number.isFinite(building.maxHp) || building.maxHp <= 0 || building.hp > building.maxHp || !Number.isFinite(building.progress) || building.progress < 0 || building.progress > 1 || !Array.isArray(building.queue) || building.queue.some(item => !item || !owns(UNIT, item.type) || !Number.isFinite(item.remaining) || item.remaining < 0))) return false
     if (state.nodes.some(node => !node || !Number.isInteger(node.id) || node.id < 1 || !['food','wood','stone','metal','fuel'].includes(node.type) || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.amount) || node.amount < 0 || !Number.isFinite(node.maxAmount) || node.maxAmount < node.amount)) return false
+    if (state.effects.some(effect => !effect || !['hit','blast','dust','build','damage','heal'].includes(effect.type) || !Number.isFinite(effect.x) || !Number.isFinite(effect.y) || !Number.isFinite(effect.time) || !Number.isFinite(effect.maxTime) || effect.maxTime <= 0 || !Number.isFinite(effect.size) || effect.size < 0 || typeof effect.color !== 'string' || (effect.label !== undefined && typeof effect.label !== 'string'))) return false
+    if (state.projectiles.some(projectile => !projectile || !Number.isInteger(projectile.targetId) || projectile.targetId < 1 || !Number.isInteger(projectile.fromTeam) || projectile.fromTeam < 0 || projectile.fromTeam >= state.factions.length || !Number.isFinite(projectile.x) || !Number.isFinite(projectile.y) || !Number.isFinite(projectile.damage) || !Number.isFinite(projectile.speed) || projectile.speed <= 0 || !(projectile.type === 'tower' || owns(UNIT, projectile.type)) || typeof projectile.color !== 'string')) return false
+    const eventTypes = ['hit','blast','build','heal','air-raid','air-raid-clear','train','advance','research','warning','win','work','shot','hoof','recycle']
+    if (state.events.some(event => !event || !eventTypes.includes(event.type) || (event.x !== undefined && !Number.isFinite(event.x)) || (event.y !== undefined && !Number.isFinite(event.y)) || (event.team !== undefined && (!Number.isInteger(event.team) || event.team < 0 || event.team >= state.factions.length)) || (event.message !== undefined && typeof event.message !== 'string') || (event.tech !== undefined && !owns(TECHNOLOGIES, event.tech)) || (event.unitType !== undefined && event.unitType !== 'tower' && !owns(UNIT, event.unitType)) || (event.targetDomain !== undefined && !['land','sea','air'].includes(event.targetDomain)) || (event.producerId !== undefined && (!Number.isInteger(event.producerId) || event.producerId < 1)) || (event.workKind !== undefined && !['build','gather'].includes(event.workKind)))) return false
     const allIds = [...state.units, ...state.buildings, ...state.nodes].map(entity => entity.id)
     if (new Set(allIds).size !== allIds.length) return false
     if (state.units.some(unit => unit.embarkedOn !== null && !state.units.some(ship => ship.id === unit.embarkedOn && ship.type === 'transport' && ship.team === unit.team && ship.embarkedOn === null))) return false
@@ -575,6 +605,9 @@ export class RTSGame {
     if (state.wallets.some(wallet => !wallet || resourceKeys.some(key => !Number.isFinite(wallet[key]) || wallet[key] < 0))) return false
     if (state.selected.some(id => !Number.isInteger(id) || id < 1) || state.warnings.some(key => typeof key !== 'string')) return false
     if(state.aiLostBuildings!==undefined&&(!Array.isArray(state.aiLostBuildings)||state.aiLostBuildings.some(key=>{if(typeof key!=='string'||!/^\d+:[a-z-]+$/.test(key))return true;const [team,type]=key.split(':');return Number(team)>=state.factions.length||!owns(BUILDING,type)})))return false
+    if (state.aiDifficulty !== undefined && !['easy','standard','hard'].includes(state.aiDifficulty)) return false
+    if (state.aiTeams.some(team => !Number.isInteger(team) || team < 0 || team >= state.factions.length) || new Set(state.aiTeams).size !== state.aiTeams.length) return false
+    if ((state.alarmClock !== undefined && (!Number.isFinite(state.alarmClock) || state.alarmClock < 0)) || (state.alarmClearClock !== undefined && (!Number.isFinite(state.alarmClearClock) || state.alarmClearClock < 0)) || (state.airRaidActive !== undefined && typeof state.airRaidActive !== 'boolean')) return false
     if (state.draw !== undefined && typeof state.draw !== 'boolean') return false
     if (!Number.isInteger(state.tick) || state.tick < 0 || !Number.isFinite(state.time) || state.time < 0 || !Number.isInteger(state.id) || state.id < 1 || !Number.isFinite(state.aiClock) || typeof state.aiEnabled !== 'boolean' || (state.winner !== null && (!Number.isInteger(state.winner) || state.winner < 0 || state.winner >= state.factions.length))) return false
     if (hashText(stableStringify(state)) !== checkpoint.hash) return false
@@ -1500,17 +1533,18 @@ export function loadReplay(value: unknown): RTSGame | null {
   if (!game.restoreCheckpoint(initial)) return null
   let lastTick = (initial as any).state.tick as number
   const actions: ReplayAction[] = []
+  const owns = (table: object, key: unknown) => typeof key === 'string' && Object.hasOwn(table, key)
   for (const value of replay.actions) {
     if (!value || typeof value !== 'object') return null
     const action = value as ReplayAction
     if (!Number.isInteger(action.tick) || action.tick < lastTick || action.tick > (replay.endTick as number) || !Number.isInteger(action.team) || action.team < 0 || action.team >= factions.length) return null
     lastTick = action.tick
     if (action.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && (action.mode === undefined || action.mode === 'move' || action.mode === 'attack-move' || action.mode === 'patrol' || action.mode === 'guard' || action.mode === 'rally' || action.mode === 'behavior-attack' || action.mode === 'behavior-defense' || action.mode === 'demolish') && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
-    else if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT && (action.producerId === undefined || Number.isInteger(action.producerId) && action.producerId > 0)) actions.push(structuredClone(action))
+    else if (action.kind === 'train' && owns(UNIT, action.unit) && (action.producerId === undefined || Number.isInteger(action.producerId) && action.producerId > 0)) actions.push(structuredClone(action))
     else if (action.kind === 'advance' || action.kind === 'surrender') actions.push(structuredClone(action))
-    else if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
+    else if (action.kind === 'build' && owns(BUILDING, action.building) && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200 && action.ids.every(id => Number.isInteger(id) && id > 0)) actions.push(structuredClone(action))
     else if(action.kind==='cancel-construction'&&Number.isInteger(action.buildingId)&&action.buildingId>0)actions.push(structuredClone(action))
-    else if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) actions.push(structuredClone(action))
+    else if (action.kind === 'research' && owns(TECHNOLOGIES, action.tech)) actions.push(structuredClone(action))
     else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food'].includes(action.deal)) actions.push(structuredClone(action))
     else if(action.kind==='shelter'&&Number.isInteger(action.buildingId)&&action.buildingId>0&&typeof action.enter==='boolean'&&Array.isArray(action.ids)&&action.ids.length<=8&&action.ids.every(id=>Number.isInteger(id)&&id>0))actions.push(structuredClone(action))
     else return null

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { chromium } from 'playwright-core'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { ACTIVE_GAME_ART_ASSETS } from '../src/v2/art-manifest.ts'
 
 const chrome = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
@@ -467,9 +467,23 @@ try {
   const replayTarget = Math.floor(Number(await replaySlider.getAttribute('max')) / 2)
   await replaySlider.evaluate((element, value) => { element.value = String(value); element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true })) }, replayTarget)
   await page.waitForFunction(target => Number(document.querySelector('#replay-seek')?.value) === target, replayTarget)
+  await page.waitForFunction(target => window.__gameDebug.tick() === target, replayTarget)
   await page.locator('#replay-toggle').click()
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent?.includes('重播結束'), undefined, { timeout: 20000 })
   await page.locator('#toast').filter({ hasText: '狀態驗證通過' }).waitFor()
+  const longReplay=JSON.parse(await readFile('test-results/v2-replay.json','utf8'))
+  longReplay.endTick=100000
+  await writeFile('test-results/v2-long-replay.json',JSON.stringify(longReplay))
+  await page.locator('#replay-file').setInputFiles('test-results/v2-long-replay.json')
+  await page.locator('#toast').filter({ hasText: '重播播放中' }).waitFor()
+  await page.locator('#replay-toggle').click()
+  await page.locator('#replay-toggle').filter({ hasText: '繼續' }).waitFor()
+  await page.locator('#replay-seek').evaluate(element => {
+    const slider=element
+    slider.value='90000';slider.dispatchEvent(new Event('input',{bubbles:true}));slider.dispatchEvent(new Event('change',{bubbles:true}))
+    slider.value='25';slider.dispatchEvent(new Event('input',{bubbles:true}));slider.dispatchEvent(new Event('change',{bubbles:true}))
+  })
+  await page.waitForFunction(() => window.__gameDebug.tick() === 25)
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.locator('#match-size').selectOption('4')
   await page.locator('#map-choice').selectOption('isles')

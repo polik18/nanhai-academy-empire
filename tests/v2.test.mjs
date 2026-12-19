@@ -1084,7 +1084,10 @@ test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
 
   for (const corrupt of [
     value => { value.state.buildings[0].type='constructor' },
-    value => { value.state.units[0].id=value.state.units[1].id }
+    value => { value.state.units[0].id=value.state.units[1].id },
+    value => { value.state.effects.push({type:'constructor',x:0,y:0,time:0,maxTime:1,color:'#fff',size:1}) },
+    value => { value.state.events.push({type:'hit',team:99}) },
+    value => { value.state.researchQueue[0]={tech:'constructor',remaining:1,total:2} }
   ]) {
     const invalid=JSON.parse(JSON.stringify(source.checkpoint()))
     corrupt(invalid)
@@ -1455,6 +1458,15 @@ test('戰局重播可從初始 checkpoint 重演玩家指令並核對最終狀�
   assert.notEqual(playback.stateHash(), source.stateHash())
   assert.equal(loadReplay({ ...data, finalHash: '00000000' })?.replayVerified, null)
   assert.equal(loadReplay({ ...data, actions: [{ kind: 'surrender', team: 9, tick: 0 }] }), null)
+  for (const action of [
+    { kind: 'train', unit: 'constructor' },
+    { kind: 'build', building: 'constructor', x: 500, y: 500, ids: [] },
+    { kind: 'research', tech: 'constructor' }
+  ]) assert.equal(loadReplay({ ...data, actions: [{ ...action, tick: 0, team: 0 }] }), null, `${action.kind} must reject prototype property names`)
+  const invalidQueue=JSON.parse(JSON.stringify(data))
+  invalidQueue.initial.state.researchQueue[0]={tech:'constructor',remaining:1,total:2}
+  invalidQueue.initial.hash=checkpointHash(invalidQueue.initial.state)
+  assert.equal(loadReplay(invalidQueue),null,'checkpoint research queue must reject prototype property names even with a matching hash')
 })
 
 test('單人重播可反覆跳轉，並在跳至結尾後重新驗證狀態雜湊', () => {
@@ -1477,6 +1489,20 @@ test('單人重播可反覆跳轉，並在跳至結尾後重新驗證狀態雜�
   assert.equal(playback.seekReplay(160), true)
   assert.equal(playback.replayComplete, true)
   assert.equal(playback.replayVerified, true)
+})
+
+test('長重播非同步跳轉會分批讓出並可取消，後續跳轉從可信起點重算', async () => {
+  const source=new RTSGame('jianguo')
+  const data=source.replayData()
+  data.endTick=4000
+  const playback=loadReplay(data)
+  assert.ok(playback)
+  let checks=0
+  assert.equal(await playback.seekReplayAsync(3000,()=>++checks>1,25),false)
+  assert.equal(checks,2,'完成一批後必須讓取消請求有機會執行')
+  assert.ok(playback.tick<3000,'取消後不可繼續消耗完整跳轉時間')
+  assert.equal(await playback.seekReplayAsync(40,()=>false,8),true)
+  assert.equal(playback.tick,40,'下一次跳轉應重置部分結果並精確落在新目標')
 })
 
 test('AI 自動採集、升時代與訓練指令可在重播中重現', () => {
