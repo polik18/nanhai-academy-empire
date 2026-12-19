@@ -1295,7 +1295,7 @@ export class RTSGame {
     return coastalPoint(this.mapId,{x,y:coastlineAt(this.mapId,x)+100},'sea',55)
   }
   private aiMaintainBuilding(team:Team,type:BuildingType,origin:Point){
-    if(this.aiLostBuildings.has(`${team}:${type}`))return this.aiBuildBuilding(team,type,origin)
+    if((type==='farm'&&!this.buildings.some(building=>building.team===team&&building.type==='farm'))||this.aiLostBuildings.has(`${team}:${type}`))return this.aiBuildBuilding(team,type,origin)
     const site=type==='dock'?coastalPoint(this.mapId,origin,'land',0):this.landSite(origin,BUILDING[type].radius+30)
     this.spawnBuilding(team,type,site.x,site.y,true)
     return true

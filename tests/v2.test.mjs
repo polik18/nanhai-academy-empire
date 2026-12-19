@@ -549,6 +549,18 @@ test('AI 缺少的建築需支付費用、派遣工人並等待施工',()=>{
   assert.ok(hq)
 })
 
+test('AI 第一座農田須由拓荒者付費施工',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  const before=structuredClone(game.wallets[1])
+  game.aiTurn(1)
+  const farm=game.buildings.find(building=>building.team===1&&building.type==='farm')
+  assert.ok(farm,'AI 應建立第一座農田')
+  assert.ok(farm.progress<1,'第一座農田不可瞬間完工')
+  assert.ok(game.wallets[1].wood<before.wood,'第一座農田要支付木材')
+  assert.ok(game.units.some(unit=>unit.team===1&&unit.type==='worker'&&unit.buildingId===farm.id),'AI 應派拓荒者到第一座農田')
+})
+
 test('AI 的核心周邊建築被摧毀後，零資源且沒有工人時不得免費長回來',()=>{
   const game=new RTSGame('jianguo','guoyu',false)
   game.aiTeams=[1]
