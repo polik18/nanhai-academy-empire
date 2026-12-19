@@ -1434,8 +1434,13 @@ export class RTSGame {
       const island=MAPS.isles.islands[region]
       let dx=(point.x-island.x)/island.rx,dy=(point.y-island.y)/island.ry,length=Math.hypot(dx,dy)
       if(!length){dx=1;dy=0;length=1}
-      const radius=1+margin/Math.min(island.rx,island.ry)
-      return{x:island.x+dx/length*island.rx*radius,y:island.y+dy/length*island.ry*radius}
+      const baseRadius=1+margin/Math.min(island.rx,island.ry)
+      for(let attempt=0;attempt<16;attempt++){
+        const radius=baseRadius+attempt*.1
+        const candidate={x:clamp(island.x+dx/length*island.rx*radius,25,WORLD.width-25),y:clamp(island.y+dy/length*island.ry*radius,25,WORLD.height-25)}
+        if(!isLandAt(this.mapId,candidate.x,candidate.y)&&coastDistance(this.mapId,candidate.x,candidate.y)>=170)return candidate
+      }
+      return center
     }
     const homeSea=facingCoast(homeRegion,targetRegion,'sea',45),landing=facingCoast(targetRegion,homeRegion,'land',80),targetSea=facingCoast(targetRegion,homeRegion,'sea',45)
     const nearestIsland=(point:Point)=>MAPS.isles.islands.map((island,index)=>({index,distance:Math.abs(Math.hypot((point.x-island.x)/island.rx,(point.y-island.y)/island.ry)-1)})).sort((a,b)=>a.distance-b.distance)[0]?.index

@@ -858,6 +858,24 @@ test('標準 AI 會先打海空遭遇戰，主城總攻前仍保留發展時間'
   for(const team of [0,1]){const hq=g.buildings.find(building=>building.team===team&&building.type==='hq');assert.equal(hq?.hp,hq?.maxHp,'早期海空出擊不得傷害主城')}
 })
 
+test('群島 AI 運輸船在淺海會取得真正可離岸的航點',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,4,[2],[0,1,2,3],'isles','standard')
+  g.era[2]=1
+  g.time=700
+  const ship=g.spawnUnit(2,'transport',966.417,1134.029)
+  ship.aiArmyTransport=true
+  const passenger=g.spawnUnit(2,'infantry',900,1100)
+  passenger.embarkedOn=ship.id
+  const target=g.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.ok(target)
+
+  g.aiTransportAssault(2,target)
+
+  assert.ok(ship.target,'AI 應為淺海中的運輸船指定離岸航點')
+  assert.ok(Math.hypot(ship.target.x-ship.x,ship.target.y-ship.y)>20,'離岸航點不可是船目前的位置')
+  assert.ok(coastDistance('isles',ship.target.x,ship.target.y)>=160,'離岸航點需離開淺海，避免重複下達原地命令')
+})
+
 test('群島 AI 會先建立登陸灘頭，等待主城總攻時機',()=>{
   const g=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'isles','standard')
   const enemyHq=g.buildings.find(building=>building.team===0&&building.type==='hq')
