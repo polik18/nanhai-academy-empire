@@ -887,7 +887,7 @@ export class RTSGame {
     if(mode==='demolish'){
       const building=this.buildings.find(value=>value.team===team&&value.type!=='hq'&&D(value,{x,y})<BUILDING[value.type].radius+18)
       const attackers=this.units.filter(unit=>validIds.includes(unit.id)&&unit.type!=='worker'&&unit.type!=='transport')
-      if(!building||!attackers.length){this.alertOnce('demolish-invalid','拆除模式只能指定非主城的己方建築，並需選取作戰部隊。');return false}
+      if(!building||!attackers.length){this.alertOnce('demolish-invalid','拆除模式只能指定非主城的己方建築，並需選取作戰部隊。');this.recordReplay({kind:'command',x,y,team,ids:validIds.filter(id=>this.units.some(unit=>unit.id===id&&unit.type!=='worker'&&unit.type!=='transport')),mode});return false}
       for(const unit of attackers){unit.targetId=building.id;unit.target=null;unit.harvestId=null;unit.demolishTarget=true;unit.attackMove=false;delete unit.patrol;delete unit.guardPoint}
       this.recordReplay({kind:'command',x,y,team,ids:attackers.map(unit=>unit.id),mode})
       return true

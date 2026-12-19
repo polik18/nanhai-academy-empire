@@ -546,6 +546,7 @@ test('拆除模式可摧毀非主城己方建築，普通命令不會誤傷己�
   const infantry=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
   const farm=game.spawnBuilding(0,'farm',650,650,true)
   infantry.x=500;infantry.y=650
+  game.replayStart=game.checkpoint()
   assert.equal(game.command(farm.x,farm.y,0,[infantry.id],'move'),true)
   assert.notEqual(infantry.targetId,farm.id,'一般移動不能鎖定己方建築')
   assert.equal(game.command(farm.x,farm.y,0,[infantry.id],'demolish'),true,'明確拆除模式可指定己方建築')
@@ -554,6 +555,11 @@ test('拆除模式可摧毀非主城己方建築，普通命令不會誤傷己�
   assert.ok(!game.buildings.some(building=>building.id===farm.id),'己方建築應能由作戰部隊摧毀')
   const hq=game.buildings.find(building=>building.team===0&&building.type==='hq')
   assert.equal(game.command(hq.x,hq.y,0,[infantry.id],'demolish'),false,'主城不可使用拆除模式')
+  game.drainEvents()
+  const demolitionReplay=loadReplay(JSON.parse(JSON.stringify(game.replayData())))
+  assert.ok(demolitionReplay,'拆除命令必須可匯出重播')
+  demolitionReplay.seekReplay(demolitionReplay.replayEndTick)
+  assert.equal(demolitionReplay.replayVerified,true,'成功拆除及遭拒的主城拆除都應能在重播中得到相同戰局結果')
 })
 
 test('續建只接手未完工己方建築，敵方工地仍是攻擊目標',()=>{
