@@ -6,6 +6,12 @@ import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-o
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const selectWorker = game => { const worker=game.units.find(unit=>unit.team===0&&unit.type==='worker'); game.select(worker.x,worker.y); return worker }
+const checkpointHash = value => {
+  const stable = item => Array.isArray(item) ? `[${item.map(stable).join(',')}]` : item && typeof item === 'object' ? `{${Object.keys(item).filter(key => item[key] !== undefined).sort().map(key => `${JSON.stringify(key)}:${stable(item[key])}`).join(',')}}` : JSON.stringify(item) ?? 'null'
+  let hash=0x811c9dc5
+  for(const byte of new TextEncoder().encode(stable(value))){hash^=byte;hash=Math.imul(hash,0x01000193)}
+  return (hash>>>0).toString(16).padStart(8,'0')
+}
 
 test('小螢幕小地圖縮小並避開 HUD，桌面尺寸維持既有配置', () => {
   const portrait=minimapRectForViewport(390,844)
@@ -1075,6 +1081,17 @@ test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
   saved.state.wallets[0].food += 1
   assert.equal(restored.restoreCheckpoint(saved), false)
   assert.equal(restored.stateHash(), before)
+
+  for (const corrupt of [
+    value => { value.state.buildings[0].type='constructor' },
+    value => { value.state.units[0].id=value.state.units[1].id }
+  ]) {
+    const invalid=JSON.parse(JSON.stringify(source.checkpoint()))
+    corrupt(invalid)
+    invalid.hash=checkpointHash(invalid.state)
+    assert.equal(restored.restoreCheckpoint(invalid),false,'即使雜湊正確，結構損壞的快照也必須拒絕')
+    assert.equal(restored.stateHash(),before,'拒絕損壞快照不得部分覆寫現有戰局')
+  }
 })
 
 test('戰爭迷霧只顯示友軍視野範圍內的敵人', () => {

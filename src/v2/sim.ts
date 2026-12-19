@@ -552,73 +552,80 @@ export class RTSGame {
     const checkpoint = value as Partial<GameCheckpoint>
     if (checkpoint.version !== 9 || typeof checkpoint.hash !== 'string' || !checkpoint.state || typeof checkpoint.state !== 'object') return false
     const state = checkpoint.state as GameSnapshot
-    if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 8 || state.factions.some(f => typeof f !== 'string' || !(f in FACTIONS))) return false
+    const owns = (table: object, key: unknown) => typeof key === 'string' && Object.hasOwn(table, key)
+    if (!Array.isArray(state.factions) || state.factions.length < 2 || state.factions.length > 8 || state.factions.some(f => !owns(FACTIONS, f))) return false
     if (state.playerNames !== undefined && (!Array.isArray(state.playerNames) || state.playerNames.length !== state.factions.length || state.playerNames.some(name => typeof name !== 'string' || name.length > 16))) return false
-    if (typeof state.mapId !== 'string' || !(state.mapId in MAPS)) return false
+    if (!owns(MAPS, state.mapId)) return false
     if (!Array.isArray(state.alliances) || state.alliances.length !== state.factions.length || state.alliances.some(v => !Number.isInteger(v) || v < 0 || v >= state.factions.length)) return false
-    if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !(tech in TECHNOLOGIES)))) return false
+    if (!Array.isArray(state.technologies) || state.technologies.length !== state.factions.length || state.technologies.some(techs => !Array.isArray(techs) || techs.some(tech => !owns(TECHNOLOGIES, tech)))) return false
     if (state.researchQueue !== undefined && (!Array.isArray(state.researchQueue) || state.researchQueue.length !== state.factions.length || state.researchQueue.some(queue => queue !== null && (!queue || !(queue.tech in TECHNOLOGIES) || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (state.eraQueue !== undefined && (!Array.isArray(state.eraQueue) || state.eraQueue.length !== state.factions.length || state.eraQueue.some(queue => queue !== null && (!queue || !Number.isInteger(queue.target) || queue.target < 1 || queue.target > 3 || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > 3)) return false
     if(state.airRaidTeams!==undefined&&(!Array.isArray(state.airRaidTeams)||state.airRaidTeams.some(team=>!Number.isInteger(team)||team<0||team>=state.factions.length)||new Set(state.airRaidTeams).size!==state.airRaidTeams.length))return false
     if (!Array.isArray(state.wallets) || state.wallets.length !== state.factions.length || !Array.isArray(state.units) || !Array.isArray(state.buildings) || !Array.isArray(state.nodes) || !Array.isArray(state.effects) || !Array.isArray(state.projectiles) || !Array.isArray(state.events) || !Array.isArray(state.selected) || !Array.isArray(state.aiTeams) || !Array.isArray(state.warnings)) return false
-    if (state.units.some(unit => !unit || !Number.isInteger(unit.id) || unit.id < 1 || !(unit.type in UNIT) || !Number.isInteger(unit.team) || unit.team < 0 || unit.team >= state.factions.length || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.hp) || !Number.isFinite(unit.maxHp) || !Number.isFinite(unit.carrying) || (unit.embarkedOn !== null && !Number.isInteger(unit.embarkedOn)) || (unit.boardTargetId !== null && !Number.isInteger(unit.boardTargetId)) || (unit.buildingId !== undefined && !Number.isInteger(unit.buildingId)))) return false
+    if (state.units.some(unit => !unit || !Number.isInteger(unit.id) || unit.id < 1 || !owns(UNIT, unit.type) || !Number.isInteger(unit.team) || unit.team < 0 || unit.team >= state.factions.length || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.hp) || !Number.isFinite(unit.maxHp) || unit.maxHp <= 0 || unit.hp > unit.maxHp || !Number.isFinite(unit.carrying) || unit.carrying < 0 || (unit.embarkedOn !== null && !Number.isInteger(unit.embarkedOn)) || (unit.boardTargetId !== null && !Number.isInteger(unit.boardTargetId)) || (unit.buildingId !== undefined && !Number.isInteger(unit.buildingId)))) return false
+    if (state.buildings.some(building => !building || !Number.isInteger(building.id) || building.id < 1 || !owns(BUILDING, building.type) || !Number.isInteger(building.team) || building.team < 0 || building.team >= state.factions.length || !Number.isFinite(building.x) || !Number.isFinite(building.y) || !Number.isFinite(building.hp) || !Number.isFinite(building.maxHp) || building.maxHp <= 0 || building.hp > building.maxHp || !Number.isFinite(building.progress) || building.progress < 0 || building.progress > 1 || !Array.isArray(building.queue) || building.queue.some(item => !item || !owns(UNIT, item.type) || !Number.isFinite(item.remaining) || item.remaining < 0))) return false
+    if (state.nodes.some(node => !node || !Number.isInteger(node.id) || node.id < 1 || !['food','wood','stone','metal','fuel'].includes(node.type) || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.amount) || node.amount < 0 || !Number.isFinite(node.maxAmount) || node.maxAmount < node.amount)) return false
+    const allIds = [...state.units, ...state.buildings, ...state.nodes].map(entity => entity.id)
+    if (new Set(allIds).size !== allIds.length) return false
     if (state.units.some(unit => unit.embarkedOn !== null && !state.units.some(ship => ship.id === unit.embarkedOn && ship.type === 'transport' && ship.team === unit.team && ship.embarkedOn === null))) return false
     const sheltered=state.units.filter(unit=>unit.shelteredIn!==undefined)
     if(sheltered.some(unit=>!Number.isInteger(unit.shelteredIn)||!state.buildings.some(building=>building.id===unit.shelteredIn&&building.type==='shelter'&&building.team===unit.team))||new Set(sheltered.map(unit=>unit.shelteredIn)).size!==sheltered.length&&sheltered.some(unit=>state.units.filter(other=>other.shelteredIn===unit.shelteredIn).length>8))return false
     const resourceKeys: Resource[] = ['food', 'wood', 'stone', 'metal', 'fuel']
     if (state.wallets.some(wallet => !wallet || resourceKeys.some(key => !Number.isFinite(wallet[key]) || wallet[key] < 0))) return false
     if (state.selected.some(id => !Number.isInteger(id) || id < 1) || state.warnings.some(key => typeof key !== 'string')) return false
-    if(state.aiLostBuildings!==undefined&&(!Array.isArray(state.aiLostBuildings)||state.aiLostBuildings.some(key=>{if(typeof key!=='string'||!/^\d+:[a-z-]+$/.test(key))return true;const [team,type]=key.split(':');return Number(team)>=state.factions.length||!(type in BUILDING)})))return false
+    if(state.aiLostBuildings!==undefined&&(!Array.isArray(state.aiLostBuildings)||state.aiLostBuildings.some(key=>{if(typeof key!=='string'||!/^\d+:[a-z-]+$/.test(key))return true;const [team,type]=key.split(':');return Number(team)>=state.factions.length||!owns(BUILDING,type)})))return false
     if (state.draw !== undefined && typeof state.draw !== 'boolean') return false
     if (!Number.isInteger(state.tick) || state.tick < 0 || !Number.isFinite(state.time) || state.time < 0 || !Number.isInteger(state.id) || state.id < 1 || !Number.isFinite(state.aiClock) || typeof state.aiEnabled !== 'boolean' || (state.winner !== null && (!Number.isInteger(state.winner) || state.winner < 0 || state.winner >= state.factions.length))) return false
     if (hashText(stableStringify(state)) !== checkpoint.hash) return false
 
-    this.factions = [...state.factions]
-    this.playerNames = state.playerNames ? [...state.playerNames] : this.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
-    this.alliances = [...state.alliances]
-    this.mapId = state.mapId
-    this.technologies = structuredClone(state.technologies)
-    this.researchQueue = structuredClone(state.researchQueue ?? this.factions.map(() => null))
-    this.eraQueue = structuredClone(state.eraQueue ?? this.factions.map(() => null))
-    this.era = [...state.era]
-    this.wallets = structuredClone(state.wallets)
-    this.units = structuredClone(state.units)
-    this.buildings = structuredClone(state.buildings)
-    this.unitBuckets.clear()
-    this.buildingBuckets.clear()
-    this.spatialBucketEpoch = -1
-    this.nodes = structuredClone(state.nodes)
-    this.effects = structuredClone(state.effects)
-    this.projectiles = structuredClone(state.projectiles)
-    this.events = structuredClone(state.events)
-    this.selected = new Set(state.selected)
-    this.tick = state.tick
-    this.time = state.time
-    this.winner = state.winner
-    this.draw = state.draw === true
-    this.id = state.id
-    this.aiClock = state.aiClock
-    this.aiDifficulty = state.aiDifficulty ?? 'standard'
-    this.alarmClock=state.alarmClock??0;this.alarmClearClock=state.alarmClearClock??0;this.airRaidActive=state.airRaidActive??false;this.airRaidTeams=new Set(state.airRaidTeams??[])
-    this.aiEnabled = state.aiEnabled
-    this.aiTeams = [...state.aiTeams]
-    this.aiLostBuildings = new Set(state.aiLostBuildings??[])
-    this.movementRoutes.clear()
-    this.movementRetryAt.clear()
-    this.warnings = new Set(state.warnings)
-    const valid = this.stateHash() === checkpoint.hash
-    if (valid) {
-      if (!preserveReplaySource) this.replaySource = null
-      this.replayStart = structuredClone(checkpoint as GameCheckpoint)
-      this.replayActions = []
-      this.replayPlayback = null
-      this.suppressReplayRecord = false
-      this.replayComplete = false
-      this.replayVerified = null
-      this.pendingReplayHash = null
-    }
-    return valid
+    const candidate = Object.assign(Object.create(Object.getPrototypeOf(this)), this) as RTSGame
+    candidate.unitBuckets = new Map(this.unitBuckets)
+    candidate.buildingBuckets = new Map(this.buildingBuckets)
+    candidate.movementRoutes = new Map()
+    candidate.movementRetryAt = new Map()
+    candidate.factions = [...state.factions]
+    candidate.playerNames = state.playerNames ? [...state.playerNames] : candidate.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
+    candidate.alliances = [...state.alliances]
+    candidate.mapId = state.mapId
+    candidate.technologies = structuredClone(state.technologies)
+    candidate.researchQueue = structuredClone(state.researchQueue ?? candidate.factions.map(() => null))
+    candidate.eraQueue = structuredClone(state.eraQueue ?? candidate.factions.map(() => null))
+    candidate.era = [...state.era]
+    candidate.wallets = structuredClone(state.wallets)
+    candidate.units = structuredClone(state.units)
+    candidate.buildings = structuredClone(state.buildings)
+    candidate.unitBuckets.clear()
+    candidate.buildingBuckets.clear()
+    candidate.spatialBucketEpoch = -1
+    candidate.nodes = structuredClone(state.nodes)
+    candidate.effects = structuredClone(state.effects)
+    candidate.projectiles = structuredClone(state.projectiles)
+    candidate.events = structuredClone(state.events)
+    candidate.selected = new Set(state.selected)
+    candidate.tick = state.tick
+    candidate.time = state.time
+    candidate.winner = state.winner
+    candidate.draw = state.draw === true
+    candidate.id = state.id
+    candidate.aiClock = state.aiClock
+    candidate.aiDifficulty = state.aiDifficulty ?? 'standard'
+    candidate.alarmClock=state.alarmClock??0;candidate.alarmClearClock=state.alarmClearClock??0;candidate.airRaidActive=state.airRaidActive??false;candidate.airRaidTeams=new Set(state.airRaidTeams??[])
+    candidate.aiEnabled = state.aiEnabled
+    candidate.aiTeams = [...state.aiTeams]
+    candidate.aiLostBuildings = new Set(state.aiLostBuildings??[])
+    candidate.warnings = new Set(state.warnings)
+    if(candidate.stateHash()!==checkpoint.hash)return false
+    if(!preserveReplaySource)candidate.replaySource=null
+    candidate.replayStart=structuredClone(checkpoint as GameCheckpoint)
+    candidate.replayActions=[]
+    candidate.replayPlayback=null
+    candidate.suppressReplayRecord=false
+    candidate.replayComplete=false
+    candidate.replayVerified=null
+    candidate.pendingReplayHash=null
+    Object.assign(this,candidate)
+    return true
   }
   setAiTeams(teams: Team[]) {
     this.aiTeams = [...new Set(teams.filter(team => team >= 0 && team < this.factions.length))]
