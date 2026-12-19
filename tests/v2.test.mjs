@@ -944,9 +944,11 @@ test('群島 AI 找不到安全拓展島時會讓資源運輸船返航卸下工�
 
   assert.ok(ship.target,'載有工人的資源船應取得返航航點，不可停在海上等待不存在的拓展島')
   assert.ok(!isLandAt('isles',ship.target.x,ship.target.y),'返航航點應設在安全海域')
-  const landing=coastalPoint('isles',hq,'land',50),homeSea=coastalPoint('isles',landing,'sea',45)
-  ship.x=homeSea.x;ship.y=homeSea.y;ship.target=null
-  game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
+  for(let tick=0;tick<1600&&cargo.some(worker=>worker.embarkedOn===ship.id);tick++){
+    game.update(.05)
+    game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
+    game.drainEvents()
+  }
   assert.ok(cargo.every(worker=>worker.embarkedOn===null&&worker.boardTargetId===null),'返航抵達主城岸邊後應卸下乘員，避免工人長期留在船上')
 })
 

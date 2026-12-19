@@ -1514,14 +1514,12 @@ export class RTSGame {
       const destinations=this.nodes.filter(node=>node.amount>0&&landRegionAt(this.mapId,node.x,node.y)!==originRegion&&!this.buildings.some(building=>building.type==='hq'&&!this.isAlly(team,building.team)&&landRegionAt(this.mapId,building.x,building.y)===landRegionAt(this.mapId,node.x,node.y)))
       const returnCargoToHome=()=>{
         if(!home)return
-        const landing=coastalPoint(this.mapId,home,'land',50)
+        const island=MAPS[this.mapId].islands[landRegionAt(this.mapId,home.x,home.y)]
+        const dx=island?(ship.x-island.x)/island.rx:0,dy=island?(ship.y-island.y)/island.ry:0,length=Math.hypot(dx,dy)||1
+        const approach=island?{x:island.x+dx/length*island.rx*1.2,y:island.y+dy/length*island.ry*1.2}:home
+        const landing=coastalPoint(this.mapId,approach,'land',50)
         const homeSea=coastalPoint(this.mapId,landing,'sea',45)
-        const homeRegion=landRegionAt(this.mapId,home.x,home.y),island=MAPS.isles.islands[homeRegion]
-        const distant=D(ship,homeSea)>550&&(Math.abs(ship.x-homeSea.x)>500||Math.abs(ship.y-homeSea.y)>500)
-        const corridorY=island?clamp(island.y+(island.y<WORLD.height/2?1:-1)*(island.ry+100),80,WORLD.height-80):homeSea.y
-        const seaLane=[{x:island?.x??homeSea.x,y:corridorY},{x:homeSea.x,y:corridorY}]
-        const waypoint=distant?seaLane.find(point=>D(ship,point)>80):undefined
-        if(D(ship,landing)>220)ship.target=waypoint??homeSea
+        if(D(ship,landing)>220)ship.target=homeSea
         else this.unloadTransport(ship.id,landing.x,landing.y,team)
       }
       if(!destinations.length){returnCargoToHome();return}
