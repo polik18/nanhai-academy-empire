@@ -127,6 +127,7 @@ try {
   await acceptedPlayer.locator('#battle-gate').waitFor({state:'visible',timeout:15_000})
   assert.match(await acceptedPlayer.locator('#battle-gate-copy').textContent(),/暫停|房主/,'stale updates must show recovery controls instead of an unresponsive battlefield')
   await hostPage.evaluate(()=>{window.__gameNetwork.send=window.__realNetworkSend})
+  await Promise.all([hostPage,acceptedPlayer].map(page=>page.evaluate(()=>Object.defineProperty(document,'visibilityState',{configurable:true,get:()=> 'visible'}))))
   await acceptedPlayer.locator('#battle-wait').click()
   await hostPage.locator('#battle-gate').waitFor({state:'hidden',timeout:15_000})
   await acceptedPlayer.locator('#battle-gate').waitFor({state:'hidden',timeout:15_000})
