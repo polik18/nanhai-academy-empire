@@ -22,10 +22,11 @@ for (const map of maps) {
 }
 
 const wins = Object.fromEntries(factions.map(faction => [faction, results.filter(result => result.winner === faction).length]))
+const appearances = Object.fromEntries(factions.map(faction => [faction, results.filter(result => result.first === faction || result.second === faction).length]))
 console.log(`AI 勢力配對矩陣：${results.length} 場，三地圖 × 三組配對 × 雙席位順序`)
 console.log('| 勢力 | 勝場 | 樣本勝率 |')
 console.log('|---|---:|---:|')
-for (const faction of factions) console.log(`| ${factionNames[faction]} | ${wins[faction]} | ${Math.round(wins[faction] / results.length * 100)}% |`)
+for (const faction of factions) console.log(`| ${factionNames[faction]} | ${wins[faction]}/${appearances[faction]} | ${Math.round(wins[faction] / appearances[faction] * 100)}% |`)
 console.log(`未決／平局：${results.filter(result => result.winner === null).length}`)
 console.log(`終局時間範圍：${Math.min(...results.map(result => result.minutes))}–${Math.max(...results.map(result => result.minutes))} 分鐘`)
 for (const result of results) console.log(`${mapNames[result.map]}｜${factionNames[result.first]} vs ${factionNames[result.second]}｜${result.winner ? factionNames[result.winner] : result.draw ? '平局' : '未決'}｜${result.minutes} 分鐘`)
