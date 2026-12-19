@@ -40,6 +40,13 @@ try {
   })
 
   const hostPage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  // Keep the host logically foregrounded while this test exercises recovery.
+  // Playwright opens later pages in the same headless window; Chromium can
+  // otherwise emit a real hidden transition that races the recovery protocol.
+  await hostPage.addInitScript(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
   hostPage.on('pageerror', error => console.error(`HOST PAGE ERROR: ${error.message}`))
   await hostPage.goto(`http://${host}:${appPort}/`)
   await hostPage.locator('#create-room').click()
@@ -80,6 +87,10 @@ try {
   await cancelledPlayer.close()
 
   const acceptedPlayer = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await acceptedPlayer.addInitScript(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
   acceptedPlayer.on('pageerror', error => console.error(`ACCEPTED PLAYER PAGE ERROR: ${error.message}`))
   let releaseChallengerArt
   const challengerArtGate=new Promise(resolve=>{releaseChallengerArt=resolve})

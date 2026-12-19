@@ -302,8 +302,12 @@ export class AuthorityLobby extends DurableObject {
           this.snapshot(room, seat, true)
       } else send(socket, { type: 'error', requestId, message: '操作未成功：請確認資源、時代、建築與人口條件' })
       } else if (packet.type === 'chat' && typeof packet.text === 'string') {
-        const chat = { type: 'chat', team: seat.team, nickname: String(packet.nickname || `玩家 ${seat.team + 1}`).slice(0, 16), text: packet.text.trim().slice(0, 240) }
-        if (chat.text) for (const member of room.seats.values()) if (member.connected) send(member.socket, chat)
+        const members = [...room.seats.values()].filter(member => member.socket?.readyState === WebSocket.OPEN)
+        const chat = { type: 'chat', messageId: typeof packet.messageId === 'string' ? packet.messageId.slice(0, 128) : undefined, team: seat.team, recipientCount: members.filter(member => member.team !== seat.team).length, nickname: String(packet.nickname || `玩家 ${seat.team + 1}`).slice(0, 16), text: packet.text.trim().slice(0, 240) }
+        if (chat.text) for (const member of members) send(member.socket, chat)
+      } else if (packet.type === 'chat-ack' && typeof packet.messageId === 'string' && packet.messageId.length <= 128) {
+        const ack = { type: 'chat-ack', messageId: packet.messageId, team: seat.team }
+        for (const member of room.seats.values()) if (member.socket?.readyState === WebSocket.OPEN) send(member.socket, ack)
       } else if (packet.type === 'ping') send(socket, { type: 'pong', nonce: packet.nonce, time: now })
       else if (packet.type === 'latency-report' && Number.isFinite(packet.milliseconds)) {
         seat.latency = Math.max(0, Math.min(60_000, Math.round(packet.milliseconds)))

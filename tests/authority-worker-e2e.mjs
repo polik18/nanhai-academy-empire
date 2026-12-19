@@ -103,6 +103,17 @@ try {
     players.push({ socket: player, packet: playerPacket })
   }
 
+  const messageId = crypto.randomUUID()
+  const roomChats = players.map(({ packet }) => packet('chat', chat => chat.messageId === messageId))
+  players[1].socket.send(JSON.stringify({ type: 'chat', messageId, nickname: '送達驗收', text: '確認七席訊息送達' }))
+  const deliveredChats = await Promise.all(roomChats)
+  assert.ok(deliveredChats.every(chat => chat.team === 1 && chat.recipientCount === 7 && chat.text === '確認七席訊息送達'), 'authority chat should relay the sender seat and recipient count to all eight clients')
+  const recipientAcks = players.filter((_, team) => team !== 1)
+  const allAckedAtHost = recipientAcks.map(({ packet }, index) => hostPacket('chat-ack', ack => ack.messageId === messageId && ack.team === (index === 0 ? 0 : index + 1)))
+  for (const [index, recipient] of recipientAcks.entries()) recipient.socket.send(JSON.stringify({ type: 'chat-ack', messageId }))
+  const chatAcks = await Promise.all(allAckedAtHost)
+  assert.equal(new Set(chatAcks.map(ack => ack.team)).size, 7, 'every other connected seat should be able to acknowledge delivery once')
+
   const readyStates = players.map(({ packet }) => packet('room-status', status => status.players?.length === 8 && status.players.every(player => player.connected && player.ready)))
   for (const { socket } of players) socket.send(JSON.stringify({ type: 'ready', ready: true }))
   await Promise.all(readyStates)
