@@ -1389,7 +1389,13 @@ export class RTSGame {
     const queuedNavalCount=(type:UnitType)=>ai.filter(unit=>unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type===type).length,0)
     const transportTarget=this.aiShouldLandOnIsles(team)?2:1
     if(this.era[team]>=1&&transportCount<transportTarget&&canSpendWithoutBlockingEra(UNIT.transport.cost))this.train('transport',team)
-    if(this.aiShouldLandOnIsles(team)){const transports=ai.filter(unit=>unit.type==='transport').sort((a,b)=>a.id-b.id);if(transports.length>=2)transports.at(-1)!.aiArmyTransport=true}
+    if(this.aiShouldLandOnIsles(team)){
+      const transports=ai.filter(unit=>unit.type==='transport').sort((a,b)=>a.id-b.id)
+      if(transports.length>=2){
+        const armyTransport=transports.find(unit=>unit.aiArmyTransport)??transports.at(-1)!
+        for(const transport of transports)if(transport===armyTransport)transport.aiArmyTransport=true;else delete transport.aiArmyTransport
+      }
+    }
     if(this.era[team]>=1&&transportCount>0&&queuedNavalCount('gunboat')<2&&canSpendWithoutBlockingEra(UNIT.gunboat.cost))this.train('gunboat',team)
     if(this.era[team]>=1&&transportCount>0&&queuedNavalCount('fastboat')<2&&canSpendWithoutBlockingEra(UNIT.fastboat.cost))this.train('fastboat',team)
     if(this.era[team]>=2&&queuedNavalCount('warship')<3&&canSpendWithoutBlockingEra(UNIT.warship.cost))this.train('warship',team)
@@ -1422,6 +1428,10 @@ export class RTSGame {
     ship.aiArmyTransport=true
     const homeRegion=landRegionAt(this.mapId,hq.x,hq.y),targetRegion=landRegionAt(this.mapId,target.x,target.y)
     if(homeRegion<0||targetRegion<0||homeRegion===targetRegion)return
+    const troopsByRegion=MAPS.isles.islands.map((_,region)=>({region,units:this.units.filter(unit=>unit.team===team&&unit.embarkedOn===null&&unit.type!=='worker'&&unit.type!=='transport'&&!unit.buildingId&&UNIT[unit.type].domain==='land'&&landRegionAt(this.mapId,unit.x,unit.y)===region)})).filter(group=>group.units.length>0&&group.region!==targetRegion)
+    const sourceGroup=troopsByRegion.sort((a,b)=>b.units.length-a.units.length||(a.region===homeRegion?-1:b.region===homeRegion?1:a.region-b.region))[0]
+    if(!sourceGroup)return
+    const sourceRegion=sourceGroup.region
     const center={x:WORLD.width/2,y:WORLD.height/2}
     const facingCoast=(region:number,towardRegion:number,domain:'land'|'sea',margin:number):Point=>{
       const island=MAPS.isles.islands[region],toward=MAPS.isles.islands[towardRegion]
@@ -1442,7 +1452,7 @@ export class RTSGame {
       }
       return center
     }
-    const homeSea=facingCoast(homeRegion,targetRegion,'sea',45),landing=facingCoast(targetRegion,homeRegion,'land',80),targetSea=facingCoast(targetRegion,homeRegion,'sea',45)
+    const sourceSea=facingCoast(sourceRegion,targetRegion,'sea',45),landing=facingCoast(targetRegion,sourceRegion,'land',80),targetSea=facingCoast(targetRegion,sourceRegion,'sea',45)
     const nearestIsland=(point:Point)=>MAPS.isles.islands.map((island,index)=>({index,distance:Math.abs(Math.hypot((point.x-island.x)/island.rx,(point.y-island.y)/island.ry)-1)})).sort((a,b)=>a.distance-b.distance)[0]?.index
     const cargo=this.units.filter(unit=>unit.embarkedOn===ship.id)
     if(cargo.length){
@@ -1456,14 +1466,14 @@ export class RTSGame {
       else ship.target=targetSea
       return
     }
-    if(nearestIsland(ship)!==homeRegion||coastDistance(this.mapId,ship.x,ship.y)>160){
+    if(nearestIsland(ship)!==sourceRegion||coastDistance(this.mapId,ship.x,ship.y)>160){
       if(ship.target)return
-      if(coastDistance(this.mapId,ship.x,ship.y)<150){const region=nearestIsland(ship);ship.target=region===homeRegion?radialSea(homeRegion,ship,180):center}
+      if(coastDistance(this.mapId,ship.x,ship.y)<150){const region=nearestIsland(ship);ship.target=region===sourceRegion?radialSea(sourceRegion,ship,180):center}
       else if(D(ship,center)>220)ship.target=center
-      else ship.target=homeSea
+      else ship.target=sourceSea
       return
     }
-    const passengers=this.units.filter(unit=>unit.team===team&&unit.embarkedOn===null&&unit.type!=='worker'&&unit.type!=='transport'&&UNIT[unit.type].domain==='land'&&landRegionAt(this.mapId,unit.x,unit.y)===homeRegion&&!unit.buildingId).sort((a,b)=>D(ship,a)-D(ship,b)).slice(0,TRANSPORT_CAPACITY)
+    const passengers=sourceGroup.units.sort((a,b)=>D(ship,a)-D(ship,b)||a.id-b.id).slice(0,TRANSPORT_CAPACITY)
     for(const passenger of passengers){passenger.boardTargetId=ship.id;passenger.target=null;passenger.targetId=null}
     if(passengers.length)ship.target=null
   }

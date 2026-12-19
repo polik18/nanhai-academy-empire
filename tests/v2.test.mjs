@@ -876,6 +876,41 @@ test('群島 AI 運輸船在淺海會取得真正可離岸的航點',()=>{
   assert.ok(coastDistance('isles',ship.target.x,ship.target.y)>=160,'離岸航點需離開淺海，避免重複下達原地命令')
 })
 
+test('群島 AI 會用軍用運輸船接回已登陸的進攻部隊',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,4,[2],[0,1,2,3],'isles','standard')
+  g.era[2]=1
+  g.time=700
+  const source=MAPS.isles.islands[0]
+  const sea=coastalPoint('isles',source,'sea',55)
+  const ship=g.spawnUnit(2,'transport',sea.x,sea.y)
+  ship.aiArmyTransport=true
+  const troops=g.units.filter(unit=>unit.team===2&&unit.type!=='worker'&&unit.type!=='transport'&&UNIT[unit.type].domain==='land')
+  for(const unit of troops){unit.x=source.x;unit.y=source.y;unit.target=null;unit.targetId=null}
+  while(troops.length<4){const unit=g.spawnUnit(2,'infantry',source.x,source.y);troops.push(unit)}
+  const target=g.buildings.find(building=>building.team===3&&building.type==='hq')
+  assert.ok(target)
+
+  g.aiTransportAssault(2,target)
+
+  assert.ok(troops.some(unit=>unit.boardTargetId===ship.id),'進攻部隊已在外島時，AI 應讓軍用運輸船接兵再攻下一島')
+})
+
+test('群島 AI 只保留一艘軍用運輸船，其他船仍可執行資源運輸',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,4,[3],[0,1,2,3],'isles','standard')
+  g.era[3]=1
+  g.time=700
+  const first=g.spawnUnit(3,'transport',1700,350)
+  const second=g.spawnUnit(3,'transport',1800,350)
+  first.aiArmyTransport=true
+  second.aiArmyTransport=true
+
+  g.aiTurn(3)
+
+  assert.equal(g.units.filter(unit=>unit.team===3&&unit.type==='transport'&&unit.aiArmyTransport).length,1,'替換／增援運輸船後仍只能有一艘軍用船')
+  assert.equal(first.aiArmyTransport,true,'既有軍用船仍執行攻城任務')
+  assert.equal(!!second.aiArmyTransport,false,'其他船須保留給工人與資源運輸')
+})
+
 test('群島 AI 會先建立登陸灘頭，等待主城總攻時機',()=>{
   const g=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'isles','standard')
   const enemyHq=g.buildings.find(building=>building.team===0&&building.type==='hq')
