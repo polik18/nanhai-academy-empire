@@ -1,5 +1,10 @@
 # 南海爭霸 V2 全專案品質改善計畫
 
+## v1.7 執行狀態（2026-12-19）
+
+- 壞 checkpoint 矩陣擴為 14 類，所有案例重算有效 hash，確認驗證器依結構拒絕而非只靠 hash 不符：單位／建物／資源／地圖 enum、重複 ID、研究與生產佇列、事件／特效／投射物、登船關聯、缺少錢包、非法資源數值與 AI 難度。每次拒絕後目前戰局 hash 保持不變。
+- 加上 v9／v1 固定 fixture 測試；上一輪 V2 E2E 已覆蓋截斷 JSON、超過 8 MiB 檔案拒絕及現局保持不變。本輪完整 `npm test` 127/127 通過。尚未涵蓋所有舊版來源樣本和每種邊界組合，存檔安全仍保留後續稽核項目。
+
 ## v1.6 執行狀態（2026-12-19）
 
 - 已為現行支援的 checkpoint v9 與 replay v1 建立固定 fixture：`tests/fixtures/checkpoints/checkpoint-v9-initial.json`、`replay-v1-training.json`。回歸驗證兩者可還原／播放到相同 hash；checkpoint v8、replay v2、缺少快照及超出重播 tick 的命令均明確拒絕。

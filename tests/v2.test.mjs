@@ -1083,17 +1083,26 @@ test('V2 checkpoint 可 round-trip 還原且拒絕損毀資料', () => {
   assert.equal(restored.restoreCheckpoint(saved), false)
   assert.equal(restored.stateHash(), before)
 
-  for (const corrupt of [
-    value => { value.state.buildings[0].type='constructor' },
-    value => { value.state.units[0].id=value.state.units[1].id },
-    value => { value.state.effects.push({type:'constructor',x:0,y:0,time:0,maxTime:1,color:'#fff',size:1}) },
-    value => { value.state.events.push({type:'hit',team:99}) },
-    value => { value.state.researchQueue[0]={tech:'constructor',remaining:1,total:2} }
+  for (const [label,corrupt] of [
+    ['建築 enum',value => { value.state.buildings[0].type='constructor' }],
+    ['單位 enum',value => { value.state.units[0].type='constructor' }],
+    ['重複實體 ID',value => { value.state.units[0].id=value.state.units[1].id }],
+    ['資源 enum',value => { value.state.nodes[0].type='constructor' }],
+    ['研究佇列 enum',value => { value.state.researchQueue[0]={tech:'constructor',remaining:1,total:2} }],
+    ['建築生產佇列',value => { value.state.buildings.find(building=>building.type==='barracks').queue.push({type:'constructor',remaining:1}) }],
+    ['特效 enum',value => { value.state.effects.push({type:'constructor',x:0,y:0,time:0,maxTime:1,color:'#fff',size:1}) }],
+    ['投射物 enum',value => { value.state.projectiles.push({targetId:1,fromTeam:0,x:0,y:0,damage:1,speed:1,type:'constructor',color:'#fff'}) }],
+    ['事件席位',value => { value.state.events.push({type:'hit',team:99}) }],
+    ['單位船隻關聯',value => { value.state.units[0].embarkedOn=99999 }],
+    ['缺少錢包欄位',value => { delete value.state.wallets }],
+    ['非有限資源數值',value => { value.state.wallets[0].food=null }],
+    ['未知地圖 enum',value => { value.state.mapId='constructor' }],
+    ['未知 AI 難度',value => { value.state.aiDifficulty='impossible' }]
   ]) {
     const invalid=JSON.parse(JSON.stringify(source.checkpoint()))
     corrupt(invalid)
     invalid.hash=checkpointHash(invalid.state)
-    assert.equal(restored.restoreCheckpoint(invalid),false,'即使雜湊正確，結構損壞的快照也必須拒絕')
+    assert.equal(restored.restoreCheckpoint(invalid),false,`${label} 即使雜湊正確也必須拒絕`)
     assert.equal(restored.stateHash(),before,'拒絕損壞快照不得部分覆寫現有戰局')
   }
 })
