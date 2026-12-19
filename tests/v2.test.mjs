@@ -561,6 +561,27 @@ test('AI 第一座農田須由拓荒者付費施工',()=>{
   assert.ok(game.units.some(unit=>unit.team===1&&unit.type==='worker'&&unit.buildingId===farm.id),'AI 應派拓荒者到第一座農田')
 })
 
+test('AI 不會把工地放在拓荒者無法站立的岸邊位置',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,4,[],[0,1,2,3],'isles','standard')
+  const island=MAPS.isles.islands[1]
+  const unsafeSite={x:island.x+310,y:island.y-50}
+  const unsafeWorkPoint={x:unsafeSite.x+BUILDING.house.radius+24,y:unsafeSite.y}
+  assert.ok(isLandAt('isles',unsafeSite.x,unsafeSite.y)&&coastDistance('isles',unsafeSite.x,unsafeSite.y)>=45,'測試工地中心需為合法陸地')
+  assert.ok(coastDistance('isles',unsafeWorkPoint.x,unsafeWorkPoint.y)<37,'測試工人的東側工作位置需落在不可通行淺岸')
+
+  assert.equal(game.aiBuildBuilding(1,'house',unsafeSite),true,'AI 應改選工作位置可到達的建址')
+  const house=game.buildings.find(building=>building.team===1&&building.type==='house'&&building.progress<1)
+  assert.ok(house)
+  const workPoint=game.constructionWorkPoint(house,0,1)
+  assert.ok(workPoint&&isLandAt('isles',workPoint.x,workPoint.y)&&coastDistance('isles',workPoint.x,workPoint.y)>=37,'AI 應把工人派到可通行的岸內工作位置')
+  const worker=game.units.find(unit=>unit.team===1&&unit.buildingId===house.id)
+  assert.ok(worker)
+  for(let i=0;i<600&&house.progress===0;i++)game.update(.05)
+  for(let i=0;i<1200&&house.progress<1;i++)game.update(.05)
+  assert.equal(house.progress,1,'重新選址後工人應抵達並完成施工')
+  assert.equal(worker.buildingId,undefined,'完工後工人應解除施工指派')
+})
+
 test('AI 的核心周邊建築被摧毀後，零資源且沒有工人時不得免費長回來',()=>{
   const game=new RTSGame('jianguo','guoyu',false)
   game.aiTeams=[1]

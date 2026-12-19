@@ -1097,6 +1097,23 @@ export class RTSGame {
     if(isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=clearance)return point
     return coastalPoint(this.mapId,point,'land',clearance)
   }
+  private constructionWorkPoint(building:{id?:number;type:BuildingType;x:number;y:number},index:number,count:number):Point|null {
+    if(building.type==='dock'){
+      const point=coastalPoint(this.mapId,{x:building.x+Math.cos(index/count*Math.PI*2)*12,y:building.y+Math.sin(index/count*Math.PI*2)*12},'land',37)
+      return isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37&&D(point,building)<=BUILDING.dock.radius+55?point:null
+    }
+    const region=landRegionAt(this.mapId,building.x,building.y),baseAngle=index/count*Math.PI*2,offset=BUILDING[building.type].radius+24
+    const legacyPoint={x:building.x+Math.cos(baseAngle)*offset,y:building.y+Math.sin(baseAngle)*offset}
+    if(isLandAt(this.mapId,legacyPoint.x,legacyPoint.y)&&coastDistance(this.mapId,legacyPoint.x,legacyPoint.y)>=37)return legacyPoint
+    for(let attempt=0;attempt<16;attempt++){
+      const angle=baseAngle+attempt*Math.PI/8,point={x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset}
+      if(!isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<37)continue
+      if(MAPS[this.mapId].islands.length&&landRegionAt(this.mapId,point.x,point.y)!==region)continue
+      if(this.buildings.some(other=>other.id!==building.id&&D(point,other)<BUILDING[other.type].radius+25))continue
+      return point
+    }
+    return null
+  }
   private damage(target: UnitState|BuildingState, amount:number, type:UnitType|'tower', team:Team) {
     if(!('queue' in target)&&target.shelteredIn!==undefined&&type!=='tower'&&UNIT[type].domain==='air')return
     let bonus=COUNTERS[type][target.type]??1
@@ -1188,7 +1205,7 @@ export class RTSGame {
     for(const u of this.fairOrder(this.units)){
       if(u.embarkedOn!==null||u.shelteredIn!==undefined)continue
       if(u.healer){const church=this.buildings.find(building=>building.id===u.targetId&&building.type==='church'&&building.hp>0),patient=this.units.find(unit=>unit.id===u.healingTargetId&&unit.team===u.team&&!unit.healer&&unit.hp<unit.maxHp);if(!church||!patient){this.units=this.units.filter(unit=>unit.id!==u.id);continue}if(D(u,patient)>34){u.target={x:patient.x,y:patient.y};this.move(u,patient,dt,27);continue}u.target=null;const healed=Math.min(patient.maxHp-patient.hp,22*dt);patient.hp+=healed;if(healed>0&&this.tick%10===u.id%10){this.effects.push({type:'heal',x:patient.x,y:patient.y-10,time:.72,maxTime:.72,color:'#8dffb4',size:24});if(this.tick%24===u.id%24)this.events.push({type:'heal',x:patient.x,y:patient.y,team:u.team})}if(patient.hp>=patient.maxHp-.5)this.units=this.units.filter(unit=>unit.id!==u.id);continue}
-      if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),angle=builders.length?index/builders.length*Math.PI*2:0,offset=BUILDING[building.type].radius+24,point=building.type==='dock'?coastalPoint(this.mapId,{x:building.x+Math.cos(angle)*12,y:building.y+Math.sin(angle)*12},'land',37):{x:building.x+Math.cos(angle)*offset,y:building.y+Math.sin(angle)*offset};this.move(u,point,dt,4);continue}
+      if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),point=this.constructionWorkPoint(building,Math.max(0,index),Math.max(1,builders.length));if(point)this.move(u,point,dt,4);continue}
       const stat=UNIT[u.type],range=stat.range*(this.factions[u.team]==='shiyou'&&this.hasTech(u.team,'tidewing')&&(UNIT[u.type].domain==='air'||NAVAL_COMBAT_TYPES.includes(u.type))?1.15:1);u.attackTimer=Math.max(0,u.attackTimer-dt)
       if(u.boardTargetId!==null){
         const ship=this.units.find(unit=>unit.id===u.boardTargetId&&unit.type==='transport'&&unit.team===u.team&&unit.embarkedOn===null)
@@ -1315,6 +1332,7 @@ export class RTSGame {
     }
     for(const site of sites){
       if(type!=='dock'&&this.buildings.some(building=>D(building,site)<BUILDING[type].radius+BUILDING[building.type].radius+42))continue
+      if(!this.constructionWorkPoint({type,x:site.x,y:site.y},0,1))continue
       for(const worker of workers){
       if(this.buildFailureReason(type,site.x,site.y,team,[worker.id]))continue
       return this.build(type,site.x,site.y,team,[worker.id])
