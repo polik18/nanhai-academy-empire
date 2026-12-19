@@ -988,6 +988,27 @@ test('群島 AI 只保留一艘軍用運輸船，其他船仍可執行資源運�
   assert.equal(!!second.aiArmyTransport,false,'其他船須保留給工人與資源運輸')
 })
 
+test('群島資源運輸船會航向缺少資源的工人島，不會在中央海域原地繞航',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,'isles','standard')
+  const team=1,region=3,island=MAPS.isles.islands[region]
+  g.aiTeams=[team]
+  g.era[team]=3
+  g.time=1000
+  const workers=g.units.filter(unit=>unit.team===team&&unit.type==='worker')
+  for(const worker of workers){worker.x=island.x;worker.y=island.y;worker.harvestId=null}
+  for(const node of g.nodes)if(landRegionAt('isles',node.x,node.y)===region)node.amount=0
+  const ship=g.spawnUnit(team,'transport',WORLD.width/2,WORLD.height/2)
+  assert.equal(isLandAt('isles',ship.x,ship.y),false,'測試船應在中央海域')
+
+  g.aiExpandIsland(team,workers)
+
+  assert.ok(ship.target,'缺資源的工人島應觸發接駁航線')
+  assert.ok(Math.hypot(ship.target.x-ship.x,ship.target.y-ship.y)>100,'航點必須離開中央海域，而非貼著船的現址')
+  assert.equal(isLandAt('isles',ship.target.x,ship.target.y),false,'接駁航點必須位於海上')
+  const closestRegion=MAPS.isles.islands.map((candidate,index)=>({index,distance:Math.hypot(ship.target.x-candidate.x,ship.target.y-candidate.y)})).sort((a,b)=>a.distance-b.distance)[0]?.index
+  assert.equal(closestRegion,region,'資源船要前往提出接駁需求的島')
+})
+
 test('群島 AI 找不到安全拓展島時會讓資源運輸船返航卸下工人',()=>{
   for(const team of [0,1,2,3]){
     const game=new RTSGame('jianguo','guoyu',false,4,[],[0,1,2,3],'isles','standard')
@@ -1055,6 +1076,25 @@ test('群島 AI 會先付費興建外島前哨，不被軍用運輸與時代建�
   assert.equal(worker.buildingId,outpost.id,'必須指派工人到前哨施工')
   assert.equal(g.wallets[1].wood,before.wood-BUILDING.outpost.cost.wood,'前哨必須支付木材')
   assert.equal(g.wallets[1].stone,before.stone-BUILDING.outpost.cost.stone,'前哨必須支付石材')
+})
+
+test('群島 AI 的第二艘軍用運輸船優先於新能源空軍預算',()=>{
+  const g=new RTSGame('jianguo','guoyu',true,2,undefined,undefined,'isles','standard')
+  g.aiTeams=[1]
+  g.era[1]=3
+  g.time=1000
+  const hq=g.buildings.find(building=>building.team===1&&building.type==='hq')
+  assert.ok(hq)
+  const remote=MAPS.isles.islands.find((island,region)=>region!==landRegionAt('isles',hq.x,hq.y)&&!g.buildings.some(building=>building.type==='hq'&&landRegionAt('isles',building.x,building.y)===region))
+  assert.ok(remote)
+  g.spawnBuilding(1,'outpost',remote.x,remote.y,true)
+  for(const type of ['dock','stable','forge','airfield','farm','farm'])g.spawnBuilding(1,type,hq.x+30+g.buildings.length*2,hq.y,true)
+  g.spawnUnit(1,'transport',WORLD.width/2, WORLD.height/2)
+  g.wallets[1]={food:1000,wood:220,stone:500,metal:2000,fuel:1500}
+  let requested=false
+  g.train=function(type,team=0){if(type==='transport'&&team===1)requested=true;return false}
+  g.aiTurn(1)
+  assert.equal(requested,true,'購買第二艘運輸船時不應被後期空軍的未來預算阻擋')
 })
 
 test('群島 AI 出生島資源耗盡時會以運輸船登陸並建立外島前哨',()=>{
