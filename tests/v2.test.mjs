@@ -933,23 +933,25 @@ test('群島 AI 只保留一艘軍用運輸船，其他船仍可執行資源運�
 })
 
 test('群島 AI 找不到安全拓展島時會讓資源運輸船返航卸下工人',()=>{
-  const game=new RTSGame('jianguo','guoyu',false,4,[],[0,1,2,3],'isles','standard')
-  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
-  const ship=game.spawnUnit(1,'transport',WORLD.width/2,WORLD.height/2)
-  const cargo=game.units.filter(unit=>unit.team===1&&unit.type==='worker').slice(0,3)
-  for(const worker of cargo){worker.embarkedOn=ship.id;worker.harvestId=null;worker.boardTargetId=null}
-  game.aiTeams=[1]
+  for(const team of [0,1,2,3]){
+    const game=new RTSGame('jianguo','guoyu',false,4,[],[0,1,2,3],'isles','standard')
+    const hq=game.buildings.find(building=>building.team===team&&building.type==='hq')
+    const ship=game.spawnUnit(team,'transport',WORLD.width/2,WORLD.height/2)
+    const cargo=game.units.filter(unit=>unit.team===team&&unit.type==='worker').slice(0,3)
+    for(const worker of cargo){worker.embarkedOn=ship.id;worker.harvestId=null;worker.boardTargetId=null}
+    game.aiTeams=[team]
 
-  game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
+    game.aiExpandIsland(team,game.units.filter(unit=>unit.team===team&&unit.type==='worker'))
 
-  assert.ok(ship.target,'載有工人的資源船應取得返航航點，不可停在海上等待不存在的拓展島')
-  assert.ok(!isLandAt('isles',ship.target.x,ship.target.y),'返航航點應設在安全海域')
-  for(let tick=0;tick<1600&&cargo.some(worker=>worker.embarkedOn===ship.id);tick++){
-    game.update(.05)
-    game.aiExpandIsland(1,game.units.filter(unit=>unit.team===1&&unit.type==='worker'))
-    game.drainEvents()
+    assert.ok(ship.target,`team ${team}: 載有工人的資源船應取得返航航點`)
+    assert.ok(!isLandAt('isles',ship.target.x,ship.target.y),`team ${team}: 返航航點應設在安全海域`)
+    for(let tick=0;tick<1600&&cargo.some(worker=>worker.embarkedOn===ship.id);tick++){
+      game.update(.05)
+      game.aiExpandIsland(team,game.units.filter(unit=>unit.team===team&&unit.type==='worker'))
+      game.drainEvents()
+    }
+    assert.ok(cargo.every(worker=>worker.embarkedOn===null&&worker.boardTargetId===null),`team ${team}: 船由海圖中部返抵己方島岸後應卸下乘員`)
   }
-  assert.ok(cargo.every(worker=>worker.embarkedOn===null&&worker.boardTargetId===null),'返航抵達主城岸邊後應卸下乘員，避免工人長期留在船上')
 })
 
 test('群島 AI 會先建立登陸灘頭，等待主城總攻時機',()=>{
