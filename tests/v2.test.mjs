@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { RTSGame, ERAS, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, checkpointTransfer, WORLD, MAPS } from '../src/v2/sim.ts'
+import { RTSGame, ERAS, ERA_COST, UNIT, UNIT_NAMES, BUILDING, COUNTERS, FACTIONS, coastlineAt, coastDistance, coastalPoint, isLandAt, landRegionAt, loadReplay, TRANSPORT_CAPACITY, diffCheckpoint, applyCheckpointDelta, checkpointTransfer, WORLD, MAPS } from '../src/v2/sim.ts'
 import { minimapRectForViewport } from '../src/v2/layout.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
 import { tutorialStepComplete } from '../src/v2/tutorial.ts'
@@ -549,6 +549,48 @@ test('AI 缺少的建築需支付費用、派遣工人並等待施工',()=>{
   assert.ok(hq)
 })
 
+test('AI 首次解鎖的戰略建築也必須付費並由工人施工',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  game.era[1]=1
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  game.spawnBuilding(1,'farm',hq.x+235,hq.y+190,true)
+  game.spawnBuilding(1,'farm',hq.x-235,hq.y+190,true)
+  const before=structuredClone(game.wallets[1])
+
+  game.aiTurn(1)
+
+  const stable=game.buildings.find(building=>building.team===1&&building.type==='stable')
+  assert.ok(stable,'AI 進入工業時代後應建立馬廄')
+  assert.ok(stable.progress<1,'首次興建的戰略建築不能免費瞬間完成')
+  assert.ok(game.wallets[1].wood<before.wood||game.wallets[1].stone<before.stone,'首次興建必須扣除材料')
+  assert.ok(game.units.some(unit=>unit.team===1&&unit.buildingId===stable.id),'AI 應派拓荒者施工')
+})
+
+test('AI 保留升級資源時不得改寫共用的時代成本',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  game.era[1]=1
+  game.units=game.units.filter(unit=>unit.team!==1||unit.type!=='worker')
+  const expected=structuredClone(ERA_COST)
+
+  for(let turn=0;turn<20;turn++)game.aiTurn(1)
+
+  assert.deepEqual(ERA_COST,expected,'AI 的預算試算不可累加污染全域時代成本')
+})
+
+test('AI 會保留蒼穹紀機場材料，不用蓋房或採購花掉必需木料',()=>{
+  const game=new RTSGame('jianguo','guoyu',false)
+  game.aiTeams=[1]
+  game.era[1]=3
+  game.wallets[1]={food:1000,wood:BUILDING.airfield.cost.wood+BUILDING.house.cost.wood-1,stone:1000,metal:1000,fuel:1000}
+  const before=structuredClone(game.wallets[1])
+  const accepted=game.aiBuildBuilding(1,'house',{x:1200,y:800})
+
+  assert.equal(accepted,false,'木料不足以同時支付機場與民居時，AI 應優先保留機場材料')
+  assert.deepEqual(game.wallets[1],before)
+})
+
 test('AI 第一座農田須由拓荒者付費施工',()=>{
   const game=new RTSGame('jianguo','guoyu',false)
   game.aiTeams=[1]
@@ -580,6 +622,20 @@ test('AI 不會把工地放在拓荒者無法站立的岸邊位置',()=>{
   for(let i=0;i<1200&&house.progress<1;i++)game.update(.05)
   assert.equal(house.progress,1,'重新選址後工人應抵達並完成施工')
   assert.equal(worker.buildingId,undefined,'完工後工人應解除施工指派')
+})
+
+test('群島 AI 不會派另一座島上的拓荒者去蓋房',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
+  const worker=game.units.find(unit=>unit.team===1&&unit.type==='worker')
+  const island=MAPS.isles.islands[3]
+  const outpost=game.spawnBuilding(1,'outpost',island.x,island.y,true)
+  assert.ok(worker&&landRegionAt('isles',worker.x,worker.y)!==landRegionAt('isles',outpost.x,outpost.y))
+
+  const accepted=game.aiBuildBuilding(1,'house',{x:outpost.x+80,y:outpost.y})
+
+  assert.equal(accepted,false,'沒有本島工人時不能跨海派工')
+  assert.equal(game.buildings.some(building=>building.team===1&&building.type==='house'),false)
+  assert.equal(worker.buildingId,undefined)
 })
 
 test('AI 的核心周邊建築被摧毀後，零資源且沒有工人時不得免費長回來',()=>{
@@ -756,7 +812,7 @@ test('群島地圖的 AI 會把陸軍建築部署在島上並把港口放到岸�
   const g = new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
   g.aiEnabled=true;g.aiTeams=[1];g.aiClock=9.95;g.time=300;g.era[1]=3
   g.wallets[1]={food:5000,wood:5000,stone:5000,metal:5000,fuel:5000}
-  g.update(.05)
+  for(let tick=0;tick<2400;tick++)g.update(.05)
   const aiBuildings=g.buildings.filter(building=>building.team===1)
   assert.ok(aiBuildings.some(building=>building.type==='dock'))
   assert.ok(aiBuildings.some(building=>building.type==='airfield'))
@@ -798,7 +854,7 @@ test('群島資源點依對稱出生島鏡像配置，避免先手席位資源�
 test('各地圖的 AI 長局能維持資源經濟並依地圖推進時代',()=>{
   for(const map of ['strait','lowland','isles']){
     const g=new RTSGame('jianguo','guoyu',true,2,undefined,[0,0],map)
-    for(let i=0;i<12000&&g.winner===null;i++)g.update(.1)
+    for(let i=0;i<(map==='isles'?14000:12000)&&g.winner===null;i++)g.update(.1)
     assert.ok(g.buildings.some(b=>b.team===1&&b.type==='farm'),`${map}: AI 未建農田`)
     assert.ok(g.era[1]>=3,`${map}: AI 長局時代推進停滯`)
     assert.ok(g.wallets[1].food>0,`${map}: AI 長局食物歸零`)
@@ -984,9 +1040,21 @@ test('群島 AI 出生島資源耗盡時會以運輸船登陸並建立外島前�
   const hq=g.buildings.find(b=>b.team===1&&b.type==='hq'),home=landRegionAt('isles',hq.x,hq.y)
   for(const node of g.nodes)if(landRegionAt('isles',node.x,node.y)===home)node.amount=0
   g.wallets[1]={food:2000,wood:2000,stone:2000,metal:2000,fuel:2000}
+  let firstOutpostConstruction=null
+  const build=g.build
+  g.build=function(type,x,y,team=0,workerIds=[...this.selected]){
+    const before=structuredClone(this.wallets[team])
+    const accepted=build.call(this,type,x,y,team,workerIds)
+    if(accepted&&team===1&&type==='outpost'&&firstOutpostConstruction===null){
+      const outpost=this.buildings.at(-1)
+      firstOutpostConstruction={progress:outpost.progress,workerAssigned:this.units.some(unit=>unit.buildingId===outpost.id),paid:Object.keys(BUILDING.outpost.cost).some(resource=>this.wallets[team][resource]<before[resource])}
+    }
+    return accepted
+  }
   for(let i=0;i<9000;i++)g.update(.1)
   assert.ok(g.units.some(unit=>unit.team===1&&unit.type==='transport'))
   assert.ok(g.buildings.some(building=>building.team===1&&building.type==='outpost'&&landRegionAt('isles',building.x,building.y)!==home),'AI 應在資源島建前哨並使用運輸登陸')
+  assert.deepEqual(firstOutpostConstruction,{progress:0,workerAssigned:true,paid:true},'外島前哨也須扣材料並由抵達工人施工')
 })
 
 test('城塞紀可訓練武裝帆船，船體科技加成艦艇且克制運輸船', () => {

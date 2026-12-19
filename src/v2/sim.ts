@@ -836,9 +836,11 @@ export class RTSGame {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return '建造位置超出地圖範圍。'
     if (type === 'dock' ? coastDistance(this.mapId,x,y)>60 : !isLandAt(this.mapId,x,y)||coastDistance(this.mapId,x,y)<45) return type==='dock'?'港口必須建在海岸邊。':'建築必須建在離海岸至少 45 單位的陸地上。'
     if (this.buildings.some(building => D(building,{x,y}) < (building.type === 'hq' ? 105 : 75))) return '這個位置被其他建築擋住，請換一個位置。'
-    const owned=this.buildings.some(building=>building.team===team&&building.progress>=1&&D(building,{x,y})<(building.type==='outpost'?320:building.type==='hq'?420:240))
-    if(!owned)return '位置超出我方領土範圍；請靠近主城或前哨。'
     const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&!unit.healer&&workerIds.includes(unit.id)&&!unit.buildingId&&unit.embarkedOn===null)
+    const region=landRegionAt(this.mapId,x,y)
+    const landedOutpost=type==='outpost'&&region>=0&&workers.some(worker=>landRegionAt(this.mapId,worker.x,worker.y)===region&&D(worker,{x,y})<=180)&&!this.buildings.some(building=>building.type==='hq'&&!this.isAlly(team,building.team)&&landRegionAt(this.mapId,building.x,building.y)===region)
+    const owned=landedOutpost||this.buildings.some(building=>building.team===team&&building.progress>=1&&D(building,{x,y})<(building.type==='outpost'?320:building.type==='hq'?420:240))
+    if(!owned)return '位置超出我方領土範圍；請靠近主城或前哨。'
     if(!workers.length)return '請先選取至少一名未在建造中的我方拓荒者。'
     const missing=(Object.keys(BUILDING[type].cost) as Resource[]).filter(resource=>this.wallets[team][resource]<BUILDING[type].cost[resource])
     if(missing.length)return `資源不足：${missing.map(resource=>`${RESOURCE_NAMES[resource]}需 ${BUILDING[type].cost[resource]}（目前 ${Math.floor(this.wallets[team][resource])}）`).join('、')}。`
@@ -1303,7 +1305,7 @@ export class RTSGame {
   private aiShouldAssault(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840)}
   private aiShouldNavalSortie(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?660:this.aiDifficulty==='hard'?360:480)}
   private aiShouldAirSortie(team:Team){return this.era[team]>=3&&this.time>(this.aiDifficulty==='easy'?900:this.aiDifficulty==='hard'?540:660)}
-  private aiShouldLandOnIsles(team:Team){return this.mapId==='isles'&&this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?900:this.aiDifficulty==='hard'?540:660)}
+  private aiShouldLandOnIsles(team:Team){return this.mapId==='isles'&&this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?720:this.aiDifficulty==='hard'?300:360)}
   private aiSeaRallyPoint(team:Team):Point{
     if(this.mapId==='isles')return{x:WORLD.width/2,y:WORLD.height/2}
     const hq=this.buildings.find(building=>building.type==='hq'&&building.team===team)
@@ -1312,30 +1314,39 @@ export class RTSGame {
     return coastalPoint(this.mapId,{x,y:coastlineAt(this.mapId,x)+100},'sea',55)
   }
   private aiMaintainBuilding(team:Team,type:BuildingType,origin:Point){
-    if((type==='farm'&&!this.buildings.some(building=>building.team===team&&building.type==='farm'))||this.aiLostBuildings.has(`${team}:${type}`))return this.aiBuildBuilding(team,type,origin)
-    const site=type==='dock'?coastalPoint(this.mapId,origin,'land',0):this.landSite(origin,BUILDING[type].radius+30)
-    this.spawnBuilding(team,type,site.x,site.y,true)
-    return true
+    return this.aiBuildBuilding(team,type,origin)
   }
   private aiBuildBuilding(team:Team,type:BuildingType,origin:Point){
-    if(this.buildings.some(building=>building.team===team&&building.progress<1))return false
+    if(this.buildings.some(building=>building.team===team&&building.type===type&&building.progress<1))return false
+    const dockUnderway=this.buildings.some(building=>building.team===team&&building.type==='dock')
+    const reserve:Wallet=empty()
+    if(type!=='dock'&&this.era[team]>=1&&!dockUnderway)for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
+    const airfieldReserved=this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield')
+    if(type!=='airfield'&&airfieldReserved)for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
+    const armyTransportReserve=this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport'))
+    if(type!=='dock'&&armyTransportReserve)for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
+    if((Object.keys(reserve) as Resource[]).some(resource=>this.wallets[team][resource]-BUILDING[type].cost[resource]<reserve[resource]))return false
     const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
     if(!workers.length)return false
-    const sites:Point[]=[]
-    if(type==='dock')sites.push(coastalPoint(this.mapId,origin,'land',0))
-    else sites.push(origin)
-    for(let ring=1;ring<=5;ring++)for(let spoke=0;spoke<8;spoke++){
-      const angle=(spoke/8)*Math.PI*2
-      const distance=ring*(BUILDING[type].radius+34)
-      const point={x:origin.x+Math.cos(angle)*distance,y:origin.y+Math.sin(angle)*distance}
-      sites.push(type==='dock'?coastalPoint(this.mapId,point,'land',0):this.landSite(point,BUILDING[type].radius+18))
-    }
-    for(const site of sites){
-      if(type!=='dock'&&this.buildings.some(building=>D(building,site)<BUILDING[type].radius+BUILDING[building.type].radius+42))continue
-      if(!this.constructionWorkPoint({type,x:site.x,y:site.y},0,1))continue
-      for(const worker of workers){
-      if(this.buildFailureReason(type,site.x,site.y,team,[worker.id]))continue
-      return this.build(type,site.x,site.y,team,[worker.id])
+    const anchors=[origin,...(type==='house'?this.buildings.filter(building=>building.team===team&&building.type==='outpost'&&building.progress>=1).map(building=>({x:building.x,y:building.y})):[])]
+    for(const anchor of anchors){
+      const sites:Point[]=[]
+      if(type==='dock')sites.push(coastalPoint(this.mapId,anchor,'land',0))
+      else sites.push(anchor)
+      for(let ring=1;ring<=5;ring++)for(let spoke=0;spoke<8;spoke++){
+        const angle=(spoke/8)*Math.PI*2
+        const distance=ring*(BUILDING[type].radius+34)
+        const point={x:anchor.x+Math.cos(angle)*distance,y:anchor.y+Math.sin(angle)*distance}
+        sites.push(type==='dock'?coastalPoint(this.mapId,point,'land',0):this.landSite(point,BUILDING[type].radius+18))
+      }
+      for(const site of sites){
+        if(type!=='dock'&&this.buildings.some(building=>D(building,site)<BUILDING[type].radius+BUILDING[building.type].radius+42))continue
+        if(!this.constructionWorkPoint({type,x:site.x,y:site.y},0,1))continue
+        for(const worker of workers){
+          if(this.mapId==='isles'&&landRegionAt(this.mapId,worker.x,worker.y)!==landRegionAt(this.mapId,site.x,site.y))continue
+          if(this.buildFailureReason(type,site.x,site.y,team,[worker.id]))continue
+          return this.build(type,site.x,site.y,team,[worker.id])
+        }
       }
     }
     return false
@@ -1356,10 +1367,13 @@ export class RTSGame {
       const node=candidates.sort((a,b)=>D(u,a)-D(u,b))[0];if(node)u.harvestId=node.id
     }
     this.aiExpandIsland(team,workers)
-    const canSpendWithoutBlockingEra=(spend:Wallet)=>{
+    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false)=>{
       if(!this.canAfford(team,spend))return false
       const nextEra=this.era[team]+1
-      const reserve=nextEra<=3?ERA_COST[nextEra]:empty()
+      const reserve=nextEra<=3?{...ERA_COST[nextEra]}:empty()
+      if(this.era[team]>=1&&!this.buildings.some(building=>building.team===team&&building.type==='dock'))for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
+      if(!priorityTransport&&this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield'))for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
+      if(!priorityTransport&&this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport')))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
       if(nextEra>3){
         for(const [type,target] of [['aircraft',2],['interceptor',2],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
           const current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
@@ -1386,13 +1400,23 @@ export class RTSGame {
     const workerTarget=this.era[team]>=3?8:6
     if(ai.filter(u=>u.type==='worker').length+queuedWorkers<workerTarget&&canSpendWithoutBlockingEra(UNIT.worker.cost))this.train('worker',team)
     const direction=hq.x<WORLD.width/2?1:-1
-    const farms=this.buildings.filter(b=>b.team===team&&b.type==='farm').length
-    if(farms<2)this.aiMaintainBuilding(team,'farm',{x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55})
     const housing=this.buildings.filter(b=>b.team===team&&b.type==='house')
-    if(this.population(team)+(this.era[team]>=3?5:2)>=this.populationCap(team)&&!housing.some(b=>b.progress<1)){
+    const queuedPopulation=this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.reduce((queued,item)=>queued+UNIT[item.type].pop,0),0)
+    const housingReserve=this.era[team]>=3?5:4
+    if(this.population(team)+queuedPopulation+housingReserve>=this.populationCap(team)&&!housing.some(b=>b.progress<1)){
       const offset=140+(housing.length%3)*82
       const houseX=clamp(hq.x-direction*offset,45,WORLD.width-45),house=this.landSite({x:houseX,y:hq.y+120+(housing.length>=3?100:0)},BUILDING.house.radius+35)
       this.aiMaintainBuilding(team,'house',house)
+    }
+    const farms=this.buildings.filter(b=>b.team===team&&b.type==='farm').length
+    if(farms<2)this.aiMaintainBuilding(team,'farm',{x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55})
+    if(this.wallets[team].metal<300&&!this.buildings.some(building=>building.team===team&&building.type==='mine')){
+      const veins=this.nodes.filter(node=>node.type==='metal'&&node.sourceBuildingId===undefined&&node.ruinId===undefined).sort((a,b)=>D(hq,a)-D(hq,b)||a.id-b.id)
+      for(const vein of veins)if(this.aiMaintainBuilding(team,'mine',vein))break
+    }
+    if(this.wallets[team].stone<240&&!this.buildings.some(building=>building.team===team&&building.type==='quarry')){
+      const deposits=this.nodes.filter(node=>node.type==='stone'&&node.sourceBuildingId===undefined&&node.ruinId===undefined).sort((a,b)=>D(hq,a)-D(hq,b)||a.id-b.id)
+      for(const deposit of deposits)if(this.aiMaintainBuilding(team,'quarry',deposit))break
     }
     if(ai.length<24){if(canSpendWithoutBlockingEra(UNIT.infantry.cost))this.train('infantry',team);if(this.tick%3===0&&canSpendWithoutBlockingEra(UNIT.archer.cost))this.train('archer',team)}
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.aiMaintainBuilding(team,'stable',{x:hq.x+direction*260,y:hq.y+35})
@@ -1406,7 +1430,7 @@ export class RTSGame {
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)
     const queuedNavalCount=(type:UnitType)=>ai.filter(unit=>unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type===type).length,0)
     const transportTarget=this.aiShouldLandOnIsles(team)?2:1
-    if(this.era[team]>=1&&transportCount<transportTarget&&canSpendWithoutBlockingEra(UNIT.transport.cost))this.train('transport',team)
+    if(this.era[team]>=1&&transportCount<transportTarget&&canSpendWithoutBlockingEra(UNIT.transport.cost,true))this.train('transport',team)
     if(this.aiShouldLandOnIsles(team)){
       const transports=ai.filter(unit=>unit.type==='transport').sort((a,b)=>a.id-b.id)
       if(transports.length>=2){
@@ -1546,7 +1570,7 @@ export class RTSGame {
           const destinationRegion=landRegionAt(this.mapId,landing.x,landing.y)
           if(destinationRegion>=0&&!this.buildings.some(b=>b.team===team&&b.type==='outpost'&&landRegionAt(this.mapId,b.x,b.y)===destinationRegion)){
             const site=this.landSite({x:destination.x+70,y:destination.y+30},BUILDING.outpost.radius+18)
-            this.spawnBuilding(team,'outpost',site.x,site.y,true)
+            this.aiBuildBuilding(team,'outpost',site)
           }
         }
       }
