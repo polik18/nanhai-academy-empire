@@ -2027,9 +2027,16 @@ export class RTSGame {
     }
     if(this.era[team]>=3&&this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.progress>=1)){
       for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
-        const current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
-        const urgentNuclearDefense=type==='interceptor'&&current<interceptorTarget
-        if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,urgentNuclearDefense,true,urgentNuclearDefense))this.train(type,team)
+        let current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
+        const urgentNuclearDefense=type==='interceptor'&&current<interceptorTarget&&loadedNuclearBombers.length>0
+        if(urgentNuclearDefense){
+          const airfields=this.buildings.filter(building=>building.team===team&&building.type==='airfield'&&building.progress>=1)
+          while(current<target){
+            const producer=airfields.sort((a,b)=>a.queue.length-b.queue.length||a.id-b.id)[0]
+            if(!producer||!canSpendWithoutBlockingEra(UNIT.interceptor.cost,false,true,true,true)||!this.train('interceptor',team,producer.id))break
+            current++
+          }
+        }else if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,false,true))this.train(type,team)
       }
     }
     let techOrder=Object.keys(TECHNOLOGIES) as TechId[]
