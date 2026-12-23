@@ -1938,7 +1938,7 @@ export class RTSGame {
     // Nuclear defense responds to an enemy's actual loaded B-2 threat even
     // before this AI researches its own strategic weapons. Offense research
     // must not be a prerequisite for protecting the faction from a strike.
-    const nuclearDefenseReady=this.nuclearEraEnabled&&this.era[team]>=4&&(this.hasTech(team,'strategic-nuclear-weapons')||loadedNuclearBombers.length>0)
+    const nuclearDefenseReady=this.nuclearEraEnabled&&(this.hasTech(team,'strategic-nuclear-weapons')||loadedNuclearBombers.length>0)
     const interceptorTarget=nuclearDefenseReady?Math.min(18,6*Math.max(1,loadedNuclearBombers.length)):2
     const unfinishedTypes=[...new Set(this.buildings.filter(building=>building.team===team&&building.hp>0&&building.progress<1).map(building=>building.type))].sort((a,b)=>{
       const priority=(type:BuildingType)=>type==='nuclear-plant'?0:type==='mech-yard'?1:type==='outpost'?2:type==='dock'?3:type==='airfield'?4:5
