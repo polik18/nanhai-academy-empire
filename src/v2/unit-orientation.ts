@@ -3,8 +3,9 @@ import type { Faction, UnitType } from './sim'
 // Aircraft and ship bows both point down-left, but their atlas axes differ.
 const SPRITE_FORWARD_ANGLE = { air: 135 * Math.PI / 180, sea: 150 * Math.PI / 180 } as const
 
-const spriteForwardAngle = (domain: 'land' | 'sea' | 'air', _faction?: Faction, _era = 2, _type?: UnitType) => {
+const spriteForwardAngle = (domain: 'land' | 'sea' | 'air', _faction?: Faction, _era = 2, type?: UnitType) => {
   if (domain === 'land') return 0
+  if (domain === 'air' && type === 'b2') return -Math.PI / 2
   return SPRITE_FORWARD_ANGLE[domain]
 }
 
