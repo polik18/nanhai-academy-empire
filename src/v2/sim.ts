@@ -158,7 +158,7 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
 const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship']
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['archer','cannon','aa-vehicle','giant-mech'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  transport:360,gunboat:320,fastboat:340,warship:500,destroyer:520,armoredship:650,
+  transport:240,gunboat:220,fastboat:240,warship:320,destroyer:340,armoredship:380,
   aircraft:360,interceptor:100,bomber:380,b2:280
 }
 export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }

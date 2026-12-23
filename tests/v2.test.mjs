@@ -169,7 +169,7 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
 })
 
 test('各海空兵種依較寬轉彎半徑沿弧線改向，不會原地急轉後側滑',()=>{
-  const radii={transport:360,gunboat:320,fastboat:340,warship:500,destroyer:520,armoredship:650,aircraft:360,interceptor:100,bomber:380,b2:280}
+  const radii={transport:240,gunboat:220,fastboat:240,warship:320,destroyer:340,armoredship:380,aircraft:360,interceptor:100,bomber:380,b2:280}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
