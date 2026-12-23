@@ -1953,11 +1953,27 @@ export class RTSGame {
     // must not be a prerequisite for protecting the faction from a strike.
     const nuclearDefenseReady=this.nuclearEraEnabled&&(this.hasTech(team,'strategic-nuclear-weapons')||loadedNuclearBombers.length>0)
     const interceptorTargetTotal=nuclearDefenseReady?Math.min(18,6*Math.max(1,loadedNuclearBombers.length)):2
-    const alliedAiDefenders=this.aiTeams.filter(defender=>this.isAlly(team,defender)&&this.buildings.some(building=>building.team===defender&&building.type==='airfield'&&building.hp>0&&building.progress>=1)).sort((a,b)=>a-b)
-    const defenderIndex=alliedAiDefenders.indexOf(team),defenderCount=Math.max(1,alliedAiDefenders.length)
-    const interceptorTarget=loadedNuclearBombers.length>0
-      ?Math.floor(interceptorTargetTotal/defenderCount)+(defenderIndex>=0&&defenderIndex<interceptorTargetTotal%defenderCount?1:0)
-      :interceptorTargetTotal
+    const alliedAiTeams=this.aiTeams.filter(defender=>this.isAlly(team,defender)).sort((a,b)=>a-b)
+    const alliedInterceptorCounts=new Map<Team,number>(alliedAiTeams.map(defender=>[defender,
+      this.units.filter(unit=>unit.team===defender&&unit.type==='interceptor'&&unit.hp>0).length+
+      this.buildings.filter(building=>building.team===defender&&building.type==='airfield'&&building.hp>0&&building.progress>=1).reduce((sum,building)=>sum+building.queue.filter(item=>item.type==='interceptor').length,0)
+    ] as const))
+    const alliedAiDefenders=alliedAiTeams.filter(defender=>this.buildings.some(building=>building.team===defender&&building.type==='airfield'&&building.hp>0&&building.progress>=1)&&!this.trainFailureReason('interceptor',defender))
+    let urgentInterceptorQuota=0
+    if(loadedNuclearBombers.length>0&&alliedAiDefenders.length){
+      const totalCurrent=[...alliedInterceptorCounts.values()].reduce((sum,count)=>sum+count,0),remaining=Math.max(0,interceptorTargetTotal-totalCurrent),planned=new Map(alliedInterceptorCounts)
+      for(let slot=0;slot<remaining;slot++){
+        const producer=alliedAiDefenders.reduce<Team|undefined>((best,candidate)=>{
+          if(best===undefined)return candidate
+          const candidateCount=planned.get(candidate)??0,bestCount=planned.get(best)??0
+          return candidateCount<bestCount||candidateCount===bestCount&&candidate<best?candidate:best
+        },undefined)
+        if(producer===undefined)break
+        planned.set(producer,planned.get(producer)!+1)
+      }
+      urgentInterceptorQuota=Math.max(0,(planned.get(team)??0)-(alliedInterceptorCounts.get(team)??0))
+    }
+    const interceptorTarget=loadedNuclearBombers.length>0?(alliedInterceptorCounts.get(team)??0)+urgentInterceptorQuota:interceptorTargetTotal
     const unfinishedTypes=[...new Set(this.buildings.filter(building=>building.team===team&&building.hp>0&&building.progress<1).map(building=>building.type))].sort((a,b)=>{
       const priority=(type:BuildingType)=>type==='nuclear-plant'?0:type==='mech-yard'?1:type==='outpost'?2:type==='dock'?3:type==='airfield'?4:5
       return priority(a)-priority(b)
