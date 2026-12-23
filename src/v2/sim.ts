@@ -1535,7 +1535,9 @@ export class RTSGame {
       const targetRadialSpeed=target.heading===undefined?0:UNIT.b2.speed*MAP_SCALE*this.faction(target.team).mobility*this.nuclearShockFactor(target)*Math.cos(target.heading-bearing)
       const defenderShock=this.nuclearShockFactor(defender),defenderSpeed=defenderStat.speed*MAP_SCALE*this.faction(defender.team).mobility*(speedMultiplier>1?speedMultiplier:speedMultiplier*defenderShock)
       const closingSpeed=defenderSpeed-targetRadialSpeed
-      return closingSpeed>0&&gap<=closingSpeed*warningTime
+      const turnRadius=UNIT_TURN_RADIUS[defender.type]??0,turnAngle=turnRadius&&defender.heading!==undefined?Math.abs(Math.atan2(Math.sin(bearing-defender.heading),Math.cos(bearing-defender.heading))):0
+      const turnTime=defenderSpeed>0?turnAngle*turnRadius/defenderSpeed:0,turnProgress=turnAngle>1e-6?Math.sin(turnAngle)/turnAngle:1,turnLoss=defenderSpeed*turnTime*(1-turnProgress)
+      return closingSpeed>0&&gap+turnLoss<=closingSpeed*warningTime
     }
     const canInterceptorReach=(defender:UnitState,target:UnitState)=>canCloseWithinWarning(defender,target,1.2)
     const orderedInterceptors=[...interceptorDefenders].sort((a,b)=>{
