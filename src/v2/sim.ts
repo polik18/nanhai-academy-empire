@@ -1953,7 +1953,7 @@ export class RTSGame {
     // must not be a prerequisite for protecting the faction from a strike.
     const nuclearDefenseReady=this.nuclearEraEnabled&&(this.hasTech(team,'strategic-nuclear-weapons')||loadedNuclearBombers.length>0)
     const interceptorTargetTotal=nuclearDefenseReady?Math.min(18,6*Math.max(1,loadedNuclearBombers.length)):2
-    const alliedAiDefenders=this.aiTeams.filter(defender=>this.isAlly(team,defender)&&this.buildings.some(building=>building.team===defender&&building.type==='hq'&&building.hp>0)).sort((a,b)=>a-b)
+    const alliedAiDefenders=this.aiTeams.filter(defender=>this.isAlly(team,defender)&&this.buildings.some(building=>building.team===defender&&building.type==='airfield'&&building.hp>0&&building.progress>=1)).sort((a,b)=>a-b)
     const defenderIndex=alliedAiDefenders.indexOf(team),defenderCount=Math.max(1,alliedAiDefenders.length)
     const interceptorTarget=loadedNuclearBombers.length>0
       ?Math.floor(interceptorTargetTotal/defenderCount)+(defenderIndex>=0&&defenderIndex<interceptorTargetTotal%defenderCount?1:0)
