@@ -128,7 +128,7 @@ try {
     assert.equal(start.state.state.wallets.filter((_, index) => index !== team).every(wallet => wallet.food === 0), true, `seat ${team} checkpoint must hide opponent resources`)
   }
 
-  const rejectedTraining = players[1].packet('error', message => message.message?.includes('操作未成功'))
+  const rejectedTraining = players[1].packet('error', message => message.message?.includes('需要進入新能源時代才能訓練轟炸機'))
   players[1].socket.send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))
   await rejectedTraining
 
