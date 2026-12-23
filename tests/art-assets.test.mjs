@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
-import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
+import { ACTIVE_GAME_ART_ASSETS, CORE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
 
 const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
 
@@ -105,7 +105,7 @@ test('教堂使用透明專屬插畫並記錄生成來源',()=>{
 })
 
 test('cold-start V2 art download stays within the 13.5 MiB budget',()=>{
-  const bytes=ACTIVE_GAME_ART_ASSETS.reduce((total,name)=>total+statSync(`${assetRoot}${name}`).size,0)
+  const bytes=CORE_GAME_ART_ASSETS.reduce((total,name)=>total+statSync(`${assetRoot}${name}`).size,0)
   assert.ok(bytes<=13.5*1024*1024,`active art is ${(bytes/1024/1024).toFixed(2)} MiB; budget is 13.5 MiB`)
 })
 

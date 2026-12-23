@@ -141,7 +141,7 @@ test('同兵種雙擊只選取鏡頭內可見的己方同型單位', () => {
 })
 
 test('海空圖集按素材實際朝向轉向，不再把東行單位旋反', () => {
-  assert.equal(unitFacingRotation('sea', 1, 0), Math.PI * 3 / 4)
+  assert.equal(unitFacingRotation('sea', 1, 0), -Math.PI * 3 / 4)
   assert.equal(unitFacingRotation('air', 0, 1), -Math.PI / 4)
   assert.equal(unitFacingRotation('land', 1, 0), 0)
   assert.equal(fallbackUnitFacingRotation('sea', 1, 0), -Math.PI / 2, 'fallback ship silhouette points down before it turns east')

@@ -236,30 +236,6 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
-      "file": "nanhai-home-hero-landscape-v1.webp",
-      "sha256": "841bc3b2a64af0d59f5e229e5eb620b5783c92516154379058cae383cb5e4646",
-      "sourceStatus": "unverified-origin",
-      "rightsStatus": "unverified",
-      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-home-hero-portrait-v1.webp",
-      "sha256": "62c225c1458a45a952f8333580b347928f0c90d72de1df1c0251edd3978ac441",
-      "sourceStatus": "unverified-origin",
-      "rightsStatus": "unverified",
-      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "public/og-cover.jpg",
-      "sha256": "c8a5b0ce7322a33490327517ca30e3aaae0c11d090f141fced0d0885f01dab80",
-      "sourceStatus": "unverified-origin",
-      "rightsStatus": "unverified",
-      "reviewNote": "JPEG quality 90 encoding of the documented supplied landscape homepage cover; 1344×756, no crop or compositional changes. Inherits its source and rights status.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
       "file": "nanhai-tech-nuclear-engineering-v1.webp",
       "sha256": "12c48ea0f6b2bc6b424e1ca859b1972a1f0f47cf2646fd5dc0b42fe820c55aed",
       "sourceStatus": "documented-original-generation",
@@ -281,6 +257,32 @@
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Generated for this project with built-in OpenAI image generation using only in-repository original artwork as visual reference; generated result visually inspected, card integration remains unverified.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    }
+  ],
+  "marketingAssets": [
+    {
+      "file": "nanhai-home-hero-landscape-v1.webp",
+      "sha256": "841bc3b2a64af0d59f5e229e5eb620b5783c92516154379058cae383cb5e4646",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-home-hero-portrait-v1.webp",
+      "sha256": "62c225c1458a45a952f8333580b347928f0c90d72de1df1c0251edd3978ac441",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "public/og-cover.jpg",
+      "sha256": "c8a5b0ce7322a33490327517ca30e3aaae0c11d090f141fced0d0885f01dab80",
+      "sourceStatus": "unverified-origin",
+      "rightsStatus": "unverified",
+      "reviewNote": "JPEG quality 90 encoding of the documented supplied landscape homepage cover; 1344×756, no crop or compositional changes. Inherits its source and rights status.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ]

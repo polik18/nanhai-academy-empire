@@ -193,10 +193,9 @@ const FACTION_UNIT_ART_FILES=new Set([
 ])
 
 /** Assets needed to open an ordinary early-game battlefield. */
-export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>{
-  const file=url.split('/').pop()??''
-  return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(url)&&!isFactionUnitArt(url)
-})
+function isCoreGameArt(file:string){return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(file)&&!isFactionUnitArt(file)}
+export const CORE_GAME_ART_ASSETS = ACTIVE_GAME_ART_ASSETS.filter(isCoreGameArt)
+export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>isCoreGameArt(url.split('/').pop()??''))
 
 /** Faction unit sheets load only when units of that faction and era are shown. */
 function isFactionUnitArt(url:string){const file=url.split('/').pop()??'';return [...FACTION_UNIT_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}

@@ -92,9 +92,9 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   assert.deepEqual(checkpoints[0].state.state.alliances, [0, 0, 0, 0, 1, 1, 1, 1])
   assert.ok(checkpoints.every(checkpoint => checkpoint.state.state.nuclearEraEnabled === true), 'enabled room rule must be copied into every authoritative seat checkpoint')
 
-  const rejectedTraining = packet(players[7], p => p.type === 'error' && p.message.includes('操作未成功'))
+  const rejectedTraining = packet(players[7], p => p.type === 'error' && p.message.includes('轟炸機'))
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))
-  await rejectedTraining
+  assert.match((await rejectedTraining).message, /需要進入.*才能訓練轟炸機/)
 
   const trainedSeat = packet(players[7], p => p.type === 'snapshot' && p.state.state.wallets[7].food === 365)
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'infantry' } }))
