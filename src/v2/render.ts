@@ -7,6 +7,7 @@ const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
+type UnitMotion={x:number;y:number;targetX:number;targetY:number;stateX:number;stateY:number;heading:number;targetHeading:number;stateHeading:number;start:number;duration:number;lastUpdate:number}
 const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const AA_VEHICLE_URL:Record<Faction,string>=Object.fromEntries(Object.entries(DEDICATED_UNIT_ART['aa-vehicle']).map(([faction,asset])=>[faction,new URL(`../assets/${asset}`,import.meta.url).href])) as Record<Faction,string>
 const MODERN_UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
@@ -36,7 +37,7 @@ export class Renderer {
   private healthSweepTime=0
   private unitsById=new Map<number,UnitState>()
   private unitPositions=new Map<number,Point>()
-  private unitMotion=new Map<number,{x:number;y:number;targetX:number;targetY:number;stateX:number;stateY:number;heading:number;targetHeading:number;stateHeading:number;start:number;duration:number;lastUpdate:number}>()
+  private unitMotion=new Map<number,UnitMotion>()
   private motionGame:RTSGame|null=null
   private buildingsById=new Map<number,BuildingState>()
   private nodesById=new Map<number,RTSGame['nodes'][number]>()
@@ -455,7 +456,7 @@ export class Renderer {
     const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=unitCell,size=r*3.45,c=this.ctx
     c.save();c.globalAlpha=.22;c.fillStyle=col;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.fill();c.globalAlpha=.96;c.strokeStyle='#18252b';c.lineWidth=4;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.stroke();c.strokeStyle=col;c.lineWidth=2;c.stroke();c.restore()
     c.save();c.translate(x,y+bob-attackLift)
-    if(domain==='sea'||domain==='air'){const dx=Math.cos(heading),dy=Math.sin(heading);c.rotate(unitFacingRotation(domain,dx,dy))}
+    if(domain==='sea'||domain==='air'){const dx=Math.cos(heading),dy=Math.sin(heading);c.rotate(unitFacingRotation(domain,dx,dy,faction,era,u.type))}
     c.filter=era===1?'sepia(.13) saturate(1.16)':era>=3?'saturate(1.25) hue-rotate(9deg)':'none';c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size);c.filter='none'
     // Faction trim reinforces each distinct atlas when unit sprites are small.
     c.save();c.globalAlpha=.96;c.lineWidth=1.5;c.lineJoin='round'
@@ -700,28 +701,36 @@ export class Renderer {
     c.strokeRect(r.x+this.camera.x/WORLD.width*r.w,r.y+this.camera.y/WORLD.height*r.h,this.width/this.camera.zoom/WORLD.width*r.w,this.height/this.camera.zoom/WORLD.height*r.h)
     T(c,ERAS[game.era[team]],r.x+r.w/2,r.y-17,12,'#f5dda4')
   }
+  private sampleSeaAirMotion(motion:UnitMotion,progress:number){
+    // A curved render path can diverge from the simulator's short, steered step.
+    // When that curve crosses land or the world edge, falling back to a chord
+    // changes both position and heading mid-step and makes ships/aircraft slide.
+    // Follow the exact simulator segment instead; consecutive steered segments
+    // still form a smooth turn, with the sprite aligned to the segment tangent.
+    const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,chord=Math.hypot(deltaX,deltaY),fallbackHeading=motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
+    return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading:chord>.05?Math.atan2(deltaY,deltaX):fallbackHeading}
+  }
   private interpolateUnits(game:RTSGame,time:number){
     this.unitPositions=new Map();
     for(const u of game.units){
-      let motion=this.unitMotion.get(u.id);
-      const simHeading=u.heading??0
+      let motion=this.unitMotion.get(u.id)
+      const simHeading=u.heading??0,domain=UNIT[u.type].domain,steeredDomain=domain==='sea'||domain==='air'?domain:null
       if(!motion){motion={x:u.x,y:u.y,targetX:u.x,targetY:u.y,stateX:u.x,stateY:u.y,heading:simHeading,targetHeading:simHeading,stateHeading:simHeading,start:time,duration:.05,lastUpdate:time};this.unitMotion.set(u.id,motion)}
       else if(motion.stateX!==u.x||motion.stateY!==u.y||motion.stateHeading!==simHeading){
-        const progress=clamp((time-motion.start)/motion.duration,0,1);
-        const currentX=motion.x+(motion.targetX-motion.x)*progress,currentY=motion.y+(motion.targetY-motion.y)*progress;
-        const currentHeading=motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress;
-        const jump=Math.hypot(u.x-motion.stateX,u.y-motion.stateY)>260;
-        motion.x=jump?u.x:currentX;motion.y=jump?u.y:currentY;motion.targetX=u.x;motion.targetY=u.y;motion.stateX=u.x;motion.stateY=u.y;motion.heading=jump?simHeading:currentHeading;motion.targetHeading=simHeading;motion.stateHeading=simHeading;motion.start=time;motion.duration=clamp(time-motion.lastUpdate,.05,.18);motion.lastUpdate=time;
+        // Continue from the displayed curve sample; a chord reset here makes every simulation tick look like a sidestep.
+        const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress):null
+        const currentX=sample?.position.x??motion.x+(motion.targetX-motion.x)*progress,currentY=sample?.position.y??motion.y+(motion.targetY-motion.y)*progress
+        const currentHeading=sample?.heading??motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
+        const jump=Math.hypot(u.x-motion.stateX,u.y-motion.stateY)>260
+        motion.x=jump?u.x:currentX;motion.y=jump?u.y:currentY;motion.targetX=u.x;motion.targetY=u.y;motion.stateX=u.x;motion.stateY=u.y;motion.heading=jump?simHeading:currentHeading;motion.targetHeading=simHeading;motion.stateHeading=simHeading;motion.start=time;motion.duration=clamp(time-motion.lastUpdate,.05,.18);motion.lastUpdate=time
       }
-      const progress=clamp((time-motion.start)/motion.duration,0,1),position={x:motion.x+(motion.targetX-motion.x)*progress,y:motion.y+(motion.targetY-motion.y)*progress};
-      const domain=UNIT[u.type].domain;
-      if(domain==='sea'||domain==='air'){
-        const movementX=motion.targetX-motion.x,movementY=motion.targetY-motion.y
-        this.unitVisualHeading.set(u.id,Math.hypot(movementX,movementY)>.05?Math.atan2(movementY,movementX):motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress);
-      }else this.unitVisualHeading.set(u.id,u.heading??this.unitVisualHeading.get(u.id)??(u.target?Math.atan2(u.target.y-u.y,u.target.x-u.x):0));
-      this.unitPositions.set(u.id,position);
+      const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress):null
+      const position=sample?.position??{x:motion.x+(motion.targetX-motion.x)*progress,y:motion.y+(motion.targetY-motion.y)*progress}
+      if(sample)this.unitVisualHeading.set(u.id,sample.heading)
+      else this.unitVisualHeading.set(u.id,u.heading??this.unitVisualHeading.get(u.id)??(u.target?Math.atan2(u.target.y-u.y,u.target.x-u.x):0))
+      this.unitPositions.set(u.id,position)
     }
-    const alive=new Set(game.units.map(unit=>unit.id));for(const id of this.unitVisualHeading.keys())if(!alive.has(id))this.unitVisualHeading.delete(id);
+    const alive=new Set(game.units.map(unit=>unit.id));for(const id of this.unitVisualHeading.keys())if(!alive.has(id))this.unitVisualHeading.delete(id)
   }
   render(game:RTSGame|null,time:number,team:Team=0){const c=this.ctx;if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.motionGame=game}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom,-this.camera.y*this.dpr*this.camera.zoom);this.terrain(time,game?.mapId??'strait');if(game){for(const zone of game.nuclearShockZones){const fade=zone.remaining/zone.duration;c.save();c.fillStyle=`rgba(198,111,57,${.035+.035*fade})`;c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle=`rgba(255,190,124,${.25+.25*fade})`;c.lineWidth=7;c.setLineDash([28,20]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}for(const zone of game.falloutZones){c.save();c.fillStyle='rgba(42,32,30,.72)';c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle='rgba(196,139,92,.7)';c.lineWidth=4;c.setLineDash([12,9]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}this.territories(game,team);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.building(b,game,team);this.constructionFx(b,time/1000)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.building(remembered.building,game,team,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.building(remembered.building,game,team,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.fx(game,time/1000);this.fog(game,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team)}else{this.miniEmpty()}}
   private miniEmpty(){const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);T(c,'南海爭霸',this.width/2,this.height/2,55,'#f0ddb6')}

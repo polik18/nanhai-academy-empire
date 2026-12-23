@@ -168,8 +168,8 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
   assert.equal(restored.units[0].heading, ship.heading, 'checkpoint must preserve authoritative heading')
 })
 
-test('各海空兵種依較寬轉彎半徑沿弧線改向，不會原地急轉後側滑',()=>{
-  const radii={transport:240,gunboat:220,fastboat:240,warship:320,destroyer:340,armoredship:380,aircraft:360,interceptor:100,bomber:380,b2:280}
+test('各海空兵種依轉彎半徑逐步改向，不會原地急轉後側滑',()=>{
+  const radii={transport:280,gunboat:260,fastboat:280,warship:360,destroyer:380,armoredship:420,aircraft:420,interceptor:180,bomber:440,b2:340}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
@@ -201,6 +201,18 @@ test('飛機能沿直線飛越建築障礙，不因地面建築改道',()=>{
   for(let tick=0;tick<150;tick++)game.update(.05)
   assert.ok(plane.x>2000,'飛機應直接飛越建築並抵達其後方')
   assert.ok(Math.abs(plane.y-1700)<1,'飛機飛越地面障礙時不應繞路改變航線')
+})
+
+test('海峽與低地的新船先朝外海離岸，避免生成後船首頂住岸線',()=>{
+  for(const mapId of ['strait','lowland']){
+    const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,mapId,'easy',true)
+    const coast=coastlineAt(mapId,2000),ship=game.spawnUnit(1,'gunboat',2000,coast+70)
+    ship.target={x:ship.x,y:ship.y+200}
+    const before={x:ship.x,y:ship.y}
+    game.update(.1)
+    assert.ok(ship.y>before.y+.05,`${mapId}: fresh naval unit should move farther out to sea before steering toward its mission`)
+    assert.equal(isLandAt(mapId,ship.x,ship.y),false,`${mapId}: departure step must remain in navigable water`)
+  }
 })
 
 test('所有海空兵種的逐 tick 位移都沿保存航向前進',()=>{
@@ -712,7 +724,7 @@ test('戰略核武製造會供應 B-2 裝彈；核警報、投彈、返航補給
   assert.match(combat.buildFailureReason('house',target.x,target.y,0,[]),/永久核災焦土/,'construction should be blocked inside the fallout perimeter')
   assert.equal(bomber.nuclearBombLoaded,false,'a sortie can only drop its single bomb once')
   assert.equal(target.hp<=0,true,'the nuclear blast should destroy units in its damage radius')
-  for(let i=0;i<280;i++)combat.update(.05)
+  for(let i=0;i<700;i++)combat.update(.05)
   assert.equal(bomber.nuclearBombLoaded,true,'a B-2 returning to its own airfield should rearm from stock')
   assert.equal(combat.nuclearWarheads[0],0)
   assert.equal(combat.restoreCheckpoint(combat.checkpoint()),true,'armed state must remain valid in checkpoint data')
@@ -1196,13 +1208,14 @@ test('三地圖、三勢力與三種難度的 AI 都會製造核彈並訓練裝�
 test('三張地圖的自然 AI 長局都能完成核能鏈並在防空損失後實際補回截擊機',()=>{
   for(const mapId of ['strait','lowland','isles']){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],mapId,'standard',true)
-    let nuclearWarnings=0,nuclearExplosions=0
+    let nuclearWarnings=0,nuclearExplosions=0,b2Produced=0
     for(const hq of game.buildings.filter(building=>building.type==='hq'))hq.hp=1e9
     for(let i=0;i<30000;i++){
       game.update(.1)
       for(const event of game.drainEvents()){
         if(event.type==='nuclear-warning')nuclearWarnings++
         if(event.type==='nuclear-explosion')nuclearExplosions++
+        if(event.type==='train'&&event.team===1&&event.unitType==='b2')b2Produced++
       }
     }
     for(let tail=0;tail<200&&game.units.some(unit=>unit.type==='b2'&&unit.nuclearCountdown!==undefined);tail++){
@@ -1210,12 +1223,13 @@ test('三張地圖的自然 AI 長局都能完成核能鏈並在防空損失後�
       for(const event of game.drainEvents()){
         if(event.type==='nuclear-warning')nuclearWarnings++
         if(event.type==='nuclear-explosion')nuclearExplosions++
+        if(event.type==='train'&&event.team===1&&event.unitType==='b2')b2Produced++
       }
     }
     for(const tech of ['nuclear-engineering','giant-mech-engineering','strategic-nuclear-weapons'])assert.ok(game.hasTech(1,tech),`${mapId}: AI 長局應完成${tech}`)
     for(const type of ['nuclear-plant','mech-yard'])assert.ok(game.buildings.some(building=>building.team===1&&building.type===type&&building.progress>=1),`${mapId}: AI 長局應完成${type}`)
-    for(let tick=0;tick<600&&game.buildings.some(building=>building.team===1&&building.queue.some(item=>item.type==='giant-mech'));tick++){game.update(.1);game.drainEvents()}
-    assert.ok(game.units.some(unit=>unit.team===1&&unit.type==='b2'),`${mapId}: AI 長局應生產 B-2`)
+    for(let tick=0;tick<600&&game.buildings.some(building=>building.team===1&&building.queue.some(item=>item.type==='giant-mech'));tick++){game.update(.1);for(const event of game.drainEvents())if(event.type==='train'&&event.team===1&&event.unitType==='b2')b2Produced++}
+    assert.ok(b2Produced>0,`${mapId}: AI 長局應生產 B-2`)
     assert.ok(nuclearWarnings>0,`${mapId}: natural AI nuclear long game should launch an armed B-2 warning`)
     assert.ok(nuclearExplosions>=nuclearWarnings,`${mapId}: every launched nuclear warning should resolve as an explosion event`)
     const interceptorCount=game.units.filter(unit=>unit.team===1&&unit.type==='interceptor').length+game.buildings.filter(building=>building.team===1).reduce((sum,building)=>sum+building.queue.filter(item=>item.type==='interceptor').length,0)
@@ -1854,7 +1868,8 @@ test('標準 AI 會先打海空遭遇戰，主城總攻前仍保留發展時間'
       if(['aircraft','interceptor','bomber'].includes(event.unitType)){airShots++;firstAirShot??=g.time}
     }
   }
-  assert.ok(navalShots>0&&firstNavalShot<840,'艦隊應在陸軍主城總攻前於海上交戰')
+  const fleetState=g.units.filter(unit=>['gunboat','fastboat','warship','destroyer','armoredship'].includes(unit.type)).map(unit=>({team:unit.team,type:unit.type,x:Math.round(unit.x),y:Math.round(unit.y),targetId:unit.targetId,target:unit.target&&{x:Math.round(unit.target.x),y:Math.round(unit.target.y)}}))
+  assert.ok(navalShots>0&&firstNavalShot<840,`艦隊應在陸軍主城總攻前於海上交戰（${navalShots} shots；${JSON.stringify(fleetState)}）`)
   assert.ok(airShots>0&&firstAirShot<840,'空軍應在陸軍主城總攻前出擊')
   for(const team of [0,1]){const hq=g.buildings.find(building=>building.team===team&&building.type==='hq');assert.equal(hq?.hp,hq?.maxHp,'早期海空出擊不得傷害主城')}
 })
@@ -2220,6 +2235,34 @@ test('核能時代為明確選用規則，預設關閉且第五時代進度可�
   assert.equal(nuclearRoundTrip.era[0], 4)
 })
 
+test('船機朝向跟隨實際位移；受地圖邊界阻擋時不會原地轉向',()=>{
+  for(const type of ['gunboat','aircraft']){
+    const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','standard',true)
+    const unit=game.spawnUnit(0,type,20,1800)
+    unit.heading=Math.PI
+    const before={x:unit.x,y:unit.y,heading:unit.heading}
+    assert.equal(game.move(unit,{x:0,y:1800},.05,0),false,`${type} should not cross the world boundary`)
+    assert.deepEqual({x:unit.x,y:unit.y,heading:unit.heading},before,`${type} should preserve its facing while blocked and stationary`)
+  }
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','standard',true)
+  const aircraft=game.spawnUnit(0,'aircraft',1200,1000)
+  aircraft.heading=0
+  const start={x:aircraft.x,y:aircraft.y}
+  game.move(aircraft,{x:1200,y:700},.05,0)
+  assert.ok(Math.hypot(aircraft.x-start.x,aircraft.y-start.y)>0,'aircraft should move while turning toward its target')
+  const actualHeading=Math.atan2(aircraft.y-start.y,aircraft.x-start.x)
+  assert.ok(Math.abs(Math.atan2(Math.sin(actualHeading-aircraft.heading),Math.cos(actualHeading-aircraft.heading)))<1e-9,'aircraft heading should match its actual movement vector')
+})
+
+test('一般轟炸機朝向校準符合三勢力圖集',()=>{
+  const forwardDegrees={jianguo:163,guoyu:160,shiyou:164}
+  for(const [faction,degrees] of Object.entries(forwardDegrees)){
+    const actual=unitFacingRotation('air',1,0,faction,3,'bomber')
+    const expected=-degrees*Math.PI/180
+    assert.ok(Math.abs(Math.atan2(Math.sin(actual-expected),Math.cos(actual-expected)))<1e-9,`${faction} bomber sprite should align to its atlas nose axis`)
+  }
+})
+
 test('採集物必須運回主城才入帳，火器紀前不可採集燃料', () => {
   const g = new RTSGame('guoyu', 'jianguo', false)
   selectWorker(g)
@@ -2387,7 +2430,7 @@ test('支援格式 fixture 固定 checkpoint v9 與 replay v1，並遷移 checkp
   assert.ok(replay,'固定 replay v1 應可載入')
   assert.equal(replay.seekReplay(replay.replayEndTick),true)
   assert.equal(replay.replayVerified,true,'固定 replay v1 應重播到相同結尾 hash')
-  assert.equal(loadReplay({...replayData,version:2}),null,'replay v2 未支援時必須明確拒絕')
+  assert.ok(loadReplay({...replayData,version:2}),'支援的 replay v2 應可載入')
   assert.equal(loadReplay({...replayData,actions:[{kind:'train',unit:'infantry',team:0,tick:replayData.endTick+1}]}),null,'超出重播範圍的命令必須拒絕')
 })
 

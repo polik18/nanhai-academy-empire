@@ -158,8 +158,8 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
 const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship']
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['archer','cannon','aa-vehicle','giant-mech'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  transport:240,gunboat:220,fastboat:240,warship:320,destroyer:340,armoredship:380,
-  aircraft:360,interceptor:100,bomber:380,b2:280
+  transport:280,gunboat:260,fastboat:280,warship:360,destroyer:380,armoredship:420,
+  aircraft:420,interceptor:180,bomber:440,b2:340
 }
 export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
 export const RESEARCH_TIME: Record<TechId, number> = { logistics: 8, weapons: 10, fortress: 10, naval: 12, aviation: 14, ironwall: 12, swiftcavalry: 12, tidewing: 14, deepmining: 12, recycling: 12, renewables: 14, trade: 10, 'nuclear-engineering': 22, 'giant-mech-engineering': 24, 'strategic-nuclear-weapons': 30 }
@@ -377,8 +377,9 @@ type ReplayCommand =
   | { kind: 'surrender'; team: Team }
   | { kind: 'shelter'; buildingId:number; ids:number[]; team:Team; enter:boolean }
   | { kind: 'manufacture-nuclear-bomb'; team: Team }
+  | { kind: 'set-ai-teams'; team: Team; teams: Team[] }
 export type ReplayAction = ReplayCommand & { tick: number }
-export type GameReplay = { version: 1; initial: GameCheckpoint; endTick: number; actions: ReplayAction[]; finalHash: string }
+export type GameReplay = { version: 1 | 2; initial: GameCheckpoint; endTick: number; actions: ReplayAction[]; finalHash: string }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 function segmentDistance(point: Point, start: Point, end: Point) {
   const dx = end.x - start.x, dy = end.y - start.y
@@ -549,7 +550,7 @@ export class RTSGame {
   enableReplayRecording() { this.suppressReplayRecord = false; this.replayStart = this.checkpoint(); this.replayActions = [];this.replayActionBytes=0;this.replayRecordingOverflow=false }
   replayData(): GameReplay | null {
     if (!this.replayStart || this.replayPlayback || this.replayRecordingOverflow) return null
-    return { version: 1, initial: structuredClone(this.replayStart), endTick: this.tick, actions: structuredClone(this.replayActions), finalHash: this.replayHash() }
+    return { version: 2, initial: structuredClone(this.replayStart), endTick: this.tick, actions: structuredClone(this.replayActions), finalHash: this.replayHash() }
   }
   private replayHash() { const state = this.snapshotState(); state.selected = []; return hashText(stableStringify(state)) }
   beginReplay(actions: ReplayAction[], endTick: number, finalHash: string) {
@@ -766,8 +767,11 @@ export class RTSGame {
     return true
   }
   setAiTeams(teams: Team[]) {
-    this.aiTeams = [...new Set(teams.filter(team => team >= 0 && team < this.factions.length))]
+    const next = [...new Set(teams.filter(team => team >= 0 && team < this.factions.length))].sort((a,b)=>a-b)
+    if(next.length===this.aiTeams.length&&next.every((team,index)=>team===this.aiTeams[index]))return
+    this.aiTeams = next
     this.aiEnabled = this.aiTeams.length > 0
+    this.recordReplay({kind:'set-ai-teams',team:0,teams:[...next]})
   }
   setAlliances(alliances: number[]) {
     if (this.tick !== 0 || alliances.length !== this.factions.length || alliances.some(value => !Number.isInteger(value) || value < 0 || value >= this.factions.length)) return false
@@ -969,7 +973,8 @@ export class RTSGame {
     const stat = UNIT[type], hp = stat.hp * this.faction(team).armor * (NAVAL_COMBAT_TYPES.includes(type) && this.hasTech(team, 'naval') ? 1.2 : stat.domain === 'air' && this.hasTech(team, 'aviation') ? 1.18 : 1)
     const spawn=this.safeSpawnPoint(type,{x,y})
     const inward = Math.atan2(WORLD.height / 2 - spawn.y, WORLD.width / 2 - spawn.x)
-    const unit: UnitState = { id: this.id++, type, team, x:spawn.x, y:spawn.y, hp, maxHp: hp, heading: inward, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null, behavior: 'attack', attackMove: false }
+    const seaHeading=stat.domain==='sea'&&!MAPS[this.mapId].islands.length?Math.PI/2:inward
+    const unit: UnitState = { id: this.id++, type, team, x:spawn.x, y:spawn.y, hp, maxHp: hp, heading: seaHeading, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null, behavior: 'attack', attackMove: false }
     this.units.push(unit); return unit
   }
   private spawnBuilding(team: Team, type: BuildingType, x: number, y: number, ready = false) {
@@ -1315,7 +1320,7 @@ export class RTSGame {
     const previousHeading=u.heading??desiredAngle,turnBudget=steered?Math.min(Math.PI,speed/(UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230))*dt):0
     const steerToward=(targetAngle:number)=>{
       const delta=Math.atan2(Math.sin(targetAngle-previousHeading),Math.cos(targetAngle-previousHeading))
-      angle=previousHeading+Math.max(-turnBudget,Math.min(turnBudget,delta));u.heading=angle
+      angle=previousHeading+Math.max(-turnBudget,Math.min(turnBudget,delta))
     }
     const stepToward=(target:Point,targetGap:number,direction:number)=>{
       const maxStep=speed*dt,dx=target.x-u.x,dy=target.y-u.y,forward=dx*Math.cos(direction)+dy*Math.sin(direction),lateralSquared=Math.max(0,dx*dx+dy*dy-forward*forward)
@@ -1389,17 +1394,17 @@ export class RTSGame {
     if(!validTerrain(next)){
       if(blockedByFallout(next))next=start
       else if(stat.domain==='sea'){
-        let best:Point|null=null,bestAngle=angle,bestScore=Infinity
-        const side=u.id%2?1:-1
+        let best:Point|null=null,bestScore=Infinity
         const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
         for(const candidateAngle of candidates){
           const candidate={x:start.x+Math.cos(candidateAngle)*step,y:start.y+Math.sin(candidateAngle)*step}
           if(!validTerrain(candidate))continue
           const angleCost=Math.abs(Math.atan2(Math.sin(candidateAngle-angle),Math.cos(candidateAngle-angle)))
           const score=angleCost+this.crowding(candidate,u)*.2
-          if(score<bestScore){best=candidate;bestAngle=candidateAngle;bestScore=score}
+          if(score<bestScore){best=candidate;bestScore=score}
         }
-        if(best){next=best;u.heading=bestAngle}else{const side=u.id%2?1:-1;angle=previousHeading+side*turnBudget;u.heading=angle;next=start}
+        if(best)next=best
+        else next=start
       }else if(MAPS[this.mapId].islands.length){
         if(stat.domain==='land'){
           let low=0,high=1;for(let i=0;i<12;i++){const mid=(low+high)/2,candidate={x:start.x+(next.x-start.x)*mid,y:start.y+(next.y-start.y)*mid};if(validTerrain(candidate))low=mid;else high=mid}next={x:start.x+(next.x-start.x)*low,y:start.y+(next.y-start.y)*low}
@@ -1407,16 +1412,17 @@ export class RTSGame {
       }else if(stat.domain==='land')next.y=Math.min(next.y,coastlineAt(this.mapId,next.x)-37)
     }
     if(steered&&blockedByBuilding(next)){
-      let best:Point|null=null,bestAngle=angle,bestScore=Infinity
+      let best:Point|null=null,bestScore=Infinity
       const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
       for(const candidateAngle of candidates){
         const candidate={x:u.x+Math.cos(candidateAngle)*step,y:u.y+Math.sin(candidateAngle)*step}
         if(!validTerrain(candidate)||blockedByBuilding(candidate))continue
         const angleCost=Math.abs(Math.atan2(Math.sin(candidateAngle-angle),Math.cos(candidateAngle-angle)))
         const score=angleCost+this.crowding(candidate,u)*1.3
-        if(score<bestScore){best=candidate;bestAngle=candidateAngle;bestScore=score}
+        if(score<bestScore){best=candidate;bestScore=score}
       }
-      if(best){next=best;u.heading=bestAngle}else{const side=u.id%2?1:-1;angle=previousHeading+side*turnBudget;u.heading=angle;next=start}
+      if(best)next=best
+      else next=start
     }else if(!steered&&(blockedByBuilding(next)||this.crowding(next,u)>0.2)){
       let best:Point|null=null,bestScore=Infinity
       const side=u.id%2?1:-1
@@ -1611,6 +1617,7 @@ export class RTSGame {
       case 'cancel-research': this.cancelResearch(action.team); break
       case 'trade': this.trade(action.deal, action.team); break
       case 'manufacture-nuclear-bomb': this.manufactureNuclearBomb(action.team); break
+      case 'set-ai-teams': this.setAiTeams(action.teams); break
       case 'surrender': this.surrender(action.team); break
     }
   }
@@ -2017,7 +2024,8 @@ export class RTSGame {
     if(this.era[team]>=3&&this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.progress>=1)){
       for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
         const current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
-        if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,false,true))this.train(type,team)
+        const urgentNuclearDefense=type==='interceptor'&&current<interceptorTarget
+        if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,urgentNuclearDefense,true))this.train(type,team)
       }
     }
     let techOrder=Object.keys(TECHNOLOGIES) as TechId[]
@@ -2336,7 +2344,7 @@ export class RTSGame {
 export function loadReplay(value: unknown): RTSGame | null {
   if (!value || typeof value !== 'object') return null
   const replay = value as Partial<GameReplay>
-  if (replay.version !== 1 || typeof replay.initial !== 'object' || replay.initial === null || !Number.isInteger(replay.endTick) || typeof replay.finalHash !== 'string' || !Array.isArray(replay.actions)) return null
+  if ((replay.version !== 1 && replay.version !== 2) || typeof replay.initial !== 'object' || replay.initial === null || !Number.isInteger(replay.endTick) || typeof replay.finalHash !== 'string' || !Array.isArray(replay.actions)) return null
   const initial = replay.initial as GameCheckpoint
   const state = (initial as any)?.state
   const factions = state?.factions
@@ -2362,6 +2370,7 @@ export function loadReplay(value: unknown): RTSGame | null {
     else if (action.kind === 'research' && owns(TECHNOLOGIES, action.tech)) actions.push(structuredClone(action))
     else if (action.kind === 'cancel-research') actions.push(structuredClone(action))
     else if (action.kind === 'manufacture-nuclear-bomb') actions.push(structuredClone(action))
+    else if(replay.version===2&&action.kind==='set-ai-teams'&&Array.isArray(action.teams)&&action.teams.length<=8&&action.teams.every(team=>Number.isInteger(team)&&team>=0&&team<factions.length)&&new Set(action.teams).size===action.teams.length)actions.push(structuredClone(action))
     else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood'].includes(action.deal)) actions.push(structuredClone(action))
     else if(action.kind==='shelter'&&Number.isInteger(action.buildingId)&&action.buildingId>0&&typeof action.enter==='boolean'&&Array.isArray(action.ids)&&action.ids.length<=8&&action.ids.every(id=>Number.isInteger(id)&&id>0))actions.push(structuredClone(action))
     else return null
