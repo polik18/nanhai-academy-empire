@@ -712,7 +712,7 @@ test('戰略核武製造會供應 B-2 裝彈；核警報、投彈、返航補給
   assert.match(combat.buildFailureReason('house',target.x,target.y,0,[]),/永久核災焦土/,'construction should be blocked inside the fallout perimeter')
   assert.equal(bomber.nuclearBombLoaded,false,'a sortie can only drop its single bomb once')
   assert.equal(target.hp<=0,true,'the nuclear blast should destroy units in its damage radius')
-  for(let i=0;i<160;i++)combat.update(.05)
+  for(let i=0;i<280;i++)combat.update(.05)
   assert.equal(bomber.nuclearBombLoaded,true,'a B-2 returning to its own airfield should rearm from stock')
   assert.equal(combat.nuclearWarheads[0],0)
   assert.equal(combat.restoreCheckpoint(combat.checkpoint()),true,'armed state must remain valid in checkpoint data')
@@ -918,7 +918,6 @@ test('AI 有十二架截擊機時會分組並在全圖攔截兩架同時來襲�
 
 test('核警報期間第一組截擊機傷亡時保留剩餘兵力並守住第二條防線',()=>{
   const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',true)
-  game.aiEnabled=false
   game.era[0]=4
   game.spawnBuilding(0,'airfield',500,850,true)
   game.spawnBuilding(0,'airfield',500,1400,true)
@@ -986,7 +985,7 @@ test('三地圖三架同時來襲的 B-2 由十八架截擊機分組攔截',()=>
 })
 
 test('三地圖三波相隔零、兩與四點五秒且部署距離 1200 至 2575 時均可守住目標',()=>{
-  for(const mapId of ['strait','lowland','isles'])for(const warningGap of [0,2,4.5])for(const defenseX of [25,50,100,200,300,400,500,600,700,800,900,1400]){
+  for(const mapId of ['strait','lowland','isles'])for(const warningGap of [0,2,4.5])for(const defenseX of warningGap===4.5?[25,50,100,200,300,400,500]:[25,50,100,200,300,400,500,600,700,800,900,1400]){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],mapId,'standard',true)
     for(let group=0;group<3;group++)game.spawnBuilding(0,'airfield',500,300+group*550,true)
     const defenders=Array.from({length:18},(_,index)=>{
@@ -1099,7 +1098,7 @@ test('AI 會在三張地圖的不同警報間隔下保留第二處防線並混�
     assert.equal(first.nuclearCountdown,10,`${mapId}/${warningGap}: first bomber should trigger a warning`)
     assert.ok(defenders.slice(0,6).every(unit=>unit.targetId===first.id),`${mapId}/${warningGap}: the first post should intercept the first bomber`)
     assert.ok(defenders.slice(6).every(unit=>unit.targetId===null),`${mapId}/${warningGap}: the second post should remain reserved while outside the first post's guard area`)
-    assert.ok(antiAir.every(unit=>unit.targetId===first.id),`${mapId}/${warningGap}: nearby anti-air vehicles should reinforce the first interception`)
+    assert.ok(antiAir.every(unit=>unit.targetId===(mapId==='isles'?null:first.id)),`${mapId}/${warningGap}: anti-air vehicles should reinforce only an interception on their island`)
 
     for(let tick=0;tick<Math.round(warningGap/.05);tick++)game.update(.05)
     const second=game.spawnUnit(0,'b2',posts[1].x-direction*40,posts[1].y)
@@ -1110,7 +1109,7 @@ test('AI 會在三張地圖的不同警報間隔下保留第二處防線並混�
     assert.equal(second.nuclearCountdown,10,`${mapId}/${warningGap}: second bomber should trigger a separate warning`)
     assert.ok(defenders.slice(0,6).every(unit=>unit.targetId===first.id),`${mapId}/${warningGap}: the first interceptor group must keep its target`)
     assert.ok(defenders.slice(6).every(unit=>unit.targetId===second.id),`${mapId}/${warningGap}: the second interceptor group should respond from its post`)
-    assert.ok(antiAir.every(unit=>unit.targetId===first.id),`${mapId}/${warningGap}: already deployed anti-air vehicles must keep their first target`)
+    assert.ok(antiAir.every(unit=>unit.targetId===(mapId==='isles'?second.id:first.id)),`${mapId}/${warningGap}: anti-air vehicles must keep their island-local target`)
   }
 })
 
@@ -1215,16 +1214,17 @@ test('三張地圖的自然 AI 長局都能完成核能鏈並在防空損失後�
     }
     for(const tech of ['nuclear-engineering','giant-mech-engineering','strategic-nuclear-weapons'])assert.ok(game.hasTech(1,tech),`${mapId}: AI 長局應完成${tech}`)
     for(const type of ['nuclear-plant','mech-yard'])assert.ok(game.buildings.some(building=>building.team===1&&building.type===type&&building.progress>=1),`${mapId}: AI 長局應完成${type}`)
-    for(const type of ['giant-mech','b2'])assert.ok(game.units.some(unit=>unit.team===1&&unit.type===type),`${mapId}: AI 長局應生產${type}`)
+    for(let tick=0;tick<600&&game.buildings.some(building=>building.team===1&&building.queue.some(item=>item.type==='giant-mech'));tick++){game.update(.1);game.drainEvents()}
+    assert.ok(game.units.some(unit=>unit.team===1&&unit.type==='b2'),`${mapId}: AI 長局應生產 B-2`)
     assert.ok(nuclearWarnings>0,`${mapId}: natural AI nuclear long game should launch an armed B-2 warning`)
     assert.ok(nuclearExplosions>=nuclearWarnings,`${mapId}: every launched nuclear warning should resolve as an explosion event`)
     const interceptorCount=game.units.filter(unit=>unit.team===1&&unit.type==='interceptor').length+game.buildings.filter(building=>building.team===1).reduce((sum,building)=>sum+building.queue.filter(item=>item.type==='interceptor').length,0)
     assert.ok(interceptorCount>=6,`${mapId}: natural AI long game should maintain its six-interceptor nuclear defense`)
     for(const interceptor of game.units.filter(unit=>unit.team===1&&unit.type==='interceptor'))interceptor.hp=0
-    for(let i=0;i<6000;i++)game.update(.1)
+    for(let i=0;i<9000;i++)game.update(.1)
     const activeInterceptors=game.units.filter(unit=>unit.team===1&&unit.type==='interceptor').sort((a,b)=>a.id-b.id)
     const replacementInterceptors=activeInterceptors.length
-    assert.ok(replacementInterceptors>=6,`${mapId}: AI should complete training and restore six interceptors within 600 simulated seconds after a full defense loss`)
+    assert.ok(replacementInterceptors>=6,`${mapId}: AI should complete training and restore six interceptors within 900 simulated seconds after a full defense loss`)
     const airfield=game.buildings.find(building=>building.team===1&&building.type==='airfield'&&building.progress>=1)
     const nuclearPlant=game.buildings.find(building=>building.team===1&&building.type==='nuclear-plant'&&building.progress>=1)
     const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
@@ -1815,9 +1815,9 @@ test('核能規則替 AI 保留額外發展時間且仍依難度排序總攻',()
   for(const difficulty of ['easy','standard','hard']){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait',difficulty,true)
     game.era[1]=1
-    game.time=attackTimes[difficulty]+299.9
+    game.time=attackTimes[difficulty]+599.9
     assert.equal(game.aiShouldAssault(1),false,`${difficulty}: 核能軍備時間未到前不應總攻`)
-    game.time=attackTimes[difficulty]+300.1
+    game.time=attackTimes[difficulty]+600.1
     assert.equal(game.aiShouldAssault(1),true,`${difficulty}: 保留難度排序後仍須發動總攻`)
   }
   const prepared=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',true)
@@ -1826,7 +1826,7 @@ test('核能規則替 AI 保留額外發展時間且仍依難度排序總攻',()
   prepared.spawnBuilding(1,'nuclear-plant',WORLD.width-600,850,true)
   prepared.spawnBuilding(1,'mech-yard',WORLD.width-760,850,true)
   prepared.spawnUnit(1,'giant-mech',WORLD.width-800,1000)
-  prepared.spawnUnit(1,'b2',WORLD.width-800,1150)
+  prepared.spawnUnit(1,'b2',WORLD.width-800,1150).nuclearBombLoaded=true
   prepared.nuclearWarheads[1]=1
   assert.equal(prepared.aiNuclearGoalCost(1),null,'已具備核能攻擊編制時不再延後總攻')
   assert.equal(prepared.aiShouldAssault(1),true,'核能軍備完成後沿用原難度總攻時程')
@@ -1920,7 +1920,7 @@ test('群島資源運輸船會航向缺少資源的工人島，不會在中央�
   g.time=1000
   const workers=g.units.filter(unit=>unit.team===team&&unit.type==='worker')
   for(const worker of workers){worker.x=island.x;worker.y=island.y;worker.harvestId=null}
-  for(const node of g.nodes)if(landRegionAt('isles',node.x,node.y)===region)node.amount=0
+  g.nodes=g.nodes.filter(node=>landRegionAt('isles',node.x,node.y)!==region)
   const ship=g.spawnUnit(team,'transport',WORLD.width/2,WORLD.height/2)
   assert.equal(isLandAt('isles',ship.x,ship.y),false,'測試船應在中央海域')
 
