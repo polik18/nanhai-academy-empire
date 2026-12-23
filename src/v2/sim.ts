@@ -1994,7 +1994,7 @@ export class RTSGame {
       const node=candidates.sort((a,b)=>spreadCost(a)-spreadCost(b)||a.id-b.id)[0];if(node){u.harvestId=node.id;plannedHarvesters.set(node.id,(plannedHarvesters.get(node.id)??0)+1)}
     }
     this.aiExpandIsland(team,workers,workerResourceTargets)
-    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false)=>{
+    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false)=>{
       if(!this.canAfford(team,spend))return false
       const populationCost=Object.values(UNIT).find(spec=>spec.cost===spend)?.pop??0
       const queuedPopulation=this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.reduce((queued,item)=>queued+UNIT[item.type].pop,0),0)
@@ -2002,7 +2002,7 @@ export class RTSGame {
       const nuclearMechReserve=this.nuclearEraEnabled&&this.era[team]>=4&&this.hasTech(team,'giant-mech-engineering')&&!this.units.some(unit=>unit.team===team&&unit.type==='giant-mech')&&queuedMechs===0?UNIT['giant-mech'].pop:0
       if(populationCost>0&&!priorityNuclear&&this.population(team)+queuedPopulation+populationCost+nuclearMechReserve>this.populationCap(team))return false
       const nextEra=this.era[team]+1
-      const reserve=nextEra<=this.maxEra?{...ERA_COST[nextEra]}:empty()
+      const reserve=nextEra<=this.maxEra&&!emergencyNuclearDefense?{...ERA_COST[nextEra]}:empty()
       if(this.era[team]>=1&&!this.buildings.some(building=>building.team===team&&building.type==='dock'))for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
       if(!priorityTransport&&this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield'))for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
       if(!priorityTransport&&this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport')))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
@@ -2029,7 +2029,7 @@ export class RTSGame {
       for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
         const current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
         const urgentNuclearDefense=type==='interceptor'&&current<interceptorTarget
-        if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,urgentNuclearDefense,true))this.train(type,team)
+        if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,urgentNuclearDefense,true,urgentNuclearDefense))this.train(type,team)
       }
     }
     let techOrder=Object.keys(TECHNOLOGIES) as TechId[]
