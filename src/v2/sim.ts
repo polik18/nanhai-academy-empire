@@ -1809,6 +1809,19 @@ export class RTSGame {
   }
   private aiNuclearDevelopmentPending(team:Team){return this.nuclearEraEnabled&&(this.era[team]<4||!this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.aiNuclearGoalCost(team)!==null)}
   private aiShouldAssault(team:Team){const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840;return this.era[team]>=1&&this.time>difficultyTime+(this.aiNuclearDevelopmentPending(team)?600:0)}
+  private aiNuclearThreatensTeam(team:Team,bomber:UnitState){
+    if(bomber.nuclearTargetTeam!==undefined)return this.isAlly(team,bomber.nuclearTargetTeam)
+    if(bomber.targetId!==null){
+      const target=this.units.find(unit=>unit.id===bomber.targetId)??this.buildings.find(building=>building.id===bomber.targetId)
+      if(target)return this.isAlly(team,target.team)
+    }
+    const aim=bomber.nuclearAim??(bomber.attackMove?bomber.target:undefined)
+    if(aim){
+      const targetTeam=this.buildings.filter(building=>building.type==='hq'&&building.hp>0).sort((a,b)=>D(a,aim)-D(b,aim)||a.team-b.team)[0]?.team
+      if(targetTeam!==undefined)return this.isAlly(team,targetTeam)
+    }
+    return this.factions.length===2
+  }
   private aiNuclearStrikeTarget(team:Team,bomber:UnitState){
     const targets=this.buildings.filter(building=>building.type==='hq'&&building.hp>0&&!this.isAlly(team,building.team))
     return targets.sort((a,b)=>{
@@ -1934,7 +1947,7 @@ export class RTSGame {
   }
   private aiTurn(team:Team){
     this.runningAi = true
-    const loadedNuclearBombers=this.nuclearEraEnabled?this.units.filter(unit=>unit.hp>0&&!this.isAlly(team,unit.team)&&unit.type==='b2'&&unit.nuclearBombLoaded===true):[]
+    const loadedNuclearBombers=this.nuclearEraEnabled?this.units.filter(unit=>unit.hp>0&&!this.isAlly(team,unit.team)&&unit.type==='b2'&&unit.nuclearBombLoaded===true&&this.aiNuclearThreatensTeam(team,unit)):[]
     // Nuclear defense responds to an enemy's actual loaded B-2 threat even
     // before this AI researches its own strategic weapons. Offense research
     // must not be a prerequisite for protecting the faction from a strike.
