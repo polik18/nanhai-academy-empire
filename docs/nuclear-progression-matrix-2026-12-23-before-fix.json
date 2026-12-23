@@ -1,0 +1,2429 @@
+[
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "draw",
+    "seconds": 1229,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 865,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "team1-win",
+    "seconds": 1225,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 863,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1228,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team1-win",
+    "seconds": 866,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 806,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1224,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 862,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "draw",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "draw",
+    "seconds": 1221,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 859,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 799,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team1-win",
+    "seconds": 1220,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 861,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 802,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1217,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "aviation",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 876,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "aviation",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 797,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "deepmining",
+          "aviation",
+          "recycling",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "aviation",
+          "recycling",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1216,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "naval",
+          "deepmining",
+          "trade",
+          "recycling",
+          "renewables",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "naval",
+          "deepmining",
+          "trade",
+          "aviation",
+          "recycling",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 864,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "recycling",
+          "renewables",
+          "swiftcavalry",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 795,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "swiftcavalry",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "recycling",
+          "trade",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1213,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "tidewing",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "aviation",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 852,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "deepmining",
+          "recycling",
+          "aviation",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "aviation",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": false,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 794,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "draw",
+    "seconds": 1229,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 865,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "team1-win",
+    "seconds": 1225,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 863,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1228,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team1-win",
+    "seconds": 866,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "strait",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 806,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1224,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 862,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "draw",
+    "seconds": 803,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "ironwall",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "draw",
+    "seconds": 1221,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 859,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 799,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team1-win",
+    "seconds": 1220,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "deepmining",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 861,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "lowland",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team1-win",
+    "seconds": 802,
+    "teams": [
+      {
+        "team": 0,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1217,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 868,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "ironwall",
+          "naval"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "jianguo",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 871,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "aviation",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "ironwall",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "aviation",
+          "recycling",
+          "renewables",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1215,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "naval",
+          "deepmining",
+          "trade",
+          "recycling",
+          "renewables",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "swiftcavalry",
+          "naval",
+          "deepmining",
+          "trade",
+          "recycling",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 855,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "recycling",
+          "renewables",
+          "swiftcavalry",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "trade",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "guoyu",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 845,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "swiftcavalry",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "recycling",
+          "trade",
+          "renewables"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "easy",
+    "result": "team0-win",
+    "seconds": 1213,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "tidewing",
+          "trade",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "standard",
+    "result": "team0-win",
+    "seconds": 942,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "deepmining",
+          "recycling",
+          "aviation",
+          "renewables",
+          "trade",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 3,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "tidewing",
+          "deepmining",
+          "recycling",
+          "renewables",
+          "trade"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  },
+  {
+    "nuclear": true,
+    "map": "isles",
+    "faction": "shiyou",
+    "difficulty": "hard",
+    "result": "team0-win",
+    "seconds": 800,
+    "teams": [
+      {
+        "team": 0,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "renewables",
+          "trade",
+          "aviation",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      },
+      {
+        "team": 1,
+        "era": 4,
+        "techs": [
+          "logistics",
+          "weapons",
+          "fortress",
+          "naval",
+          "deepmining",
+          "tidewing",
+          "recycling",
+          "renewables",
+          "nuclear-engineering"
+        ],
+        "nuclearPlant": false,
+        "mechYard": false,
+        "giantMech": false,
+        "b2": false
+      }
+    ],
+    "warnings": 0,
+    "explosions": 0
+  }
+]

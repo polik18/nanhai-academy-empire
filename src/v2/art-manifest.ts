@@ -1,4 +1,4 @@
-import type { BuildingType, Faction, UnitType } from './sim'
+import type { BuildingType, Faction, TechId, UnitType } from './sim'
 
 /** Artwork used by the public V2 renderer. Tests decode every file in this list. */
 export const ACTIVE_GAME_ART_ASSETS = [
@@ -6,6 +6,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-building-atlas-industrial-v1.webp',
   'nanhai-building-atlas-modern-v1.webp',
   'nanhai-building-atlas-renewable-v1.webp',
+  'nanhai-building-atlas-nuclear-v1.webp',
   'nanhai-units-atlas-jianguo-v1.webp',
   'nanhai-units-atlas-guoyu-v1.webp',
   'nanhai-units-atlas-shiyou-v1.webp',
@@ -19,6 +20,13 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
+  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-b2-animations-v1.webp',
+  'nanhai-mech-yard-v1.webp',
+  'nanhai-nuclear-plant-v1.webp',
+  'nanhai-tech-nuclear-engineering-v1.webp',
+  'nanhai-tech-giant-mech-engineering-v1.webp',
+  'nanhai-tech-strategic-nuclear-v1.webp',
   'nanhai-mine-v1.webp',
   'nanhai-quarry-v1.webp',
   'nanhai-ruins-v1.webp',
@@ -53,7 +61,7 @@ export const UNIT_ATLAS_CELLS = {
   aircraft: 11,
   interceptor: 12,
   bomber: 13,
-} satisfies Record<Exclude<UnitType, 'aa-vehicle'>, number>
+} satisfies Record<Exclude<UnitType, 'aa-vehicle' | 'giant-mech' | 'b2'>, number>
 
 export const DEDICATED_UNIT_ART = {
   'aa-vehicle': {
@@ -62,6 +70,18 @@ export const DEDICATED_UNIT_ART = {
     shiyou: 'nanhai-aa-shiyou-v1.webp',
   },
 } satisfies Record<Extract<UnitType, 'aa-vehicle'>, Record<Faction, string>>
+
+export const COMMON_DEDICATED_UNIT_ART = {
+  'giant-mech': 'nanhai-giant-mech-animations-v1.webp',
+  b2: 'nanhai-b2-animations-v1.webp',
+} satisfies Record<Extract<UnitType, 'giant-mech' | 'b2'>, string>
+
+/** Dedicated illustrations for the three nuclear-era research cards. */
+export const TECHNOLOGY_ART_URLS = {
+  'nuclear-engineering': new URL('../assets/nanhai-tech-nuclear-engineering-v1.webp', import.meta.url).href,
+  'giant-mech-engineering': new URL('../assets/nanhai-tech-giant-mech-engineering-v1.webp', import.meta.url).href,
+  'strategic-nuclear-weapons': new URL('../assets/nanhai-tech-strategic-nuclear-v1.webp', import.meta.url).href,
+} satisfies Partial<Record<TechId, string>>
 
 /** Cell coordinates in each era's 4-column × 3-row building atlas. */
 export const BUILDING_ATLAS_CELLS = {
@@ -77,7 +97,7 @@ export const BUILDING_ATLAS_CELLS = {
   outpost: [1, 2],
   tower: [2, 2],
   windfarm: [3, 2],
-} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter'>, readonly [number, number]>
+} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'nuclear-plant' | 'mech-yard'>, readonly [number, number]>
 
 export const DEDICATED_BUILDING_ART = {
   mine: 'nanhai-mine-v1.webp',
@@ -85,7 +105,9 @@ export const DEDICATED_BUILDING_ART = {
   shelter: 'nanhai-shelter-v1.webp',
   church: 'nanhai-church-v1.webp',
   windfarm: 'nanhai-windfarm-v1.webp',
-} satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'windfarm'>, string>
+  'nuclear-plant': 'nanhai-nuclear-plant-v1.webp',
+  'mech-yard': 'nanhai-mech-yard-v1.webp',
+} satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'windfarm' | 'nuclear-plant' | 'mech-yard'>, string>
 
 /** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
 export const ACTIVE_GAME_ART_URLS = [
@@ -93,6 +115,7 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-building-atlas-industrial-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-building-atlas-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-building-atlas-renewable-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-building-atlas-nuclear-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-jianguo-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-shiyou-v1.webp', import.meta.url).href,
@@ -106,6 +129,13 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-aa-jianguo-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-giant-mech-animations-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-b2-animations-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-mech-yard-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-nuclear-plant-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-tech-nuclear-engineering-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-tech-giant-mech-engineering-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-tech-strategic-nuclear-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-mine-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-quarry-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-ruins-v1.webp', import.meta.url).href,
@@ -116,3 +146,61 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-house-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-renewable-v1.webp', import.meta.url).href,
 ] as const
+
+/** Artwork requested by the renderer on first use, rather than at battlefield startup. */
+const DEFERRED_GAME_ART_FILES=new Set([
+  'nanhai-building-atlas-industrial-v1.webp',
+  'nanhai-building-atlas-modern-v1.webp',
+  'nanhai-building-atlas-renewable-v1.webp',
+  'nanhai-building-atlas-nuclear-v1.webp',
+  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-b2-animations-v1.webp',
+  'nanhai-mech-yard-v1.webp',
+  'nanhai-nuclear-plant-v1.webp',
+  'nanhai-tech-nuclear-engineering-v1.webp',
+  'nanhai-tech-giant-mech-engineering-v1.webp',
+  'nanhai-tech-strategic-nuclear-v1.webp',
+  'nanhai-mine-v1.webp',
+  'nanhai-quarry-v1.webp',
+  'nanhai-ruins-v1.webp',
+  'nanhai-shelter-v1.webp',
+  'nanhai-church-v1.webp',
+  'nanhai-windfarm-v1.webp',
+  'nanhai-house-industrial-v1.webp',
+  'nanhai-house-modern-v1.webp',
+  'nanhai-house-renewable-v1.webp',
+])
+const NUCLEAR_GAME_ART_FILES=new Set([
+  'nanhai-building-atlas-nuclear-v1.webp',
+  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-b2-animations-v1.webp',
+  'nanhai-mech-yard-v1.webp',
+  'nanhai-nuclear-plant-v1.webp',
+  'nanhai-tech-nuclear-engineering-v1.webp',
+  'nanhai-tech-giant-mech-engineering-v1.webp',
+  'nanhai-tech-strategic-nuclear-v1.webp',
+])
+const FACTION_UNIT_ART_FILES=new Set([
+  'nanhai-units-atlas-jianguo-v1.webp',
+  'nanhai-units-atlas-guoyu-v1.webp',
+  'nanhai-units-atlas-shiyou-v1.webp',
+  'nanhai-units-atlas-jianguo-modern-v1.webp',
+  'nanhai-units-atlas-guoyu-modern-v1.webp',
+  'nanhai-units-atlas-shiyou-modern-v1.webp',
+  'nanhai-aa-jianguo-v1.webp',
+  'nanhai-aa-guoyu-v1.webp',
+  'nanhai-aa-shiyou-v1.webp',
+])
+
+/** Assets needed to open an ordinary early-game battlefield. */
+export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>{
+  const file=url.split('/').pop()??''
+  return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(url)&&!isFactionUnitArt(url)
+})
+
+/** Faction unit sheets load only when units of that faction and era are shown. */
+function isFactionUnitArt(url:string){const file=url.split('/').pop()??'';return [...FACTION_UNIT_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
+function isDeferredGameArt(url:string){const file=url.split('/').pop()??'';return [...DEFERRED_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
+function isNuclearGameArt(url:string){const file=url.split('/').pop()??'';return [...NUCLEAR_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
+export const NUCLEAR_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(isNuclearGameArt)
+export const DEFERRED_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(isDeferredGameArt)

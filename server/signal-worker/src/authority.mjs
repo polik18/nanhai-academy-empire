@@ -97,17 +97,26 @@ export class AuthorityLobby extends DurableObject {
   connected(room) { return [...room.seats.values()].filter(seat => seat.socket?.readyState === WebSocket.OPEN).length }
 
   broadcastLobby(room) {
-    const state = { type: 'room-status', capacity: room.capacity, mode: room.mode, connected: this.connected(room), started: room.started, players: [...room.seats.values()].map(seat => ({ team: seat.team, connected: Boolean(seat.socket && seat.socket.readyState === WebSocket.OPEN), ready: seat.ready, faction: seat.faction, latency: seat.latency })) }
+    const state = { type: 'room-status', capacity: room.capacity, mode: room.mode, nuclearEraEnabled: room.nuclearEraEnabled === true, connected: this.connected(room), started: room.started, players: [...room.seats.values()].map(seat => ({ team: seat.team, connected: Boolean(seat.socket && seat.socket.readyState === WebSocket.OPEN), ready: seat.ready, faction: seat.faction, latency: seat.latency })) }
     for (const seat of room.seats.values()) send(seat.socket, state)
   }
 
-  snapshot(room, seat, forceFull = false) {
+  snapshot(room, seat, forceFull = false, audioEvents = []) {
     const checkpoint = room.game.checkpointFor(seat.team)
+    const visibleAudioEvents = audioEvents.filter(event => {
+      if (event.type === 'nuclear-global-alert') return true
+      if (event.type === 'nuclear-warning') return event.team !== undefined && room.game.isAlly(seat.team, event.team)
+      if (event.team === seat.team) return true
+      return Number.isFinite(event.x) && Number.isFinite(event.y) && room.game.isVisible(seat.team, { x: event.x, y: event.y })
+    })
     const previous = room.lastSnapshots.get(seat.team)
-    if (!forceFull && previous?.hash === checkpoint.hash) return
+    if (!forceFull && previous?.hash === checkpoint.hash) {
+      if (visibleAudioEvents.length) send(seat.socket, { type: 'battle-audio', events: visibleAudioEvents })
+      return
+    }
     const delta = previous && diffCheckpoint(previous, checkpoint)
-    if (!forceFull && delta && room.snapshotNumber % 40 !== 0) send(seat.socket, { type: 'snapshot-delta', delta })
-    else send(seat.socket, { type: 'snapshot', state: checkpoint })
+    if (!forceFull && delta && room.snapshotNumber % 40 !== 0) send(seat.socket, { type: 'snapshot-delta', delta, audioEvents: visibleAudioEvents })
+    else send(seat.socket, { type: 'snapshot', state: checkpoint, audioEvents: visibleAudioEvents })
     room.lastSnapshots.set(seat.team, checkpoint)
   }
 
@@ -133,14 +142,30 @@ export class AuthorityLobby extends DurableObject {
       if (!room.started || !room.game) continue
       const finished = room.game.winner !== null || room.game.draw
       if (!finished && !this.connected(room)) continue
+      let drainedEvents = []
       if (!finished) {
         for (let i = 0; i < steps; i++) room.game.update(dt)
-        room.game.drainEvents()
+        drainedEvents = room.game.drainEvents()
+        room.pendingAudioEvents.push(...drainedEvents.filter(event => ['work', 'shot', 'hit', 'blast', 'hoof', 'recycle', 'air-raid', 'air-raid-clear', 'nuclear-warning', 'nuclear-global-alert', 'nuclear-explosion'].includes(event.type)))
+      }
+      const remainingCountdowns = finished ? [] : room.game.units.filter(unit => unit.type === 'b2' && unit.nuclearCountdown !== undefined && unit.nuclearCountdown > 0).map(unit => unit.nuclearCountdown)
+      if (remainingCountdowns.length) {
+        if (drainedEvents.some(event => event.type === 'nuclear-global-alert')) { room.globalNuclearAlertActive = true; room.lastGlobalNuclearAlertAt = now }
+        else if (!room.globalNuclearAlertActive || now - room.lastGlobalNuclearAlertAt >= 1000) {
+          room.pendingAudioEvents.push({ type: 'nuclear-global-alert', countdownSeconds: Math.ceil(Math.max(...remainingCountdowns)), message: '全圖核警報：B-2 核打擊倒數，落點情報未公開。' })
+          room.globalNuclearAlertActive = true
+          room.lastGlobalNuclearAlertAt = now
+        }
+      } else if (room.globalNuclearAlertActive) {
+        room.pendingAudioEvents.push({ type: 'nuclear-global-alert', countdownSeconds: 0 })
+        room.globalNuclearAlertActive = false
+        room.lastGlobalNuclearAlertAt = 0
       }
       if (now - room.lastSnapshot < SNAPSHOT_INTERVAL) continue
       room.lastSnapshot = now
       room.snapshotNumber++
-      for (const seat of room.seats.values()) if (seat.socket) this.snapshot(room, seat, finished)
+      const audioEvents = room.pendingAudioEvents.splice(0)
+      for (const seat of room.seats.values()) if (seat.socket) this.snapshot(room, seat, finished, audioEvents)
       if (finished) room.finalSnapshotSent = true
     }
     this.refreshTimer()
@@ -193,7 +218,7 @@ export class AuthorityLobby extends DurableObject {
     const id = clientId(packet.clientId)
     const seats = new Map()
     for (let team = 0; team < capacity; team++) seats.set(team, { team, socket: null, clientId: team === 0 ? id : null, reconnectToken: team === 0 ? token() : null, faction: team === 0 ? packet.faction : 'jianguo', ready: false, latency: null, lastSeen: Date.now() })
-    const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, seats, game: null, started: false, publicInvite: null, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map() }
+    const room = { code, capacity, mode, map: packet.map, hostFaction: packet.faction, nuclearEraEnabled: packet.nuclearEraEnabled === true, seats, game: null, started: false, publicInvite: null, created: Date.now(), lastActivity: Date.now(), lastSnapshot: 0, snapshotNumber: 0, lastSnapshots: new Map(), pendingAudioEvents: [], globalNuclearAlertActive: false, lastGlobalNuclearAlertAt: 0 }
     this.rooms.set(code, room)
     this.acceptSeat(socket, room, seats.get(0), true)
   }
@@ -221,13 +246,14 @@ export class AuthorityLobby extends DurableObject {
     if (packet.map !== room.map || packet.mode !== room.mode) { send(socket, { type: 'error', message: '房間地圖或隊伍設定不一致' }); return }
     if ([...room.seats.values()].some(seat => seat.socket?.readyState === WebSocket.OPEN && !seat.ready)) { send(socket, { type: 'error', message: '所有已連線玩家都要先準備才能開戰' }); return }
     const factions = [...room.seats.values()].map(seat => seat.faction)
-    const game = new RTSGame(factions[0], factions[1] ?? 'jianguo', false, room.capacity, [], alliancesFor(room.mode, room.capacity), room.map)
-    game.disableReplayRecording()
+    if ((packet.nuclearEraEnabled === true) !== room.nuclearEraEnabled) { send(socket, { type: 'error', message: '房間核能時代規則不一致，請重新同步設定' }); return }
+    const game = new RTSGame(factions[0], factions[1] ?? 'jianguo', false, room.capacity, [], alliancesFor(room.mode, room.capacity), room.map, 'standard', room.nuclearEraEnabled)
     factions.forEach((faction, team) => game.setFaction(team, faction))
     room.game = game
     room.started = true
     room.publicInvite = null
     game.setAiTeams(this.aiTeams(room))
+    game.enableReplayRecording()
     for (const seat of room.seats.values()) if (seat.socket) {
       const checkpoint = game.checkpointFor(seat.team)
       room.lastSnapshots.set(seat.team, checkpoint)
@@ -245,8 +271,11 @@ export class AuthorityLobby extends DurableObject {
       return true
     }
     if (value.kind === 'train' && typeof value.unit === 'string' && value.unit in UNIT) return game.train(value.unit, team)
+    if (value.kind === 'cancel-training' && Number.isInteger(value.producerId) && Number.isInteger(value.queueIndex)) return game.cancelTraining(value.producerId, value.queueIndex, team)
     if (value.kind === 'advance') return game.advance(team)
     if (value.kind === 'research' && typeof value.tech === 'string' && value.tech in TECHNOLOGIES) return game.research(value.tech, team)
+    if (value.kind === 'cancel-research') return game.cancelResearch(team)
+    if (value.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood'].includes(value.deal)) return game.trade(value.deal, team)
     if (value.kind === 'build' && typeof value.building === 'string' && value.building in BUILDING && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) return game.build(value.building, value.x, value.y, team, value.ids.filter(Number.isInteger))
     if (value.kind === 'surrender') return game.surrender(team)
     return false
@@ -290,17 +319,34 @@ export class AuthorityLobby extends DurableObject {
         seat.ready = false
         send(socket, { type: 'hello-accepted', team: seat.team })
         this.broadcastLobby(room)
+      } else if (packet.type === 'room-rules' && !room.started && session.team === 0 && typeof packet.nuclearEraEnabled === 'boolean') {
+        room.nuclearEraEnabled = packet.nuclearEraEnabled
+        for (const candidate of room.seats.values()) if (candidate.socket) candidate.ready = false
+        this.broadcastLobby(room)
       } else if (packet.type === 'ready' && !room.started && typeof packet.ready === 'boolean') {
         seat.ready = packet.ready
         this.broadcastLobby(room)
       } else if (packet.type === 'start') this.startRoom(socket, room, packet)
       else if (packet.type === 'resync' && room.started && room.game) this.snapshot(room, seat, true)
+      else if (packet.type === 'export-replay' && room.started && room.game) {
+        const replay = room.game.replayData()
+        send(socket, { type: 'replay-data', requestId: typeof packet.requestId === 'string' ? packet.requestId : undefined, replay, message: replay ? undefined : room.game.replayRecordingOverflowed ? '重播命令超過儲存上限，這場多人重播無法下載' : '目前無法匯出這場多人重播' })
+      }
       else if (packet.type === 'action' && room.started) {
       const requestId = typeof packet.requestId === 'string' ? packet.requestId : undefined
+      const action = packet.action
+      const commandWarning = action?.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids)
+        ? room.game?.commandAirAttackWarning(action.x, action.y, seat.team, action.ids.filter(Number.isInteger))
+        : undefined
+      const failureMessage = action?.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT
+        ? room.game?.trainFailureReason(action.unit, seat.team)
+        : action?.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200
+          ? room.game?.buildFailureReason(action.building, action.x, action.y, seat.team, action.ids.filter(Number.isInteger))
+        : undefined
         if (this.applyAction(room, seat.team, packet.action)) {
-        send(socket, { type: 'action-accepted', requestId })
+        send(socket, { type: 'action-accepted', requestId, ...(commandWarning ? { message: commandWarning } : {}) })
           this.snapshot(room, seat, true)
-      } else send(socket, { type: 'error', requestId, message: '操作未成功：請確認資源、時代、建築與人口條件' })
+      } else send(socket, { type: 'error', requestId, message: failureMessage || '操作未成功：請確認資源、時代、建築與人口條件' })
       } else if (packet.type === 'chat' && typeof packet.text === 'string') {
         const members = [...room.seats.values()].filter(member => member.socket?.readyState === WebSocket.OPEN)
         const chat = { type: 'chat', messageId: typeof packet.messageId === 'string' ? packet.messageId.slice(0, 128) : undefined, team: seat.team, recipientCount: members.filter(member => member.team !== seat.team).length, nickname: String(packet.nickname || `玩家 ${seat.team + 1}`).slice(0, 16), text: packet.text.trim().slice(0, 240) }

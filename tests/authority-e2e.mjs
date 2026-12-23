@@ -87,6 +87,13 @@ async function assertTransport(page, label) {
   else assert.ok(channels.some(channel => channel.label === 'nanhai-authority' && channel.opened && channel.sent > 0 && channel.received > 0), `${label} browser did not exchange authority packets over its WebRTC DataChannel`)
 }
 
+async function selectBarracks(page, team) {
+  const point = await page.evaluate(teamId => window.__gameDebug?.screenPointFor('barracks', teamId), team)
+  assert.ok(point, `seat ${team + 1} starting barracks was not available`)
+  await page.mouse.click(point.x, point.y)
+  await page.locator('#selection-name').filter({ hasText: '兵營' }).waitFor()
+}
+
 try {
   await Promise.all([waitForUrl(healthUrl), waitForUrl(gameUrl)])
   browser = await chromium.launch({
@@ -108,15 +115,18 @@ try {
   const host = pages[0]
   await host.locator('#team-mode').selectOption('4v4')
   await host.locator('#map-choice').selectOption('lowland')
+  await host.locator('#nuclear-era-enabled').check()
   await host.locator('#create-room').click()
   await waitFor(host, () => document.querySelector('#network-status')?.textContent?.includes('房間代碼：'), 'authority host room was not created: ' + await host.locator('#network-status').textContent().catch(() => 'missing status'))
   const code = (await host.locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
   assert.ok(code, 'authority room code missing')
   for (let i = 1; i < 8; i++) {
+    await pages[i].locator('#join-room-open').click()
     await pages[i].locator('#room-code').fill(code)
     await pages[i].locator('#join-room').click()
   }
   await waitFor(host, () => document.querySelector('#network-status')?.textContent?.includes('真人 8/8'), 'all eight players did not connect to the authority')
+  await Promise.all(pages.map((page, team) => waitFor(page, () => document.querySelector('#network-status')?.textContent?.includes('核能時代開啟'), `seat ${team + 1} did not receive the enabled nuclear-era room rule`)))
   await waitFor(host, () => { const rows=[...document.querySelectorAll('#room-roster [data-seat]')]; return rows.length===8&&rows.filter(row=>row.classList.contains('connected')).length===8&&rows.some(row=>row.textContent?.includes(' ms')) }, 'authority lobby did not show eight connected seats with measured latency')
   assert.equal(await pages[7].evaluate(() => window.localStorage.getItem('nanhai-v2-client-id') !== null), true)
   await Promise.all(pages.map(page => page.locator('#ready-online').waitFor({ state: 'visible' })))
@@ -142,12 +152,14 @@ try {
     const badge = document.querySelector('#network-quality')
     return badge && !badge.classList.contains('hidden') && /伺服器 \d+ ms/.test(badge.textContent)
   }, 'authority server latency was not shown in the in-game HUD')
+  await selectBarracks(pages[7], 7)
   await pages[7].locator('[data-tab="train"]').click()
   await pages[7].locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await waitFor(pages[7], () => Number(document.querySelector('#resource-hud .food strong')?.textContent) < 420, 'eighth-seat action did not receive an authoritative state update')
   assert.equal(await pages[7].locator('#resource-hud .food strong').textContent(), '365')
   assert.equal(await pages[0].locator('#resource-hud .food strong').textContent(), '420', 'guest action leaked into host private wallet')
   assert.equal(await pages[4].locator('#resource-hud .food strong').textContent(), '420', 'guest action leaked into allied private wallet')
+  await selectBarracks(host, 0)
   await host.locator('[data-tab="train"]').click()
   await host.locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await waitFor(host, () => document.querySelector('#resource-hud .food strong')?.textContent === '365', 'authority host action did not update from the server snapshot')
@@ -156,6 +168,7 @@ try {
   await waitFor(host, () => document.querySelector('#network-status')?.textContent?.includes('7/8 人'), 'disconnected authority seat did not transition to AI control')
   await host.close()
   await waitFor(pages[1], () => document.querySelector('#network-status')?.textContent?.includes('6/8 人'), 'authority game stopped or host seat was not marked disconnected')
+  await selectBarracks(pages[1], 1)
   await pages[1].locator('[data-tab="train"]').click()
   await pages[1].locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await waitFor(pages[1], () => document.querySelector('#resource-hud .food strong')?.textContent === '365', 'remaining players could not issue actions after creator disconnected')
@@ -163,6 +176,7 @@ try {
   await instrumentDataChannels(returningHost)
   returningHost.on('pageerror', error => console.error('PAGE ERROR', error))
   await returningHost.goto(gameUrl)
+  await returningHost.locator('#join-room-open').click()
   await returningHost.locator('#room-code').fill(code)
   await returningHost.locator('#join-room').click()
   await returningHost.locator('#top-hud').waitFor({ state: 'visible' })
@@ -172,6 +186,7 @@ try {
   await instrumentDataChannels(returningPlayer)
   returningPlayer.on('pageerror', error => console.error('PAGE ERROR', error))
   await returningPlayer.goto(gameUrl)
+  await returningPlayer.locator('#join-room-open').click()
   await returningPlayer.locator('#room-code').fill(code)
   await returningPlayer.locator('#join-room').click()
   await returningPlayer.locator('#top-hud').waitFor({ state: 'visible' })
@@ -196,6 +211,7 @@ try {
   const ffaCode = (await ffaPages[0].locator('#network-status').textContent()).match(/[A-Z0-9]{6}/)?.[0]
   assert.ok(ffaCode, 'authority FFA room code missing')
   for (let i = 1; i < 8; i++) {
+    await ffaPages[i].locator('#join-room-open').click()
     await ffaPages[i].locator('#room-code').fill(ffaCode)
     await ffaPages[i].locator('#join-room').click()
   }
@@ -207,6 +223,7 @@ try {
   await ffaPages[0].locator('#start-online').click()
   await Promise.all(ffaPages.map(page => page.locator('#top-hud').waitFor({ state: 'visible' })))
   await Promise.all(ffaPages.map(page => waitFor(page, () => document.querySelector('#battle-info')?.textContent?.startsWith('地圖 '), 'FFA battle state was not rendered for every player')))
+  await selectBarracks(ffaPages[7], 7)
   await ffaPages[7].locator('[data-tab="train"]').click()
   await ffaPages[7].locator('#command-grid button').filter({ hasText: '步兵' }).click()
   await waitFor(ffaPages[7], () => document.querySelector('#resource-hud .food strong')?.textContent === '365', 'eighth-seat FFA action did not receive an authoritative DataChannel snapshot')

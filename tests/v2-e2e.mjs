@@ -138,6 +138,8 @@ try {
   assert.equal(await page.locator('#air-raid-banner').getAttribute('role'),'alert','air raid warning should be exposed as an accessible persistent alert')
   assert.match(await page.locator('#air-raid-banner').textContent(),/空襲警報/)
   await page.locator('#intro h1').waitFor()
+  assert.equal(await page.locator('#nuclear-era-help').textContent(),'AI 會發展核能軍備；準備期間主城總攻最多延後十分鐘。','the optional nuclear rule should explain its extended AI development phase before a match begins')
+  assert.equal(await page.locator('#nuclear-era-enabled').getAttribute('aria-describedby'),'nuclear-era-help','screen readers should associate the nuclear rule with its AI timing explanation')
   await page.locator('#public-invite-list .public-invite-card').filter({ hasText: '海風玩家' }).waitFor()
   assert.match(await page.locator('#public-invite-list').textContent(), /A2BCDE.*尚餘 2 席/)
   assert.equal(await page.evaluate(() => {
@@ -407,8 +409,9 @@ try {
   const hqTarget=await page.evaluate(()=>window.__gameDebug?.screenPointFor('hq',0))
   assert.ok(hqTarget,'the home base should remain available after demolishing a friendly building')
   await page.locator('[data-demolish-mode]').click()
+  await page.locator('#toast').filter({hasText:'拆除模式已開啟'}).waitFor()
   await page.mouse.click(hqTarget.x,hqTarget.y,{button:'right'})
-  await page.locator('#toast').filter({hasText:'操作未完成'}).waitFor()
+  await page.locator('#toast').filter({hasText:'拆除模式只能指定非主城的己方建築'}).waitFor()
   assert.ok(await page.evaluate(()=>window.__gameDebug?.screenPointFor('hq',0)),'the home base must not be demolished')
   await page.evaluate(() => {
     const canvas = document.querySelector('canvas')
@@ -661,6 +664,106 @@ try {
   await tabletPage.locator('#clear-selection').tap()
   await tabletPage.locator('#selection-name').filter({hasText:'未選取'}).waitFor()
   await tabletContext.close()
+  const visualPage=await browser.newPage({viewport:{width:1200,height:800}})
+  await visualPage.addInitScript(()=>{
+    window.__headingTrace={mech:[],b2:[]}
+    const drawImage=CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+      const transform=this.getTransform(),scale=devicePixelRatio||1
+      const atlas=image instanceof HTMLImageElement?image.currentSrc.match(/nanhai-units-atlas-(jianguo|guoyu|shiyou)(-modern)?-v1/):null
+      if(atlas&&args.length===8){
+        const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,sx=args[0],sy=args[1]
+        const cell=Math.round(sy/cellHeight)*4+Math.round(sx/cellWidth),key=`${atlas[2]?'modern':'classic'}-${atlas[1]}-${cell}`
+        if(cell>=5&&cell<=13){window.__headingTrace[key]??=[];window.__headingTrace[key].push({x:transform.e/scale,y:transform.f/scale,angle:Math.atan2(transform.b,transform.a)+Math.PI*3/4})}
+      }
+      if(image instanceof HTMLImageElement&&image.currentSrc.includes('nanhai-giant-mech-animations-v1')&&args.length===8){
+        const cellHeight=image.naturalHeight/10
+        window.__headingTrace.mech.push({column:Math.round(args[0]/(image.naturalWidth/4)),row:Math.round(args[1]/cellHeight),width:args[6],height:args[7]})
+      }
+      if(image instanceof HTMLImageElement&&image.currentSrc.includes('nanhai-b2-animations-v1')&&args.length===8){
+        const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4
+        window.__headingTrace.b2.push({column:Math.round(args[0]/cellWidth),row:Math.round(args[1]/cellHeight),width:args[6],height:args[7]})
+      }
+      return drawImage.call(this,image,...args)
+    }
+  })
+  await visualPage.goto(`http://127.0.0.1:${port}/`)
+  await visualPage.locator('#play').click()
+  await visualPage.locator('#top-hud').waitFor({state:'visible'})
+  const visualIds=await visualPage.evaluate(()=>window.__gameDebug?.prepareSeaAirHeadingScenario())
+  assert.ok(visualIds,'visual scenario should create a moving ship, aircraft and giant mech')
+  await visualPage.waitForTimeout(1500)
+  const visualTrace=await visualPage.evaluate(()=>window.__headingTrace)
+  const cellTypes={5:'transport',6:'gunboat',7:'fastboat',8:'warship',9:'destroyer',10:'armoredship',11:'aircraft',12:'interceptor',13:'bomber'}
+  const cellForType=Object.fromEntries(Object.entries(cellTypes).map(([cell,type])=>[type,cell]))
+  for(const key of ['classic-jianguo']){
+    const atlasTrace=visualTrace
+    for(let cell=5;cell<=13;cell++){
+    const samples=atlasTrace[`${key}-${cell}`]??[]
+    assert.ok(samples.length>12,`${key} cell ${cell} should render several interpolated movement frames`)
+    const unit=visualIds.units.find(value=>value.team===0&&value.type===cellTypes[cell])
+    assert.ok(unit,`${key} scenario should include ${cellTypes[cell]}`)
+    const pose=await visualPage.evaluate(id=>window.__gameDebug?.visualUnitPose(id),unit.id)
+    assert.ok(pose&&Math.hypot(pose.worldX-unit.startX,pose.worldY-unit.startY)>2,`${key} ${cellTypes[cell]} should make progress toward its destination`)
+    const frame=samples.reduce((closest,sample)=>Math.hypot(sample.x-pose.x,sample.y-pose.y)<Math.hypot(closest.x-pose.x,closest.y-pose.y)?sample:closest,samples[0])
+    const delta=Math.atan2(Math.sin(frame.angle-pose.heading),Math.cos(frame.angle-pose.heading))
+    assert.ok(Math.abs(delta)<.65,`${key} cell ${cell} rendered nose should match the unit's actual interpolated heading; angle error ${delta}`)
+    }
+  }
+  const turningUnits=visualIds.units.filter(unit=>unit.team===0).map(unit=>({id:unit.id,type:unit.type,startY:unit.startY}))
+  assert.equal(await visualPage.evaluate(ids=>window.__gameDebug?.turnSeaAirScenario(ids),turningUnits.map(unit=>unit.id)),true,'all nine ships and aircraft should receive a 90-degree northbound turn')
+  const previousRenderedPoses=new Map()
+  for(let sample=0;sample<60;sample++){
+    await visualPage.waitForTimeout(100)
+    for(const unit of turningUnits){
+      const pose=await visualPage.evaluate(id=>window.__gameDebug?.visualUnitPose(id),unit.id)
+      assert.ok(pose,`${unit.type} should remain visible during its turn`)
+      const previousPose=previousRenderedPoses.get(unit.id)
+      if(previousPose){
+        const delta=Math.abs(Math.atan2(Math.sin(pose.heading-previousPose.heading),Math.cos(pose.heading-previousPose.heading)))
+        const elapsedSeconds=(pose.sampledAt-previousPose.sampledAt)/1000
+        assert.ok(delta/elapsedSeconds<6,`${unit.type} rendered heading should turn continuously, not snap 90 degrees (angular speed ${delta/elapsedSeconds} rad/s)`)
+      }
+      previousRenderedPoses.set(unit.id,pose)
+    }
+  }
+  const turnedTrace=await visualPage.evaluate(()=>window.__headingTrace)
+  for(const unit of turningUnits){
+    const pose=await visualPage.evaluate(id=>window.__gameDebug?.visualUnitPose(id),unit.id)
+    assert.ok(pose&&pose.worldY<unit.startY-18,`${unit.type} should translate north after turning, not slide east while facing north (startY=${unit.startY}, pose=${JSON.stringify(pose)})`)
+    const frame=(turnedTrace[`classic-jianguo-${cellForType[unit.type]}`]??[]).reduce((closest,sample)=>!closest||Math.hypot(sample.x-pose.x,sample.y-pose.y)<Math.hypot(closest.x-pose.x,closest.y-pose.y)?sample:closest,undefined)
+    assert.ok(frame,`${unit.type} should have a rendered transform near its turned position`)
+    const renderedDelta=Math.atan2(Math.sin(frame.angle-pose.heading),Math.cos(frame.angle-pose.heading))
+    assert.ok(Math.abs(renderedDelta)<.65,`${unit.type} rendered nose should track its curved interpolated path after the turn`)
+  }
+  assert.ok(visualTrace.mech.some(frame=>frame.row>=2&&frame.row<=3),'moving giant mech should use a walk animation row')
+  assert.ok(visualTrace.mech.every(frame=>Math.abs(frame.width-frame.height)<1),'giant mech sprite cells must render without stretching')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.attackVisualUnit(id),visualIds.mech),true,'start the giant mech attack pose')
+  await visualPage.waitForTimeout(180)
+  let mechRows=(await visualPage.evaluate(()=>window.__headingTrace.mech)).map(frame=>frame.row)
+  assert.ok(mechRows.some(row=>row===4||row===5),'attack should switch the giant mech to a melee animation row')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.damageVisualUnit(id),visualIds.mech),true,'damage the moving giant mech to exercise its reaction pose')
+  await visualPage.waitForTimeout(180)
+  mechRows=(await visualPage.evaluate(()=>window.__headingTrace.mech)).map(frame=>frame.row)
+  assert.ok(mechRows.some(row=>row===6||row===7),'damage should switch the giant mech to a hit animation row')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.killVisualUnit(id),visualIds.mech),true,'remove the giant mech to exercise its death animation')
+  await visualPage.waitForTimeout(650)
+  mechRows=(await visualPage.evaluate(()=>window.__headingTrace.mech)).map(frame=>frame.row)
+  assert.ok(mechRows.includes(8)&&mechRows.includes(9),'death should play both kneeling and fallen animation rows')
+  assert.ok(visualTrace.b2.some(frame=>frame.row===0),'B-2 should render a cruise animation cell')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.releaseB2Visual(id),visualIds.b2),true,'start the B-2 bomb-release animation')
+  await visualPage.waitForTimeout(140)
+  let b2Frames=(await visualPage.evaluate(()=>window.__headingTrace.b2)).filter(frame=>frame.row===1)
+  assert.ok(b2Frames.some(frame=>frame.column>=0&&frame.column<=3),'nuclear release should use cells from the bomb-drop row')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.damageVisualUnit(id),visualIds.b2),true,'damage the B-2 to exercise its hit reaction')
+  await visualPage.waitForTimeout(160)
+  b2Frames=(await visualPage.evaluate(()=>window.__headingTrace.b2)).filter(frame=>frame.row===2)
+  assert.ok(b2Frames.length>0,'B-2 damage should switch to the damage animation row')
+  assert.equal(await visualPage.evaluate(id=>window.__gameDebug?.killVisualUnit(id),visualIds.b2),true,'destroy the B-2 to exercise its crash animation')
+  await visualPage.waitForTimeout(1050)
+  b2Frames=(await visualPage.evaluate(()=>window.__headingTrace.b2)).filter(frame=>frame.row===3)
+  assert.deepEqual([...new Set(b2Frames.map(frame=>frame.column))].sort(),[0,1,2,3],'B-2 destruction should play all four crash frames')
+  await visualPage.close()
   console.log('V2 E2E PASS：桌面、多地圖、手機觸控選取／移動／建造，以及平板觸控選取成功')
 } catch (error) {
   await mkdir('test-results', { recursive: true })

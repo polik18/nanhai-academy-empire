@@ -1,9 +1,16 @@
 # Multiplayer Verification Report
 
-Date: 2026-12-18
+Date: 2026-12-23
+
+## Current local worktree: nuclear-era authority room rule
+
+- The eight-seat 4v4 authority browser E2E was rerun with the nuclear-era rule enabled. Both `AUTHORITY_TRANSPORT=websocket` and the default WebRTC authority transport passed; all eight seats received the enabled rule, and the match still started, handled disconnect/reconnect, and kept private resources isolated.
+- `npm run test:authority` passed and now asserts that all eight authoritative start checkpoints carry `nuclearEraEnabled: true`.
+- This verifies room-rule delivery and match-start checkpoint contents. It does not run a nuclear warning, interception, detonation, or long match through the authority server; those remain open.
 
 ## Current deployed build and open network tests
 
+- Local worktree based on `HEAD` `6dc03a3` (with uncommitted edits) passed a 3-minute P2P soak on room `5XCNJU`: 12/12 fifteen-second snapshot intervals, zero recovered disconnects, DataChannel open throughout. No delay or packet loss was injected; this is a local dual-browser check, not cross-network evidence. The Pages-ordered local V2 network E2E and V2 desktop/mobile/tablet E2E also passed.
 - Current public app code SHA is `1c033a5c118a607d9f798b71f884d2e17fd669f5`; Pages run `50260348019` passed tests, P2P sync, room lifecycle and public-invite E2E, balance matrix, both Worker suites, build, and deployment. The public homepage and emitted JavaScript return HTTP 200. The deployed building atlas returns HTTP 200, is 1254×1254 with an alpha channel, and has transparent corners and gutters.
 - Latest 120-minute cross-network lossy soak: run `50209167017`, test candidate `42aa3b3b6813002d3aeac6bd86e8b49e84f028b5`, completed PASS after 120 minutes and 479/479 guest intervals. GitHub-hosted guest egress used 80±20 ms delay and 2% packet loss; zero ICE recovery disconnects, snapshot maximum age 187 ms, and the guest's direct DataChannel gameplay action reached the host simulation. Both ends nominated `srflx/srflx`; measured RTT was 262 ms at the host and 269 ms at the guest. The room's 120-minute expiry was reported after the soak window while ICE/DataChannel remained open for the final samples; teardown followed the passing result. `src/v2/network.ts` and the P2P E2E sources are unchanged from the test candidate through the current `8081b62` release, so this covers the current network implementation, not the later audio/art changes.
 - Repeated the stronger guest-egress profile in two independent GitHub-hosted guest sessions on the current published app. Both used 140±40 ms delay and 5% packet loss for 10 minutes, passed all 40/40 fifteen-second intervals with zero recovered ICE disconnects, and delivered a gameplay action to the host simulation over nominated `srflx/srflx` pairs. Run `50228816338`: maximum snapshot age 133 ms; guest/host RTT 299/293 ms. Run `50234361712`: maximum snapshot age 162 ms; guest/host RTT 313/320 ms. These repeated samples improve confidence for this STUN route only; they do not prove resilience to arbitrary loss bursts, UDP-restricted NAT, or every access network.

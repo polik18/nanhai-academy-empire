@@ -1,9 +1,14 @@
-// Unit sprites in the faction atlases face diagonally down-left (135°).
-// Convert a world-space movement vector into the rotation needed to point that art forward.
-const spriteForwardAngle = Math.PI * 3 / 4
+// Aircraft and ships in the faction atlases face diagonally down-left (135°).
+// Keep the native art axis explicit so each sprite's nose follows movement.
+const spriteForwardAngle: Record<'sea' | 'air', number> = {
+  sea: Math.PI * 3 / 4,
+  air: Math.PI * 3 / 4,
+}
 
 export function unitFacingRotation(domain: 'land' | 'sea' | 'air', dx: number, dy: number) {
-  return domain === 'land' ? 0 : Math.atan2(dy, dx) - spriteForwardAngle
+  if (domain === 'land') return 0
+  const rotation = Math.atan2(dy, dx) - spriteForwardAngle[domain]
+  return Math.atan2(Math.sin(rotation), Math.cos(rotation))
 }
 
 // The canvas fallback ship points down-screen, while the fallback plane points

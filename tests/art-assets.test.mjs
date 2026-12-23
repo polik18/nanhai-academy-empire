@@ -4,12 +4,12 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
-import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
+import { ACTIVE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
 
 const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
 
 test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
-  const unitArt = new Set([...Object.keys(UNIT_ATLAS_CELLS), ...Object.keys(DEDICATED_UNIT_ART)])
+  const unitArt = new Set([...Object.keys(UNIT_ATLAS_CELLS), ...Object.keys(DEDICATED_UNIT_ART), ...Object.keys(COMMON_DEDICATED_UNIT_ART)])
   const buildingArt = new Set([...Object.keys(BUILDING_ATLAS_CELLS), ...Object.keys(DEDICATED_BUILDING_ART)])
   assert.deepEqual([...unitArt].sort(), Object.keys(UNIT).sort(), '新增兵種必須同時登錄圖集格或專屬插畫')
   assert.deepEqual([...buildingArt].sort(), Object.keys(BUILDING).sort(), '新增建築必須同時登錄圖集格或專屬插畫')
@@ -107,6 +107,49 @@ test('教堂使用透明專屬插畫並記錄生成來源',()=>{
 test('cold-start V2 art download stays within the 13.5 MiB budget',()=>{
   const bytes=ACTIVE_GAME_ART_ASSETS.reduce((total,name)=>total+statSync(`${assetRoot}${name}`).size,0)
   assert.ok(bytes<=13.5*1024*1024,`active art is ${(bytes/1024/1024).toFixed(2)} MiB; budget is 13.5 MiB`)
+})
+
+test('核能時代建築使用透明專屬美術並有生成來源記錄',()=>{
+  const sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  for(const name of ['nanhai-mech-yard-v1.webp','nanhai-nuclear-plant-v1.webp']){
+    const bytes=readFileSync(`${assetRoot}${name}`)
+    assert.equal(bytes.toString('ascii',12,16),'VP8X',`${name} must retain an alpha-capable extended WebP format`)
+    assert.ok((bytes[20]&0x10)!==0,`${name} must retain transparent background pixels`)
+    const sha=createHash('sha256').update(bytes).digest('hex')
+    assert.ok(sources.includes(name)&&sources.includes(sha),`${name} needs a traceable generation prompt and matching SHA-256`)
+  }
+})
+
+test('巨神兵動畫圖集包含四方向與十個姿勢格，並保留透明來源紀錄',()=>{
+  const name='nanhai-giant-mech-animations-v1.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(COMMON_DEDICATED_UNIT_ART['giant-mech'],name)
+  assert.equal(bytes.toString('ascii',12,16),'VP8X','giant mech atlas must use an alpha-capable extended WebP')
+  assert.ok((bytes[20]&0x10)!==0,'giant mech atlas must retain transparent pixels')
+  const width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16),height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16)
+  assert.ok(Math.abs(width/4-height/10)<1,`atlas cells must be square; got ${width}×${height}`)
+  const sha=createHash('sha256').update(bytes).digest('hex')
+  assert.ok(sources.includes(name)&&sources.includes(sha),'animation atlas needs a traceable prompt and matching checksum')
+  const renderer=readFileSync(new URL('../src/v2/render.ts',import.meta.url),'utf8')
+  for(const row of ['pose===\'move\'?2+poseFrame','pose===\'attack\'?4+poseFrame','pose===\'hit\'?6+poseFrame','pose===\'death\'?8+poseFrame'])assert.ok(renderer.includes(row),`renderer must select the ${row} animation row`)
+  const main=readFileSync(new URL('../src/v2/main.ts',import.meta.url),'utf8')
+  assert.match(main,/background-size:400% 1000%;background-position:0% 0%/,'unit card previews must crop one giant mech pose instead of showing the whole animation atlas')
+})
+
+test('B-2 核轟炸機使用透明 4×4 動作圖集並記錄生成來源',()=>{
+  const name='nanhai-b2-animations-v1.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes.toString('ascii',12,16),'VP8X','B-2 sprite must retain an alpha-capable extended WebP format')
+  assert.ok((bytes[20]&0x10)!==0,'B-2 sprite must retain transparent background pixels')
+  const width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16),height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16)
+  assert.equal(width,576,'B-2 animation atlas must have four exact 144px columns')
+  assert.equal(height,576,'B-2 animation atlas must have four exact 144px rows')
+  const sha=createHash('sha256').update(bytes).digest('hex')
+  assert.ok(sources.includes(name)&&sources.includes(sha),'B-2 art needs a traceable generation prompt and matching SHA-256')
+  const renderer=readFileSync(new URL('../src/v2/render.ts',import.meta.url),'utf8')
+  assert.match(renderer,/frame\*cellWidth,row\*cellHeight,cellWidth,cellHeight/,'renderer must crop one animation cell per B-2 frame')
+  assert.match(renderer,/pose==='attack'\|\|release\?1:0/,'the bomb release pose must use its own animation row')
+  assert.match(renderer,/this\.drawB2Deaths\(game,time,team\)/,'B-2 crash frames must remain visible after the unit is removed')
+  const main=readFileSync(new URL('../src/v2/main.ts',import.meta.url),'utf8')
+  assert.match(main,/backgroundSize='400% 400%'/,'B-2 UI previews must crop one cell from the animation atlas')
 })
 
 test('古代風力發電站使用透明專屬插畫並記錄生成來源',()=>{

@@ -74,19 +74,23 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   assert.equal(new Set(reconnectTokens).size, 8, 'each occupied seat must receive a private reconnect token')
 
   const notReady = packet(host, p => p.type === 'error' && p.message.includes('準備'))
-  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
+  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4', nuclearEraEnabled: true }))
   await notReady
   const starts = players.map((socket, team) => packet(socket, p => p.type === 'start' || p.type === 'error', 120_000).then(message => {
     assert.equal(message.type, 'start', `席位 ${team} 無法開戰：${message.message || '伺服器未回報錯誤原因'}`)
     return message
   }))
+  const nuclearRule = packet(host, p => p.type === 'room-status' && p.nuclearEraEnabled === true)
+  host.send(JSON.stringify({ type: 'room-rules', nuclearEraEnabled: true }))
+  await nuclearRule
   const allReady = packet(host, p => p.type === 'room-status' && p.players?.length === 8 && p.players.every(player => player.connected && player.ready))
   for (const socket of players) socket.send(JSON.stringify({ type: 'ready', ready: true }))
   await allReady
-  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4' }))
+  host.send(JSON.stringify({ type: 'start', map: 'isles', mode: '4v4', nuclearEraEnabled: true }))
   const checkpoints = await Promise.all(starts)
   assert.deepEqual(checkpoints.map((p, team) => p.state.state.factions.length === 8 ? team : -1), [0, 1, 2, 3, 4, 5, 6, 7])
   assert.deepEqual(checkpoints[0].state.state.alliances, [0, 0, 0, 0, 1, 1, 1, 1])
+  assert.ok(checkpoints.every(checkpoint => checkpoint.state.state.nuclearEraEnabled === true), 'enabled room rule must be copied into every authoritative seat checkpoint')
 
   const rejectedTraining = packet(players[7], p => p.type === 'error' && p.message.includes('操作未成功'))
   players[7].send(JSON.stringify({ type: 'action', action: { kind: 'train', unit: 'bomber' } }))

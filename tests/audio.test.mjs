@@ -61,6 +61,14 @@ test('combat events use bundled sword clash, bow release and horse hoof recordin
   assert.deepEqual(started.map(buffer=>buffer.name),['sword','bow','hoof'])
 })
 
+test('核爆音效走本機音效增益並以低頻衝擊表現',()=>{
+  const started=[],frequencies=[]
+  const context={currentTime:1,sampleRate:8000,createBuffer(_channels,length){return{getChannelData(){return new Float32Array(length)}}},createBufferSource(){return{buffer:null,playbackRate:{value:1},connect(){},start(){started.push(this.buffer)},stop(){}}},createBiquadFilter(){return{frequency:{setValueAtTime(value){frequencies.push(value)}},Q:{setValueAtTime(){}},connect(){}}},createOscillator(){return{frequency:{setValueAtTime(value){frequencies.push(value)},exponentialRampToValueAtTime(){}},connect(){},start(){},stop(){}}},createGain(){return{gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}
+  const audio=new GameAudio();audio.ctx=context;audio.output={};audio.play({type:'nuclear-explosion'})
+  assert.equal(started.length,1,'the nuclear blast should include a noise impact through the local output node')
+  assert.ok(frequencies.some(value=>value<100),'the blast should include a low-frequency rumble')
+})
+
 test('home sound check previews sword, bow and hoof recordings in sequence',async()=>{
   const started=[]
   const timers=[]
