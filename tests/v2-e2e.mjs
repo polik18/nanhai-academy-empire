@@ -38,7 +38,7 @@ try {
   await recoveryPage.route('**/nanhai-faction-portraits-v2.webp',route=>portraitBlocked?route.abort():route.continue())
   await recoveryPage.goto(`http://127.0.0.1:${port}/`)
   await recoveryPage.locator('#art-retry').waitFor({state:'visible'})
-  assert.match(await recoveryPage.locator('#art-loading small').textContent(),/戰場圖像尚未到位/,'the game should explain a failed artwork request')
+  assert.match(await recoveryPage.locator('#art-loading small').textContent(),/項開局圖像尚未到位/,'the game should explain a failed artwork request')
   assert.notEqual(await recoveryPage.locator('#art-loading progress').getAttribute('value'),'100','failed artwork must not be reported as fully loaded')
   portraitBlocked=false
   await recoveryPage.unroute('**/nanhai-faction-portraits-v2.webp')
@@ -277,17 +277,17 @@ try {
       return drawImage.call(this, image, ...args)
     }
     const match = new RTSGame('jianguo', 'guoyu', false)
-    match.era[0] = 2
+    match.era[0] = 0
     const worker=match.units.find(unit=>unit.team===0&&unit.type==='worker'),hq=match.buildings.find(building=>building.team===0&&building.type==='hq')
     if(worker&&hq)match.buildings.push({id:999_991,type:'church',team:0,x:worker.x+90,y:worker.y+90,hp:420,maxHp:420,progress:1,queue:[]},{id:999_992,type:'windfarm',team:0,x:worker.x+210,y:worker.y+90,hp:320,maxHp:320,progress:1,queue:[]},{id:999_993,type:'quarry',team:0,x:worker.x+330,y:worker.y+90,hp:380,maxHp:380,progress:1,queue:[]})
     const canvas = document.createElement('canvas')
     const evolvedRenderer = new Renderer(canvas)
-    await Promise.all([evolvedRenderer.churchImage.decode(),evolvedRenderer.windfarmImage.decode(),evolvedRenderer.quarryImage.decode()])
+    evolvedRenderer.render(match,1,0)
+    for(const [name,image] of [['church',evolvedRenderer.churchImage],['windfarm',evolvedRenderer.windfarmImage],['quarry',evolvedRenderer.quarryImage]])try{await image.decode()}catch{throw new Error(`${name} art failed to decode: ${image.currentSrc||image.src}`)}
     evolvedRenderer.render(match, 1, 0)
-    match.era[0] = 0
-    evolvedRenderer.render(match, 1.5, 0)
     match.era[0] = 2
-    await Promise.all([evolvedRenderer.modernUnitAtlases.jianguo.decode(), evolvedRenderer.buildingAtlases[2].decode()])
+    evolvedRenderer.render(match,2,0)
+    for(const [name,image] of [['modern units',evolvedRenderer.modernUnitAtlases.jianguo],['modern buildings',evolvedRenderer.buildingAtlases[2]]])try{await image.decode()}catch{throw new Error(`${name} art failed to decode: ${image.currentSrc||image.src}`)}
     evolvedRenderer.render(match, 2, 0)
     CanvasRenderingContext2D.prototype.drawImage = drawImage
     return [...used]
