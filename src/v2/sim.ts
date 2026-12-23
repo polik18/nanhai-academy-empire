@@ -1544,18 +1544,18 @@ export class RTSGame {
     })
     for(const defender of orderedInterceptors){
       const assigned=activeBombers.find(unit=>unit.id===defender.targetId)
-      if(assigned)interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
+      if(assigned&&canInterceptorReach(defender,assigned))interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
       else defender.targetId=null
     }
     // A six-interceptor group owns its first warning target. New bombers draw
-    // from a reserve group; splitting a committed group leaves both sorties short.
+    // from a reserve group; refill damaged groups before committing a new group.
     const interceptorCapacity=6
-    const newlyCommittedTargets=new Set<number>()
-    for(const defender of interceptorDefenders){
+    for(const bomber of activeBombers)bomber.nuclearDefenseGroupCommitted=(interceptorAssignments.get(bomber.id)??0)>0
+    for(const defender of orderedInterceptors){
       if(activeIds.has(defender.targetId??-1))continue
-      const target=activeBombers.filter(unit=>canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity&&(!unit.nuclearDefenseGroupCommitted||newlyCommittedTargets.has(unit.id))).sort((a,b)=>D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
+      const target=activeBombers.filter(unit=>canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity&&(!unit.nuclearDefenseGroupCommitted||(interceptorAssignments.get(unit.id)??0)>0)).sort((a,b)=>D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
       if(!target)continue
-      defender.targetId=target.id;defender.target=null;defender.attackMove=false;target.nuclearDefenseGroupCommitted=true;newlyCommittedTargets.add(target.id);interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
+      defender.targetId=target.id;defender.target=null;defender.attackMove=false;target.nuclearDefenseGroupCommitted=true;interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
     }
     while(true){
       const overloaded=activeBombers.filter(unit=>(interceptorAssignments.get(unit.id)??0)>interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(b.id)??0)-(interceptorAssignments.get(a.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
