@@ -5,6 +5,7 @@
 .nuclear-era-choice{cursor:pointer}.nuclear-era-choice input{accent-color:#e6b16b}
 .nuclear-era-help{display:block;margin:-.35rem 0 8px;color:#9eb0ad;font-size:10px;line-height:1.45;text-align:center}
 .nuclear-era-hud-status{display:block;color:#e4ca8d;font-size:9px;line-height:1.35}
+.nuclear-stock-hud-status{display:block;color:#d7e8cf;font-size:9px;line-height:1.35}
 .nuclear-era-open{display:block;margin:3px 0 2px;padding:2px 6px;border:1px solid rgba(226,193,117,.5);border-radius:4px;background:rgba(38,48,44,.82);color:#f4dfa4;font:inherit;font-size:9px;line-height:1.25;cursor:pointer}.nuclear-era-open:hover,.nuclear-era-open:focus-visible{border-color:#f4dfa4;background:rgba(80,67,39,.92);outline:2px solid rgba(244,223,164,.55);outline-offset:1px}
 #nuclear-era-hud-status[data-nuclear-state="disabled"]{color:#91a1a2}#nuclear-era-hud-status[data-nuclear-state="prerequisite"]{color:#d9bf86}#nuclear-era-hud-status[data-nuclear-state="blocked"]{color:#ffb47a}#nuclear-era-hud-status[data-nuclear-state="ready"]{color:#f4e2a0}#nuclear-era-hud-status[data-nuclear-state="upgrading"]{color:#83d7d2}#nuclear-era-hud-status[data-nuclear-state="unlocked"]{color:#8fe2b2}
 .nuclear-era-status[data-nuclear-state="disabled"]{color:#91a1a2}.nuclear-era-status[data-nuclear-state="prerequisite"]{color:#d9bf86}.nuclear-era-status[data-nuclear-state="blocked"]{color:#ffb47a}.nuclear-era-status[data-nuclear-state="ready"]{color:#f4e2a0}.nuclear-era-status[data-nuclear-state="upgrading"]{color:#83d7d2}.nuclear-era-status[data-nuclear-state="unlocked"]{color:#8fe2b2}
