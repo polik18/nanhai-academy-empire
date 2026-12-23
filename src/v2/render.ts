@@ -702,13 +702,10 @@ export class Renderer {
     T(c,ERAS[game.era[team]],r.x+r.w/2,r.y-17,12,'#f5dda4')
   }
   private sampleSeaAirMotion(motion:UnitMotion,progress:number){
-    // A curved render path can diverge from the simulator's short, steered step.
-    // When that curve crosses land or the world edge, falling back to a chord
-    // changes both position and heading mid-step and makes ships/aircraft slide.
-    // Follow the exact simulator segment instead; consecutive steered segments
-    // still form a smooth turn, with the sprite aligned to the segment tangent.
-    const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,chord=Math.hypot(deltaX,deltaY),fallbackHeading=motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
-    return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading:chord>.05?Math.atan2(deltaY,deltaX):fallbackHeading}
+    // Keep the actual short simulator segment for position and interpolate the
+    // saved turn from its previous to current heading so sprites do not snap.
+    const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,heading=motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
+    return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading}
   }
   private interpolateUnits(game:RTSGame,time:number){
     this.unitPositions=new Map();

@@ -470,7 +470,7 @@ export class RTSGame {
 
   private fairOrder<T>(items:T[]):T[]{return this.tick%2===0?[...items].reverse():items}
 
-  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'easy', nuclearEraEnabled = false) {
+  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'easy', nuclearEraEnabled = true) {
     const count = Math.max(2, Math.min(8, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.mapId = mapId in MAPS ? mapId : 'strait'
     this.nuclearEraEnabled = nuclearEraEnabled === true
@@ -619,7 +619,7 @@ export class RTSGame {
       id: this.id, aiClock: this.aiClock, aiEnabled: this.aiEnabled, aiTeams: [...this.aiTeams].sort(), warnings: [...this.warnings].sort()
     }
     if(this.aiDifficulty!=='standard')state.aiDifficulty=this.aiDifficulty
-    if(this.nuclearEraEnabled)state.nuclearEraEnabled=true
+    state.nuclearEraEnabled=this.nuclearEraEnabled
     if(this.nuclearWarheads.some(count=>count>0))state.nuclearWarheads=[...this.nuclearWarheads]
     if(this.nuclearBombQueue.some(queue=>queue!==null))state.nuclearBombQueue=structuredClone(this.nuclearBombQueue)
     if(this.falloutZones.length)state.falloutZones=structuredClone(this.falloutZones)
@@ -681,7 +681,7 @@ export class RTSGame {
     if (state.nuclearBombQueue !== undefined && (!Array.isArray(state.nuclearBombQueue) || state.nuclearBombQueue.length !== state.factions.length || state.nuclearBombQueue.some(queue=>queue!==null&&(!queue||!Number.isFinite(queue.remaining)||!Number.isFinite(queue.total)||queue.remaining<0||queue.total<=0||queue.remaining>queue.total)))) return false
     if(state.falloutZones!==undefined&&(!Array.isArray(state.falloutZones)||state.falloutZones.length>64||state.falloutZones.some(zone=>!zone||!Number.isFinite(zone.x)||!Number.isFinite(zone.y)||zone.x<0||zone.x>WORLD.width||zone.y<0||zone.y>WORLD.height||!Number.isFinite(zone.radius)||zone.radius<40||zone.radius>400)))return false
     if(state.nuclearShockZones!==undefined&&(!Array.isArray(state.nuclearShockZones)||state.nuclearShockZones.length>64||state.nuclearShockZones.some(zone=>!zone||!Number.isFinite(zone.x)||!Number.isFinite(zone.y)||zone.x<0||zone.x>WORLD.width||zone.y<0||zone.y>WORLD.height||zone.radius!==NUCLEAR_SHOCK_RADIUS||zone.duration!==NUCLEAR_SHOCK_DURATION||!Number.isFinite(zone.remaining)||zone.remaining<=0||zone.remaining>zone.duration)))return false
-    const maxEra=state.nuclearEraEnabled===true?4:3
+    const maxEra=state.nuclearEraEnabled!==false?4:3
     if (state.eraQueue !== undefined && (!Array.isArray(state.eraQueue) || state.eraQueue.length !== state.factions.length || state.eraQueue.some(queue => queue !== null && (!queue || !Number.isInteger(queue.target) || queue.target < 1 || queue.target > maxEra || !Number.isFinite(queue.remaining) || !Number.isFinite(queue.total) || queue.remaining < 0 || queue.total <= 0 || queue.remaining > queue.total)))) return false
     if (!Array.isArray(state.era) || state.era.length !== state.factions.length || state.era.some(v => !Number.isInteger(v) || v < 0 || v > maxEra)) return false
     if(state.airRaidTeams!==undefined&&(!Array.isArray(state.airRaidTeams)||state.airRaidTeams.some(team=>!Number.isInteger(team)||team<0||team>=state.factions.length)||new Set(state.airRaidTeams).size!==state.airRaidTeams.length))return false
@@ -719,7 +719,7 @@ export class RTSGame {
     candidate.playerNames = state.playerNames ? [...state.playerNames] : candidate.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
     candidate.alliances = [...state.alliances]
     candidate.mapId = state.mapId
-    candidate.nuclearEraEnabled=state.nuclearEraEnabled===true
+    candidate.nuclearEraEnabled=state.nuclearEraEnabled!==false
     candidate.technologies = structuredClone(state.technologies)
     candidate.researchQueue = structuredClone(state.researchQueue ?? candidate.factions.map(() => null))
     candidate.eraQueue = structuredClone(state.eraQueue ?? candidate.factions.map(() => null))
