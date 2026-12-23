@@ -1,11 +1,11 @@
 import type { Faction, UnitType } from './sim'
 
-// Sea and air atlas silhouettes point down-left in screen coordinates.
-const SPRITE_FORWARD_ANGLE = Math.PI * 3 / 4
+// Aircraft and ship bows both point down-left, but their atlas axes differ.
+const SPRITE_FORWARD_ANGLE = { air: 135 * Math.PI / 180, sea: 150 * Math.PI / 180 } as const
 
 const spriteForwardAngle = (domain: 'land' | 'sea' | 'air', _faction?: Faction, _era = 2, _type?: UnitType) => {
   if (domain === 'land') return 0
-  return SPRITE_FORWARD_ANGLE
+  return SPRITE_FORWARD_ANGLE[domain]
 }
 
 export function unitFacingRotation(domain: 'land' | 'sea' | 'air', dx: number, dy: number, faction?: Faction, era = 2, type?: UnitType) {
