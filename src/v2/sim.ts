@@ -159,7 +159,7 @@ const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destr
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['archer','cannon','aa-vehicle','giant-mech'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
   transport:280,gunboat:260,fastboat:280,warship:360,destroyer:380,armoredship:420,
-  aircraft:420,interceptor:180,bomber:440,b2:340
+  aircraft:180,interceptor:110,bomber:210,b2:200
 }
 export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
 export const RESEARCH_TIME: Record<TechId, number> = { logistics: 8, weapons: 10, fortress: 10, naval: 12, aviation: 14, ironwall: 12, swiftcavalry: 12, tidewing: 14, deepmining: 12, recycling: 12, renewables: 14, trade: 10, 'nuclear-engineering': 22, 'giant-mech-engineering': 24, 'strategic-nuclear-weapons': 30 }
