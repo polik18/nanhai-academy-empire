@@ -168,8 +168,8 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
   assert.equal(restored.units[0].heading, ship.heading, 'checkpoint must preserve authoritative heading')
 })
 
-test('各海空兵種依轉彎半徑沿弧線改向，不會原地急轉後側滑',()=>{
-  const radii={transport:190,gunboat:180,fastboat:200,warship:240,destroyer:250,armoredship:280,aircraft:230,interceptor:75,bomber:280,b2:280}
+test('各海空兵種依較寬轉彎半徑沿弧線改向，不會原地急轉後側滑',()=>{
+  const radii={transport:360,gunboat:320,fastboat:340,warship:500,destroyer:520,armoredship:650,aircraft:420,interceptor:260,bomber:500,b2:650}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
