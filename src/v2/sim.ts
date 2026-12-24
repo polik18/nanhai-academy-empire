@@ -2157,6 +2157,18 @@ export class RTSGame {
     const workerTarget=this.era[team]>=3?(this.nuclearEraEnabled?10:8):6
     if(ai.filter(u=>u.type==='worker').length+queuedWorkers<workerTarget&&canSpendWithoutBlockingEra(UNIT.worker.cost))this.train('worker',team)
     const direction=hq.x<WORLD.width/2?1:-1
+    // Restore nuclear metal income before optional buildings and army
+    // production can occupy the remaining workers in a resource-starved game.
+    const nuclearMetalGoal=this.nuclearEraEnabled&&this.era[team]>=4?this.aiNuclearGoalCost(team,true):null
+    if(nuclearMetalGoal&&this.wallets[team].metal<nuclearMetalGoal.metal){
+      const target=Math.max(300,nuclearMetalGoal.metal-BUILDING.mine.cost.metal)
+      const owned=this.buildings.filter(building=>building.team===team&&building.type==='mine').length
+      const desired=nuclearMetalGoal.metal?2:1
+      if(this.wallets[team].metal<target&&owned<desired){
+        const veins=this.nodes.filter(node=>node.type==='metal'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&!this.inFallout(node)).sort((a,b)=>D(hq,a)-D(hq,b)||a.id-b.id)
+        for(const vein of veins)if(this.aiMaintainBuilding(team,'mine',vein))break
+      }
+    }
     const housing=this.buildings.filter(b=>b.team===team&&b.type==='house')
     const queuedPopulation=this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.reduce((queued,item)=>queued+UNIT[item.type].pop,0),0)
     const housingReserve=this.nuclearEraEnabled&&this.era[team]>=4?12:this.era[team]>=3?5:4
