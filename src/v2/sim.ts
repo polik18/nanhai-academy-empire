@@ -1006,7 +1006,23 @@ export class RTSGame {
     const halfLength=BUILDING[building.type].radius*1.9,nearestAlong=clamp(along,-halfLength,halfLength)
     return Math.hypot(along-nearestAlong,across)
   }
+  private structureNormal(building:BuildingState,point:Point,heading?:number):Point{
+    let nearest={x:building.x,y:building.y}
+    if(building.type==='wall'||building.type==='gate'){
+      const neighbors=this.buildings.filter(other=>other.id!==building.id&&other.team===building.team&&(other.type==='wall'||other.type==='gate')&&D(other,building)<90)
+      const horizontal=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.x-building.x)-Math.abs(other.y-building.y)),0)
+      const vertical=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.y-building.y)-Math.abs(other.x-building.x)),0)
+      const verticalAxis=vertical>horizontal,along=verticalAxis?point.y-building.y:point.x-building.x,halfLength=BUILDING[building.type].radius*1.9,nearestAlong=clamp(along,-halfLength,halfLength)
+      nearest=verticalAxis?{x:building.x,y:building.y+nearestAlong}:{x:building.x+nearestAlong,y:building.y}
+    }
+    const dx=point.x-nearest.x,dy=point.y-nearest.y,length=Math.hypot(dx,dy)
+    return length>.001?{x:dx/length,y:dy/length}:{x:Math.cos(heading??0),y:Math.sin(heading??0)}
+  }
   private structureHalfThickness(building:BuildingState){return building.type==='wall'||building.type==='gate'?BUILDING[building.type].radius*.53:BUILDING[building.type].radius}
+  private unitObstacleClearance(unit:UnitState,building:BuildingState,point:Point,heading?:number){
+    const radius=UNIT[unit.type].domain==='sea'?navalHullClearance(unit.type,this.collisionRadius(unit),heading,this.structureNormal(building,point,heading)):this.collisionRadius(unit)
+    return this.structureHalfThickness(building)+radius
+  }
   private selectionRadius(unit:UnitState){return unit.type==='giant-mech'?GIANT_MECH_SELECTION_RADIUS:unit.type==='carrier'?72:24}
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
   drainEvents() { const e = this.events; this.events = []; if (this.pendingReplayHash) { this.replayVerified = this.replayHash() === this.pendingReplayHash; this.pendingReplayHash = null } return e }
@@ -1351,6 +1367,7 @@ export class RTSGame {
     const start={x:u.x,y:u.y}
     const approachBuildingId=this.buildings.find(building=>building.type!=='wall'&&building.type!=='gate'&&D(building,p)<=gap+this.collisionRadius(u)+1)?.id
     const hasIslands=MAPS[this.mapId].islands.length>0
+    const obstacleSearchReach=stat.domain==='sea'?(NAVAL_HULL_HALF_LENGTH[u.type]??28)+this.collisionRadius(u)+Math.max(...Object.values(BUILDING).map(building=>building.radius*1.9))+10:78
     const blockedByFallout=(point:Point)=>this.inFallout(point)
     const validTerrain=(point:Point,heading?:number)=>{
       if(point.x<20||point.x>WORLD.width-20||point.y<20||point.y>WORLD.height-20)return false
@@ -1368,22 +1385,23 @@ export class RTSGame {
     const blockedByBuilding=(point:Point,from=start)=>{
       // Air units keep a direct flight path over structures and ground formations.
       if(stat.domain==='air')return false
+      const movementHeading=stat.domain==='sea'&&D(from,point)>.001?Math.atan2(point.y-from.y,point.x-from.x):u.heading
       const midpoint={x:(from.x+point.x)/2,y:(from.y+point.y)/2}
-      const minX=Math.floor((midpoint.x-78)/this.bucketSize),maxX=Math.floor((midpoint.x+78)/this.bucketSize)
-      const minY=Math.floor((midpoint.y-78)/this.bucketSize),maxY=Math.floor((midpoint.y+78)/this.bucketSize)
+      const minX=Math.floor((midpoint.x-obstacleSearchReach)/this.bucketSize),maxX=Math.floor((midpoint.x+obstacleSearchReach)/this.bucketSize)
+      const minY=Math.floor((midpoint.y-obstacleSearchReach)/this.bucketSize),maxY=Math.floor((midpoint.y+obstacleSearchReach)/this.bucketSize)
       for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
         if(u.type==='giant-mech'&&(building.type==='wall'||building.type==='gate'))continue
         if(building.type==='gate'&&this.isAlly(u.team,building.team))continue
-        const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)
+        const fromClearance=this.unitObstacleClearance(u,building,from,movementHeading),toClearance=this.unitObstacleClearance(u,building,point,movementHeading)
         const fromDistance=this.structureDistance(building,from),toDistance=this.structureDistance(building,point)
-        if(building.id===u.targetId&&fromDistance<=clearance+gap&&toDistance<=clearance+gap)continue
+        if(building.id===u.targetId&&fromDistance<=fromClearance+gap&&toDistance<=toClearance+gap)continue
         // Resource delivery and construction pass an approach point plus a
         // stopping gap; they do not set targetId. Let units enter the final
         // clearance ring only for the structure that contains that requested
         // destination, while preserving collision checks for every other one.
-        if(building.id===approachBuildingId&&toDistance<clearance&&D(point,p)<D(from,p))continue
-        if(fromDistance<clearance&&toDistance>fromDistance)continue
-        if(this.structureDistance(building,point)<clearance)return true
+        if(building.id===approachBuildingId&&toDistance<toClearance&&D(point,p)<D(from,p))continue
+        if(fromDistance<fromClearance&&toDistance>fromDistance)continue
+        if(toDistance<toClearance)return true
       }
       return false
     }
@@ -1478,7 +1496,7 @@ export class RTSGame {
         if(obstruction){
           const dx=start.x-obstruction.x,dy=start.y-obstruction.y
           const awayAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):previousHeading+Math.PI
-          const clearance=BUILDING[obstruction.type].radius+this.collisionRadius(u)
+          const clearance=this.unitObstacleClearance(u,obstruction,start,previousHeading)
           if(D(start,obstruction)>=clearance){
             const preferredSide=route.bypassObstacleId===obstruction.id?route.bypassDirection:undefined
             const tangent=([-1,1] as const)
@@ -1509,6 +1527,7 @@ export class RTSGame {
       const cellPoint=(id:number):Point=>({x:WORLD.width/2+((id%columns)-centerColumn)*grid,y:Math.floor(id/columns)*grid+grid/2})
       const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.round((point.x-WORLD.width/2)/grid+centerColumn)))
       const startCell=cellAt(start), costs=new Float64Array(total), previous=new Int32Array(total), closed=new Uint8Array(total)
+      const bucketReach=Math.ceil(obstacleSearchReach/this.bucketSize)
       costs.fill(Infinity);previous.fill(-1);costs[startCell]=0
       const heapIds:number[]=[],heapScores:number[]=[],goalOnRight=p.x>=WORLD.width/2
       const tieRank=(id:number)=>{const column=id%columns,row=Math.floor(id/columns),canonicalColumn=goalOnRight?columns-1-column:column;return row*columns+canonicalColumn}
@@ -1521,8 +1540,8 @@ export class RTSGame {
         if(!validTerrain(point,heading))return false
         if(stat.domain==='air')return true
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
-        for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
-          const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)+10,pointDistance=this.structureDistance(building,point),startDistance=this.structureDistance(building,start)
+        for(let x=bx-bucketReach;x<=bx+bucketReach;x++)for(let y=by-bucketReach;y<=by+bucketReach;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
+          const clearance=this.unitObstacleClearance(u,building,point,heading)+10,pointDistance=this.structureDistance(building,point),startDistance=this.structureDistance(building,start)
           if((building.id===u.targetId||building.id===approachBuildingId)&&D(point,p)<=gap+grid*.65)continue
           if(pointDistance<clearance&&!(startDistance<clearance&&pointDistance>startDistance))return false
         }
