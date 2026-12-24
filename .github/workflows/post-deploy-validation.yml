@@ -55,7 +55,7 @@ jobs:
       - name: Test Cloudflare authority Worker
         run: npm run test:authority-worker-e2e
       - name: Rebuild and verify published metadata inputs
-        run: npm run build && test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.jpg && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
+        run: npm run build && test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.png && test -f dist/og-cover.jpg && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
         env:
           VITE_SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
       - name: Verify the public page matches this published build

@@ -33,7 +33,7 @@ jobs:
         env:
           VITE_SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
       - name: Verify search metadata artifacts
-        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.svg && test -f dist/og-cover.jpg && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
+        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.png && test -f dist/og-cover.jpg && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
