@@ -519,7 +519,9 @@ export class RTSGame {
       // total close to its previous map budget while placing each player's
       // bootstrap metal within base reach.
       const starts=count===2?MAPS[this.mapId].starts2:count===4?MAPS[this.mapId].starts4:MAPS[this.mapId].starts8.slice(0,count)
-      const resourceSites:Array<[Resource,number,number,number]>=[['food',330,-130,1000],['wood',415,-40,1275],['stone',355,110,700],['metal',490,55,700],['fuel',280,-220,587.5]]
+      const resourceSites:Array<[Resource,number,number,number]>=count===2
+        ?[['food',330,-130,1000],['wood',290,-570,1275],['stone',355,110,700],['metal',490,55,700],['fuel',280,-220,587.5]]
+        :[['food',330,-130,1000],['wood',415,-40,1275],['stone',355,110,700],['metal',490,55,700],['fuel',280,-220,587.5]]
       const amountScale=count===2?2:1
       for(let owner=0;owner<starts.length;owner++){
         const start=starts[owner],inward=start.x<WORLD.width/2?1:-1
