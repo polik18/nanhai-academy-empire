@@ -3,8 +3,8 @@ export type Team = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
-export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'aircraft' | 'interceptor' | 'bomber' | 'b2' | 'aa-vehicle' | 'giant-mech'
-export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'quarry' | 'church' | 'outpost' | 'tower' | 'windfarm' | 'shelter' | 'nuclear-plant' | 'mech-yard'
+export type UnitType = 'worker' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'carrier' | 'aircraft' | 'interceptor' | 'bomber' | 'b2' | 'aa-vehicle' | 'giant-mech'
+export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'quarry' | 'church' | 'outpost' | 'tower' | 'windfarm' | 'shelter' | 'nuclear-plant' | 'mech-yard' | 'wall' | 'gate'
 export type Point = { x: number; y: number }
 export type AIDifficulty = 'easy' | 'standard' | 'hard'
 export type MapId = 'strait' | 'lowland' | 'isles'
@@ -18,7 +18,7 @@ export function naturalResourceRegrowthRate(mapId:MapId,resource:Resource,player
   return mapId==='isles'&&resource==='wood'&&playerCount>4?rate*2:rate
 }
 export type TechId = 'logistics' | 'weapons' | 'fortress' | 'naval' | 'aviation' | 'ironwall' | 'swiftcavalry' | 'tidewing' | 'deepmining' | 'recycling' | 'renewables' | 'trade' | 'nuclear-engineering' | 'giant-mech-engineering' | 'strategic-nuclear-weapons'
-export type TradeDeal = 'food-metal' | 'wood-energy' | 'metal-food' | 'metal-wood'
+export type TradeDeal = 'food-metal' | 'wood-energy' | 'metal-food' | 'metal-wood' | 'food-wood'
 export type Landmass = { x: number; y: number; rx: number; ry: number }
 const REPLAY_ACTION_LOG_LIMIT=512*1024
 const MAP_SCALE = 1.4
@@ -108,7 +108,11 @@ export function coastalPoint(mapId: MapId, point: Point, domain: 'land'|'sea', m
   return nearest??point
 }
 function seaMovementPoint(mapId:MapId,point:Point,margin=45):Point {
-  return isLandAt(mapId,point.x,point.y)?coastalPoint(mapId,point,'sea',margin):point
+  const islands=MAPS[mapId].islands
+  const safelyNavigable=islands.length
+    ? !isLandAt(mapId,point.x,point.y)&&coastDistance(mapId,point.x,point.y)>=margin
+    : point.y>=coastlineAt(mapId,point.x)+margin
+  return safelyNavigable?point:coastalPoint(mapId,point,'sea',margin)
 }
 function groundPoint(mapId:MapId,point:Point,margin=40):Point {
   const x=clamp(point.x,25,WORLD.width-25)
@@ -130,8 +134,8 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
   shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '採集 +8% · 金屬燃料 +30% · 海空傷害 +15%', gather: 1.08, strategicGather: 1.2, armor: 1, mobility: 1, naval: 1.15 }
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
-export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', b2: 'B-2 核轟炸機', 'aa-vehicle': '防空砲車', 'giant-mech': '巨神兵' }
-export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', quarry: '石礦', church: '教堂', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞', 'nuclear-plant': '核電廠', 'mech-yard': '機甲工坊' }
+export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', carrier: '航空母艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', b2: 'B-2 核轟炸機', 'aa-vehicle': '防空砲車', 'giant-mech': '巨神兵' }
+export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', quarry: '石礦', church: '教堂', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞', 'nuclear-plant': '核電廠', 'mech-yard': '機甲工坊', wall: '城牆', gate: '城門' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
 const NUCLEAR_BOMB_COST = cost({ metal: 320, fuel: 360 })
@@ -141,27 +145,28 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
   infantry: { era: 0, domain: 'land', home: 'barracks', cost: cost({ food: 55, wood: 15 }), hp: 115, damage: 14, range: 24, speed: 78, cooldown: .9, pop: 1 },
   archer: { era: 0, domain: 'land', home: 'range', cost: cost({ food: 45, wood: 45 }), hp: 75, damage: 12, range: 180, speed: 76, cooldown: 1.2, pop: 1 },
   cavalry: { era: 1, domain: 'land', home: 'stable', cost: cost({ food: 100, wood: 25, metal: 20 }), hp: 170, damage: 23, range: 30, speed: 122, cooldown: 1, pop: 2 },
-  cannon: { era: 2, domain: 'land', home: 'forge', cost: cost({ wood: 85, metal: 110 }), hp: 135, damage: 58, range: 250, speed: 43, cooldown: 3, pop: 3 },
+  cannon: { era: 2, domain: 'land', home: 'forge', cost: cost({ wood: 120, metal: 165 }), hp: 205, damage: 82, range: 270, speed: 38, cooldown: 3.1, pop: 4 },
   transport: { era: 0, domain: 'sea', home: 'dock', cost: cost({ food: 60, wood: 120 }), hp: 260, damage: 7, range: 28, speed: 70, cooldown: 1.4, pop: 4 },
   gunboat: { era: 1, domain: 'sea', home: 'dock', cost: cost({ food: 55, wood: 105, metal: 35 }), hp: 245, damage: 22, range: 190, speed: 88, cooldown: 1.3, pop: 3 },
   fastboat: { era: 1, domain: 'sea', home: 'dock', cost: cost({ food: 45, wood: 90, metal: 50 }), hp: 200, damage: 24, range: 175, speed: 142, cooldown: 1.1, pop: 2 },
   warship: { era: 2, domain: 'sea', home: 'dock', cost: cost({ wood: 160, metal: 95 }), hp: 350, damage: 37, range: 310, speed: 83, cooldown: 2, pop: 4 },
   destroyer: { era: 3, domain: 'sea', home: 'dock', cost: cost({ wood: 140, metal: 180, fuel: 120 }), hp: 520, damage: 40, range: 290, speed: 72, cooldown: 1.4, pop: 5 },
-  armoredship: { era: 3, domain: 'sea', home: 'dock', cost: cost({ wood: 220, metal: 240, fuel: 160 }), hp: 680, damage: 62, range: 345, speed: 54, cooldown: 2.2, pop: 7 },
+  armoredship: { era: 3, domain: 'sea', home: 'dock', cost: cost({ wood: 320, metal: 360, fuel: 250 }), hp: 980, damage: 88, range: 365, speed: 47, cooldown: 2.25, pop: 8 },
+  carrier: { era: 4, domain: 'sea', home: 'dock', cost: cost({ food: 520, wood: 820, stone: 260, metal: 1180, fuel: 860 }), hp: 1900, damage: 96, range: 520, speed: 32, cooldown: 5.8, pop: 15 },
   aircraft: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 110, fuel: 60 }), hp: 125, damage: 9, range: 180, speed: 215, cooldown: 1.5, pop: 2 },
   interceptor: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 120, fuel: 70 }), hp: 145, damage: 24, range: 240, speed: 210, cooldown: .9, pop: 3 },
   bomber: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 185, fuel: 135 }), hp: 230, damage: 52, range: 220, speed: 128, cooldown: 3, pop: 5 },
   'aa-vehicle': { era: 2, domain: 'land', home: 'forge', cost: cost({ wood: 45, metal: 115, fuel: 35 }), hp: 175, damage: 32, range: 205, speed: 52, cooldown: 1.1, pop: 2 },
-  'giant-mech': { era: 4, domain: 'land', home: 'mech-yard', cost: cost({ food: 420, stone: 160, metal: 620, fuel: 360 }), hp: 1320, damage: 108, range: 58, speed: 30, cooldown: 2.4, pop: 10 },
-  b2: { era: 4, domain: 'air', home: 'airfield', cost: cost({ metal: 520, fuel: 420 }), hp: 680, damage: 0, range: 300, speed: 110, cooldown: 1, pop: 9 }
+  'giant-mech': { era: 4, domain: 'land', home: 'mech-yard', cost: cost({ food: 560, stone: 240, metal: 820, fuel: 520 }), hp: 1760, damage: 148, range: 62, speed: 30, cooldown: 2.35, pop: 12 },
+  b2: { era: 4, domain: 'air', home: 'airfield', cost: cost({ metal: 720, fuel: 620 }), hp: 840, damage: 0, range: 320, speed: 110, cooldown: 1, pop: 11 }
 }
-const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship']
+const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship', 'carrier']
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['aa-vehicle'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,
+  transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,carrier:390,
   aircraft:180,interceptor:180,bomber:210,b2:200
 }
-export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
+export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, carrier:58, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
 export const RESEARCH_TIME: Record<TechId, number> = { logistics: 8, weapons: 10, fortress: 10, naval: 12, aviation: 14, ironwall: 12, swiftcavalry: 12, tidewing: 14, deepmining: 12, recycling: 12, renewables: 14, trade: 10, 'nuclear-engineering': 22, 'giant-mech-engineering': 24, 'strategic-nuclear-weapons': 30 }
 export const ERA_TIME: Record<number, number> = { 1: 14, 2: 20, 3: 26, 4: 36 }
 export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: number; radius: number; buildTime: number }> = {
@@ -182,7 +187,9 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   windfarm: { era: 2, cost: cost({ wood: 170, stone: 90, metal: 120 }), hp: 320, radius: 36, buildTime: 16 },
   shelter: { era: 1, cost: cost({ wood: 180, stone: 160, metal: 60 }), hp: 720, radius: 38, buildTime: 22 },
   'nuclear-plant': { era: 4, cost: cost({ wood: 240, stone: 320, metal: 520, fuel: 260 }), hp: 900, radius: 48, buildTime: 30 },
-  'mech-yard': { era: 4, cost: cost({ wood: 120, stone: 240, metal: 540, fuel: 180 }), hp: 860, radius: 50, buildTime: 32 }
+  'mech-yard': { era: 4, cost: cost({ wood: 120, stone: 240, metal: 540, fuel: 180 }), hp: 860, radius: 50, buildTime: 32 },
+  wall: { era: 0, cost: cost({ wood: 18, stone: 34 }), hp: 560, radius: 18, buildTime: 4 },
+  gate: { era: 0, cost: cost({ wood: 42, stone: 58, metal: 12 }), hp: 680, radius: 23, buildTime: 6 }
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 }), cost({ food: 720, stone: 260, metal: 480, fuel: 420 })]
 export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string; faction?: Faction }> = {
@@ -210,15 +217,16 @@ export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | Buil
   cannon: { hq: 1.8, barracks: 1.8, range: 1.8, stable: 1.8, forge: 1.8, dock: 1.8, airfield: 1.8, house: 1.8, outpost: 1.8, tower: 1.8 },
   transport: {},
   gunboat: { transport: 1.5, fastboat: .8, warship: 1.15 },
-  fastboat: { transport: 1.65, gunboat: 1.25, warship: .65, destroyer: .5, armoredship: .45 },
-  warship: { transport: 1.25, fastboat: 1.3, gunboat: 1.2, hq: 1.2, barracks: 1.2, range: 1.2, stable: 1.2, forge: 1.2, dock: 1.2, airfield: 1.2, house: 1.2, outpost: 1.2, tower: 1.2 },
-  destroyer: { aircraft: 1.5, interceptor: 1.3, bomber: 1.5, b2: 1.5, transport: .85, fastboat: .75, gunboat: .9, warship: .9, armoredship: .85 },
-  armoredship: { transport: 1.4, gunboat: 1.3, warship: 1.35, hq: 1.55, barracks: 1.45, range: 1.45, stable: 1.45, forge: 1.45, dock: 1.45, airfield: 1.45, house: 1.45, outpost: 1.45, tower: 1.45 },
+  fastboat: { transport: 1.65, gunboat: 1.25, warship: .65, destroyer: .5, armoredship: .45, carrier: .35 },
+  warship: { transport: 1.25, fastboat: 1.3, gunboat: 1.2, carrier: .7, hq: 1.2, barracks: 1.2, range: 1.2, stable: 1.2, forge: 1.2, dock: 1.2, airfield: 1.2, house: 1.2, outpost: 1.2, tower: 1.2 },
+  destroyer: { aircraft: 1.5, interceptor: 1.3, bomber: 1.5, b2: 1.5, carrier: 1.1, transport: .85, fastboat: .75, gunboat: .9, warship: .9, armoredship: .85 },
+  armoredship: { transport: 1.4, gunboat: 1.3, warship: 1.35, carrier: .72, hq: 1.55, barracks: 1.45, range: 1.45, stable: 1.45, forge: 1.45, dock: 1.45, airfield: 1.45, house: 1.45, outpost: 1.45, tower: 1.45 },
+  carrier: { transport: 1.8, gunboat: 1.35, fastboat: .7, warship: 1.25, destroyer: .9, armoredship: 1.35, aircraft: .55, interceptor: .55, bomber: .7, b2: .6, hq: 1.25, dock: 1.35, airfield: 1.35, tower: 1.25 },
   aircraft: { tower: .45 },
   interceptor: { aircraft: 1.5, bomber: 1.4, b2: 1.5, destroyer: .6 },
-  bomber: { hq: 1.6, tower: 1.35, warship: 1.25, gunboat: 1.2, destroyer: 1.4, armoredship: 1.55 },
+  bomber: { hq: 1.6, tower: 1.35, warship: 1.25, gunboat: 1.2, destroyer: 1.4, armoredship: 1.55, carrier: 1.25 },
   'aa-vehicle': { aircraft: 1.25, interceptor: .9, bomber: 1.5, b2: 1.5, infantry: .35, archer: .35, cavalry: .35, cannon: .35, 'giant-mech': 1 },
-  'giant-mech': { infantry: 1.6, archer: 1.45, cavalry: 1.35, cannon: .8, 'aa-vehicle': 1.35, aircraft: 1.2, interceptor: .8, bomber: 1.25, b2: 1.25, gunboat: 1.2, fastboat: 1.2, warship: .9, destroyer: .85, armoredship: .8 },
+  'giant-mech': { infantry: 1.6, archer: 1.45, cavalry: 1.35, cannon: .8, 'aa-vehicle': 1.35, aircraft: 1.2, interceptor: .8, bomber: 1.25, b2: 1.25, gunboat: 1.2, fastboat: 1.2, warship: .9, destroyer: .85, armoredship: .8, carrier: .65 },
   b2: { hq: 1, tower: 1 },
   tower: { aircraft: 1.5, interceptor: 1.5, bomber: 1.5, b2: 1.5 }
 }
@@ -228,8 +236,8 @@ export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: nu
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number; nuclearBombLoaded?: boolean }>; rallyPoint?: Point }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; starterFor?: Team; ruinId?: number; ruinBuildingType?: BuildingType }
 export type NuclearShockZone = Point & { radius: number; remaining: number; duration: number }
-export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'build' | 'damage' | 'heal'; time: number; maxTime: number; color: string; size: number; label?: string }
-export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string }
+export type Effect = Point & { type: 'hit' | 'blast' | 'dust' | 'splash' | 'build' | 'damage' | 'heal'; time: number; maxTime: number; color: string; size: number; label?: string }
+export type Projectile = Point & { targetId: number; fromTeam: Team; damage: number; speed: number; type: UnitType | 'tower'; color: string; height?:number }
 export type BattleEvent = { type: 'hit' | 'blast' | 'build' | 'heal' | 'air-raid' | 'air-raid-clear' | 'train' | 'advance' | 'research' | 'warning' | 'nuclear-warning' | 'nuclear-global-alert' | 'nuclear-explosion' | 'win' | 'work' | 'shot' | 'hoof' | 'recycle'; x?: number; y?: number; team?: Team; message?: string; countdownSeconds?: number; tech?: TechId; unitType?: UnitType | 'tower'; targetDomain?: Domain; producerId?: number; workKind?: 'build' | 'gather' }
 export type GameSnapshot = {
   factions: Faction[]
@@ -445,7 +453,8 @@ export class RTSGame {
   private aiEnabled: boolean
   private aiTeams: Team[]
   private aiLostBuildings = new Set<string>()
-  private movementRoutes = new Map<number,{goal:Point;waypoints:Point[];index:number}>()
+  private movementRoutes = new Map<number,{goal:Point;waypoints:Point[];index:number;bypassObstacleId?:number;bypassDirection?:1|-1}>()
+  private movementProgress = new Map<number,{goal:Point;bestDistance:number;lastProgressTick:number}>()
   private movementRetryAt = new Map<number,{goal:Point;tick:number}>()
   aiDifficulty: AIDifficulty = 'easy'
   private warnings = new Set<string>()
@@ -691,8 +700,8 @@ export class RTSGame {
     if (state.buildings.some(building => !building || !Number.isInteger(building.id) || building.id < 1 || !owns(BUILDING, building.type) || !Number.isInteger(building.team) || building.team < 0 || building.team >= state.factions.length || !Number.isFinite(building.x) || !Number.isFinite(building.y) || !Number.isFinite(building.hp) || !Number.isFinite(building.maxHp) || building.maxHp <= 0 || building.hp > building.maxHp || !Number.isFinite(building.progress) || building.progress < 0 || building.progress > 1 || !Array.isArray(building.queue) || building.queue.some(item => !item || !owns(UNIT, item.type) || !Number.isFinite(item.remaining) || item.remaining < 0 || (item.nuclearBombLoaded !== undefined && typeof item.nuclearBombLoaded !== 'boolean')))) return false
     if (state.units.some(unit => (unit.nuclearBombLoaded !== undefined && typeof unit.nuclearBombLoaded !== 'boolean') || (unit.nuclearDefenseGroupCommitted!==undefined&&(typeof unit.nuclearDefenseGroupCommitted!=='boolean'||unit.type!=='b2')) || ((unit.nuclearReloadRemaining !== undefined || unit.nuclearReloadTotal !== undefined) && (!Number.isFinite(unit.nuclearReloadRemaining) || !Number.isFinite(unit.nuclearReloadTotal) || unit.nuclearReloadTotal! <= 0 || unit.nuclearReloadRemaining! < 0 || unit.nuclearReloadRemaining! > unit.nuclearReloadTotal! || unit.type !== 'b2' || unit.nuclearBombLoaded === true)) || (unit.nuclearCountdown !== undefined && (!Number.isFinite(unit.nuclearCountdown) || unit.nuclearCountdown < 0 || unit.nuclearCountdown > 10)) || (unit.nuclearTargetTeam!==undefined&&(!Number.isInteger(unit.nuclearTargetTeam)||unit.nuclearTargetTeam<0||unit.nuclearTargetTeam>=state.factions.length)) || (unit.nuclearAim!==undefined&&(!unit.nuclearAim||!Number.isFinite(unit.nuclearAim.x)||!Number.isFinite(unit.nuclearAim.y))))) return false
     if (state.nodes.some(node => !node || !Number.isInteger(node.id) || node.id < 1 || !['food','wood','stone','metal','fuel'].includes(node.type) || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.amount) || node.amount < 0 || !Number.isFinite(node.maxAmount) || node.maxAmount <= 0 || node.maxAmount < node.amount || (node.regrowthRate !== undefined && (!Number.isFinite(node.regrowthRate) || node.regrowthRate < 0)))) return false
-    if (state.effects.some(effect => !effect || !['hit','blast','dust','build','damage','heal'].includes(effect.type) || !Number.isFinite(effect.x) || !Number.isFinite(effect.y) || !Number.isFinite(effect.time) || !Number.isFinite(effect.maxTime) || effect.maxTime <= 0 || !Number.isFinite(effect.size) || effect.size < 0 || typeof effect.color !== 'string' || (effect.label !== undefined && typeof effect.label !== 'string'))) return false
-    if (state.projectiles.some(projectile => !projectile || !Number.isInteger(projectile.targetId) || projectile.targetId < 1 || !Number.isInteger(projectile.fromTeam) || projectile.fromTeam < 0 || projectile.fromTeam >= state.factions.length || !Number.isFinite(projectile.x) || !Number.isFinite(projectile.y) || !Number.isFinite(projectile.damage) || !Number.isFinite(projectile.speed) || projectile.speed <= 0 || !(projectile.type === 'tower' || owns(UNIT, projectile.type)) || typeof projectile.color !== 'string')) return false
+    if (state.effects.some(effect => !effect || !['hit','blast','dust','splash','build','damage','heal'].includes(effect.type) || !Number.isFinite(effect.x) || !Number.isFinite(effect.y) || !Number.isFinite(effect.time) || !Number.isFinite(effect.maxTime) || effect.maxTime <= 0 || !Number.isFinite(effect.size) || effect.size < 0 || typeof effect.color !== 'string' || (effect.label !== undefined && typeof effect.label !== 'string'))) return false
+    if (state.projectiles.some(projectile => !projectile || !Number.isInteger(projectile.targetId) || projectile.targetId < 1 || !Number.isInteger(projectile.fromTeam) || projectile.fromTeam < 0 || projectile.fromTeam >= state.factions.length || !Number.isFinite(projectile.x) || !Number.isFinite(projectile.y) || !Number.isFinite(projectile.damage) || !Number.isFinite(projectile.speed) || projectile.speed <= 0 || !(projectile.type === 'tower' || owns(UNIT, projectile.type)) || typeof projectile.color !== 'string' || (projectile.height !== undefined && (!Number.isFinite(projectile.height) || projectile.height < 0 || projectile.height > 10000)))) return false
     const eventTypes = ['hit','blast','build','heal','air-raid','air-raid-clear','train','advance','research','warning','nuclear-warning','nuclear-global-alert','nuclear-explosion','win','work','shot','hoof','recycle']
     if (state.events.some(event => !event || !eventTypes.includes(event.type) || (event.x !== undefined && !Number.isFinite(event.x)) || (event.y !== undefined && !Number.isFinite(event.y)) || (event.team !== undefined && (!Number.isInteger(event.team) || event.team < 0 || event.team >= state.factions.length)) || (event.message !== undefined && typeof event.message !== 'string') || (event.countdownSeconds !== undefined && (!Number.isInteger(event.countdownSeconds) || event.countdownSeconds < 0 || event.countdownSeconds > 10 || event.type !== 'nuclear-global-alert')) || (event.tech !== undefined && !owns(TECHNOLOGIES, event.tech)) || (event.unitType !== undefined && event.unitType !== 'tower' && !owns(UNIT, event.unitType)) || (event.targetDomain !== undefined && !['land','sea','air'].includes(event.targetDomain)) || (event.producerId !== undefined && (!Number.isInteger(event.producerId) || event.producerId < 1)) || (event.workKind !== undefined && !['build','gather'].includes(event.workKind)))) return false
     const allIds = [...state.units, ...state.buildings, ...state.nodes].map(entity => entity.id)
@@ -715,6 +724,7 @@ export class RTSGame {
     candidate.unitBuckets = new Map(this.unitBuckets)
     candidate.buildingBuckets = new Map(this.buildingBuckets)
     candidate.movementRoutes = new Map()
+    candidate.movementProgress = new Map()
     candidate.movementRetryAt = new Map()
     candidate.factions = [...state.factions]
     candidate.playerNames = state.playerNames ? [...state.playerNames] : candidate.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
@@ -817,12 +827,13 @@ export class RTSGame {
   }
   tradeFailureReason(deal:TradeDeal,team:Team=0){
     if(this.winner!==null||this.draw)return '戰局已結束，不能交易。'
-    if(!this.hasTech(team,'trade')&&!(deal==='metal-wood'&&this.mapId==='isles'))return '需要先研發「區域貿易」才能交易。'
+    if(!this.hasTech(team,'trade')&&!(this.mapId==='isles'&&(deal==='metal-wood'||deal==='food-wood')))return '需要先研發「區域貿易」才能交易。'
     const terms:Record<TradeDeal,{from:Resource;amount:number}>={
       'food-metal':{from:'food',amount:180},
       'wood-energy':{from:'wood',amount:180},
       'metal-food':{from:'metal',amount:70},
-      'metal-wood':{from:'metal',amount:this.hasTech(team,'trade')?160:240}
+      'metal-wood':{from:'metal',amount:this.hasTech(team,'trade')?160:240},
+      'food-wood':{from:'food',amount:this.hasTech(team,'trade')?300:500}
     }
     const offer=terms[deal]
     if(!offer)return '找不到這項交易。'
@@ -835,7 +846,8 @@ export class RTSGame {
       'food-metal': { from: 'food', amount: 180, to: 'metal', receive: 60 },
       'wood-energy': { from: 'wood', amount: 180, to: 'fuel', receive: 45 },
       'metal-food': { from: 'metal', amount: 70, to: 'food', receive: 170 },
-      'metal-wood': { from: 'metal', amount: this.hasTech(team,'trade')?160:240, to: 'wood', receive: this.hasTech(team,'trade')?100:120 }
+      'metal-wood': { from: 'metal', amount: this.hasTech(team,'trade')?160:240, to: 'wood', receive: this.hasTech(team,'trade')?100:120 },
+      'food-wood': { from: 'food', amount: this.hasTech(team,'trade')?300:500, to: 'wood', receive: 100 }
     }
     const offer = terms[deal]
     if (!offer) return false
@@ -949,17 +961,27 @@ export class RTSGame {
     }
     return score
   }
-  private collisionRadius(unit:UnitState|undefined){return unit?.type==='giant-mech'?GIANT_MECH_COLLISION_RADIUS:15}
-  private selectionRadius(unit:UnitState){return unit.type==='giant-mech'?GIANT_MECH_SELECTION_RADIUS:24}
+  private collisionRadius(unit:UnitState|undefined){return unit?.type==='giant-mech'?GIANT_MECH_COLLISION_RADIUS:unit?.type==='carrier'?38:15}
+  private structureDistance(building:BuildingState,point:Point){
+    if(building.type!=='wall'&&building.type!=='gate')return D(point,building)
+    const neighbors=this.buildings.filter(other=>other.id!==building.id&&other.team===building.team&&(other.type==='wall'||other.type==='gate')&&D(other,building)<90)
+    const horizontal=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.x-building.x)-Math.abs(other.y-building.y)),0)
+    const vertical=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.y-building.y)-Math.abs(other.x-building.x)),0)
+    const verticalAxis=vertical>horizontal,along=verticalAxis?point.y-building.y:point.x-building.x,across=verticalAxis?point.x-building.x:point.y-building.y
+    const halfLength=BUILDING[building.type].radius*1.9,nearestAlong=clamp(along,-halfLength,halfLength)
+    return Math.hypot(along-nearestAlong,across)
+  }
+  private structureHalfThickness(building:BuildingState){return building.type==='wall'||building.type==='gate'?BUILDING[building.type].radius*.53:BUILDING[building.type].radius}
+  private selectionRadius(unit:UnitState){return unit.type==='giant-mech'?GIANT_MECH_SELECTION_RADIUS:unit.type==='carrier'?72:24}
   private emit(type: BattleEvent['type'], x?: number, y?: number, team?: Team) { this.events.push({ type, x, y, team }) }
   drainEvents() { const e = this.events; this.events = []; if (this.pendingReplayHash) { this.replayVerified = this.replayHash() === this.pendingReplayHash; this.pendingReplayHash = null } return e }
   private safeSpawnPoint(type:UnitType,origin:Point):Point{
     if(!this.inFallout(origin))return origin
-    const domain=UNIT[type].domain,hasIslands=MAPS[this.mapId].islands.length>0
+    const domain=UNIT[type].domain,hasIslands=MAPS[this.mapId].islands.length>0,shipClearance=type==='carrier'?38:15
     const valid=(point:Point)=>{
       if(point.x<20||point.x>WORLD.width-20||point.y<20||point.y>WORLD.height-20||this.inFallout(point))return false
       if(domain==='air')return true
-      if(domain==='sea')return hasIslands?!isLandAt(this.mapId,point.x,point.y):point.y>=coastlineAt(this.mapId,point.x)+35
+      if(domain==='sea')return hasIslands?!isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=shipClearance+7:point.y>=coastlineAt(this.mapId,point.x)+shipClearance+7
       if(type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
       return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
     }
@@ -1102,7 +1124,11 @@ export class RTSGame {
     if (this.era[team] < BUILDING[type].era) return `需要進入${ERAS[BUILDING[type].era]}才能建造${BUILDING_NAMES[type]}。`
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 45 || x > WORLD.width-45 || y < 45 || y > WORLD.height-45) return '建造位置超出地圖範圍。'
     if (type === 'dock' ? coastDistance(this.mapId,x,y)>60 : !isLandAt(this.mapId,x,y)||coastDistance(this.mapId,x,y)<45) return type==='dock'?'港口必須建在海岸邊。':'建築必須建在離海岸至少 45 單位的陸地上。'
-    if (this.buildings.some(building => D(building,{x,y}) < (building.type === 'hq' ? 105 : 75))) return '這個位置被其他建築擋住，請換一個位置。'
+    if (this.buildings.some(building => {
+      const fortification=type==='wall'||type==='gate'||building.type==='wall'||building.type==='gate'
+      const minimum=fortification?BUILDING[type].radius+BUILDING[building.type].radius+8:building.type==='hq'?105:75
+      return D(building,{x,y})<minimum
+    })) return '這個位置被其他建築擋住，請換一個位置。'
     const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&!unit.healer&&workerIds.includes(unit.id)&&!unit.buildingId&&unit.embarkedOn===null)
     const region=landRegionAt(this.mapId,x,y)
     const landedOutpost=type==='outpost'&&region>=0&&workers.some(worker=>landRegionAt(this.mapId,worker.x,worker.y)===region&&D(worker,{x,y})<=180)&&!this.buildings.some(building=>building.type==='hq'&&!this.isAlly(team,building.team)&&landRegionAt(this.mapId,building.x,building.y)===region)
@@ -1194,6 +1220,11 @@ export class RTSGame {
     }
     const validIds = unitIds.filter(id => this.units.some(unit => unit.id === id && unit.team === team && !unit.healer&&unit.embarkedOn === null && !unit.buildingId))
     if(!validIds.length){if(unitIds.some(id=>this.units.some(unit=>unit.id===id&&unit.team===team&&unit.buildingId!==undefined)))this.alertOnce('builder-working','拓荒者正在施工，建築完成後才能下達其他命令。');return false}
+    // A fresh player order owns the route immediately, even when its target is
+    // within the old route's 48-unit tolerance or a stall retry is pending.
+    // Otherwise ships can keep following a stale A* corner after the player
+    // has redirected them to a nearby safe point.
+    for(const id of validIds){this.movementRoutes.delete(id);this.movementProgress.delete(id);this.movementRetryAt.delete(id)}
     if(mode==='demolish'){
       const building=this.buildings.find(value=>value.team===team&&value.type!=='hq'&&D(value,{x,y})<BUILDING[value.type].radius+18)
       const attackers=this.units.filter(unit=>validIds.includes(unit.id)&&unit.type!=='worker'&&unit.type!=='transport')
@@ -1281,7 +1312,7 @@ export class RTSGame {
       if(D(u,p)<=gap)return false
     }
     const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
-    if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);return true}
+    if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);return true}
     const start={x:u.x,y:u.y}
     const hasIslands=MAPS[this.mapId].islands.length>0
     const blockedByFallout=(point:Point)=>this.inFallout(point)
@@ -1292,7 +1323,7 @@ export class RTSGame {
         if(u.type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
         return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
       }
-      if(stat.domain==='sea')return hasIslands&&!isLandAt(this.mapId,point.x,point.y)?coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7:!hasIslands&&point.y>=coastlineAt(this.mapId,point.x)+35
+      if(stat.domain==='sea')return hasIslands&&!isLandAt(this.mapId,point.x,point.y)?coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7:!hasIslands&&point.y>=coastlineAt(this.mapId,point.x)+this.collisionRadius(u)+7
       return true
     }
     const blockedByBuilding=(point:Point,from=start)=>{
@@ -1302,16 +1333,18 @@ export class RTSGame {
       const minX=Math.floor((midpoint.x-78)/this.bucketSize),maxX=Math.floor((midpoint.x+78)/this.bucketSize)
       const minY=Math.floor((midpoint.y-78)/this.bucketSize),maxY=Math.floor((midpoint.y+78)/this.bucketSize)
       for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
-        const clearance=BUILDING[building.type].radius+this.collisionRadius(u)
-        if(D(p,building)<=clearance+gap&&D(point,building)<=clearance+gap)continue
-        const fromDistance=D(from,building),toDistance=D(point,building)
+        if(u.type==='giant-mech'&&(building.type==='wall'||building.type==='gate'))continue
+        if(building.type==='gate'&&this.isAlly(u.team,building.team))continue
+        const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)
+        const fromDistance=this.structureDistance(building,from),toDistance=this.structureDistance(building,point)
+        if(building.id===u.targetId&&fromDistance<=clearance+gap&&toDistance<=clearance+gap)continue
         if(fromDistance<clearance&&toDistance>fromDistance)continue
-        if(segmentDistance(building,from,point)<clearance)return true
+        if(this.structureDistance(building,point)<clearance)return true
       }
       return false
     }
     const clearDirectSegment=(from:Point,to:Point)=>{
-      const distance=D(from,to),samples=Math.max(1,Math.ceil(distance/24))
+      const distance=D(from,to),samples=Math.max(1,Math.ceil(distance/(stat.domain==='sea'?12:24)))
       let previous=from
       for(let sample=1;sample<=samples;sample++){
         const ratio=sample/samples,point={x:from.x+(to.x-from.x)*ratio,y:from.y+(to.y-from.y)*ratio}
@@ -1324,12 +1357,12 @@ export class RTSGame {
     const shipProbe={x:start.x+Math.cos(shipProbeHeading)*shipProbeDistance,y:start.y+Math.sin(shipProbeHeading)*shipProbeDistance}
     const seaObstacleAhead=stat.domain==='sea'&&(!validTerrain(shipProbe)||blockedByBuilding(shipProbe)||blockedByFallout(shipProbe))
     let route=this.movementRoutes.get(u.id)
-    if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);route=undefined}
+    if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);route=undefined}
     else if(route)route.goal={...p}
     const routeCaptureRadius=stat.domain==='sea'?Math.max(24,Math.min(56,turnRadius*.16)):18
     if(route){
       while(route.index<route.waypoints.length&&D(u,route.waypoints[route.index])<routeCaptureRadius)route.index++
-      if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);route=undefined}
+      if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);route=undefined}
       else if(stat.domain==='sea'){
         // Ships need room to turn. Advance along a safe, clear lookahead segment
         // instead of orbiting a tight A* corner waypoint they can no longer hit.
@@ -1346,6 +1379,23 @@ export class RTSGame {
         route.index=lookaheadIndex
       }
     }
+    if(route&&stat.domain==='sea'){
+      let routeDistance=D(u,route.waypoints[route.index])
+      for(let index=route.index;index<route.waypoints.length-1;index++)routeDistance+=D(route.waypoints[index],route.waypoints[index+1])
+      const progress=this.movementProgress.get(u.id)
+      if(!progress||D(progress.goal,p)>48){
+        this.movementProgress.set(u.id,{goal:{...p},bestDistance:routeDistance,lastProgressTick:this.tick})
+      }else if(routeDistance<progress.bestDistance-5){
+        progress.bestDistance=routeDistance;progress.lastProgressTick=this.tick
+      }else if(this.tick-progress.lastProgressTick>=60){
+        // A nominal A* path can still fail to make headway when a hull cannot
+        // reach its next corner under the turn-radius constraint. Discard this
+        // local route promptly and let the normal blocker probe build a fresh
+        // path from the ship's actual position instead of leaving it in an
+        // orbit for several more seconds.
+        this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.set(u.id,{goal:{...p},tick:this.tick+10});route=undefined
+      }
+    }else if(!route)this.movementProgress.delete(u.id)
     let movementTarget=route?.waypoints[route.index]??p
     let d=D(u,movementTarget), desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x), angle=desiredAngle
     const steered=stat.domain==='sea'||stat.domain==='air'
@@ -1368,12 +1418,45 @@ export class RTSGame {
     let step=stepToward(movementTarget,movementTarget===p?gap:4,angle)
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
     let blockedRouteByBuilding=false
-    if(route&&stat.domain==='sea'&&blockedByBuilding(next)){
-      // Keep the A* route and turn safely in place until the nose clears the
-      // obstacle. Replanning every blocked frame resets the first waypoint
-      // forever and traps ships beside the building.
-      blockedRouteByBuilding=true;step=0;next={...start}
-    }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
+    if(route&&stat.domain==='sea'&&(blockedByBuilding(next)||!validTerrain(next))){
+      // Keep the A* route while a ship clears a local obstruction. Turning
+      // toward the route waypoint can point straight back into the obstacle,
+      // leaving the hull unable to rotate or make progress.
+      const buildingBlocked=blockedByBuilding(next)
+      let escapeAngle=previousHeading
+      if(buildingBlocked){
+        const obstruction=this.buildings.filter(building=>building.progress>=1)
+          .map(building=>({building,clearance:BUILDING[building.type].radius+this.collisionRadius(u)}))
+          .filter(({building,clearance})=>segmentDistance(building,start,next)<clearance)
+          .sort((a,b)=>D(start,a.building)-D(start,b.building))[0]?.building
+        if(obstruction){
+          const dx=start.x-obstruction.x,dy=start.y-obstruction.y
+          const awayAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):previousHeading+Math.PI
+          const clearance=BUILDING[obstruction.type].radius+this.collisionRadius(u)
+          if(D(start,obstruction)>=clearance){
+            const preferredSide=route.bypassObstacleId===obstruction.id?route.bypassDirection:undefined
+            const tangent=([-1,1] as const)
+              .map(side=>({side,angle:awayAngle+side*Math.PI/2,point:{x:start.x+Math.cos(awayAngle+side*Math.PI/2)*stepSpeed*dt,y:start.y+Math.sin(awayAngle+side*Math.PI/2)*stepSpeed*dt}}))
+              .filter(candidate=>validTerrain(candidate.point)&&!blockedByBuilding(candidate.point))
+              .sort((a,b)=>Number(b.side===preferredSide)-Number(a.side===preferredSide)||Math.abs(Math.atan2(Math.sin(a.angle-previousHeading),Math.cos(a.angle-previousHeading)))-Math.abs(Math.atan2(Math.sin(b.angle-previousHeading),Math.cos(b.angle-previousHeading)))||D(a.point,p)-D(b.point,p))
+            if(tangent[0]){escapeAngle=tangent[0].angle;route.bypassObstacleId=obstruction.id;route.bypassDirection=tangent[0].side}
+            else{delete route.bypassObstacleId;delete route.bypassDirection;escapeAngle=awayAngle}
+          }else{delete route.bypassObstacleId;delete route.bypassDirection;escapeAngle=awayAngle}
+        }
+      }else{
+        delete route.bypassObstacleId;delete route.bypassDirection
+        const safeWater=coastalPoint(this.mapId,start,'sea',this.collisionRadius(u)+22)
+        let dx=safeWater.x-start.x,dy=safeWater.y-start.y
+        if(Math.hypot(dx,dy)<1){dx=start.x-next.x;dy=start.y-next.y}
+        if(Math.hypot(dx,dy)>.1)escapeAngle=Math.atan2(dy,dx)
+      }
+      steerToward(escapeAngle)
+      step=stepSpeed*dt
+      next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
+      if(!validTerrain(next)||blockedByBuilding(next)){step=0;next={...start}}
+      blockedRouteByBuilding=true
+    }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
+    else if(route){delete route.bypassObstacleId;delete route.bypassDirection}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
     if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next))||seaObstacleAhead)){
       const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
@@ -1389,10 +1472,11 @@ export class RTSGame {
       const canOccupy=(id:number)=>{
         if(id===startCell)return true
         const point=cellPoint(id);if(!validTerrain(point))return false
-        if(D(point,p)<=gap+grid*.65||stat.domain==='air')return true
+        if(stat.domain==='air')return true
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
         for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
-          const clearance=BUILDING[building.type].radius+25,pointDistance=D(point,building),startDistance=D(start,building)
+          const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)+10,pointDistance=this.structureDistance(building,point),startDistance=this.structureDistance(building,start)
+          if(building.id===u.targetId&&D(point,p)<=gap+grid*.65)continue
           if(pointDistance<clearance&&!(startDistance<clearance&&pointDistance>startDistance))return false
         }
         return true
@@ -1402,12 +1486,13 @@ export class RTSGame {
       while(heapIds.length&&expansions++<Math.min(total,stat.domain==='sea'?1800:1200)){
         const current=pop();if(closed[current])continue;closed[current]=1
         if(D(cellPoint(current),p)<=gap+grid*.65){reached=current;break}
-        const cx=current%columns,cy=Math.floor(current/columns)
-        const xDirection=p.x>=cellPoint(current).x?1:-1,xOffsets=xDirection===1?[1,0,-1]:[-1,0,1]
+        const currentPoint=cellPoint(current),cx=current%columns,cy=Math.floor(current/columns)
+        const xDirection=p.x>=currentPoint.x?1:-1,xOffsets=xDirection===1?[1,0,-1]:[-1,0,1]
         for(let oy=-1;oy<=1;oy++)for(const ox of xOffsets){
           if(!ox&&!oy)continue
           const nx=cx+ox,ny=cy+oy;if(nx<0||nx>=columns||ny<0||ny>=rows)continue
           const id=ny*columns+nx;if(closed[id]||!canOccupy(id))continue
+          if(current!==startCell&&!clearDirectSegment(currentPoint,cellPoint(id)))continue
           if(ox&&oy&&(!canOccupy(current+ox)||!canOccupy(current+oy*columns)))continue
           const cost=costs[current]+(ox&&oy?Math.SQRT2:1)
           if(cost>=costs[id])continue
@@ -1426,7 +1511,7 @@ export class RTSGame {
             for(let candidate=last;candidate>index;candidate--)if(clearDirectSegment(anchor,rawWaypoints[candidate])){chosen=candidate;break}
             waypoints.push(rawWaypoints[chosen]);anchor=rawWaypoints[chosen];index=chosen+1
           }
-          route={goal:{...p},waypoints,index:0};this.movementRoutes.set(u.id,route);this.movementRetryAt.delete(u.id)
+          route={goal:{...p},waypoints,index:0};this.movementRoutes.set(u.id,route);this.movementRetryAt.delete(u.id);this.movementProgress.set(u.id,{goal:{...p},bestDistance:D(u,waypoints[0]),lastProgressTick:this.tick})
           movementTarget=route.waypoints[0];d=D(u,movementTarget);desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(movementTarget,4,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
         }
       }
@@ -1547,10 +1632,15 @@ export class RTSGame {
       const recovered=(Object.keys(materials) as Resource[]).filter(resource=>resource!=='food').reduce((sum,resource)=>{const amount=Math.floor(materials[resource]*.2);this.wallets[target.team][resource]+=amount;return sum+amount},0)
       if(recovered>0)this.events.push({type:'recycle',x:target.x,y:target.y,team:target.team,message:`戰場回收：${recovered} 單位材料已返還`})
     }
-    this.effects.push({x:target.x,y:target.y,type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',time:.32,maxTime:.32,color:team===0?'#ffd88b':'#ff9983',size:type==='cannon'||type==='armoredship'?42:19})
+    const heavyImpact=type==='cannon'||type==='giant-mech'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type)),targetDomain='queue'in target?'land':UNIT[target.type].domain
+    const impactSize=type==='giant-mech'?74:type==='carrier'?66:type==='cannon'||type==='armoredship'?46:type==='destroyer'||type==='warship'?36:type==='gunboat'?30:type==='fastboat'?27:19,impactDuration=type==='giant-mech'?.52:heavyImpact?.46:.32
+    this.effects.push({x:target.x,y:target.y,type:heavyImpact?'blast':'hit',time:impactDuration,maxTime:impactDuration,color:team===0?'#ffd88b':'#ff9983',size:impactSize})
+    if(type==='giant-mech')this.effects.push({x:target.x,y:target.y+8,type:'dust',time:.78,maxTime:.78,color:'#766b59',size:88})
+    if(heavyImpact&&targetDomain==='sea')this.effects.push({x:target.x,y:target.y,type:'splash',time:.66,maxTime:.66,color:team===0?'#a8e7df':'#f2a08c',size:impactSize*1.35})
+    else if(heavyImpact&&targetDomain==='land'&&type!=='giant-mech')this.effects.push({x:target.x,y:target.y+5,type:'dust',time:.56,maxTime:.56,color:'#817563',size:impactSize*1.35})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     if(!('queue' in target)&&target.hp<=0)this.effects.push({x:target.x,y:target.y,type:'blast',time:.48,maxTime:.48,color:'#c8c0a6',size:28})
-    this.events.push({type:type==='cannon'||(type!=='tower'&&NAVAL_COMBAT_TYPES.includes(type))?'blast':'hit',x:target.x,y:target.y,team,unitType:type,targetDomain:'queue'in target?'land':UNIT[target.type].domain})
+    this.events.push({type:heavyImpact?'blast':'hit',x:target.x,y:target.y,team,unitType:type,targetDomain})
   }
   private nuclearWarningTeam(bomber:UnitState):Team|undefined{
     if(bomber.nuclearTargetTeam!==undefined)return bomber.nuclearTargetTeam
@@ -1813,10 +1903,15 @@ export class RTSGame {
       const nuclearIntercept=u.type==='interceptor'&&target?.type==='b2'&&target.nuclearBombLoaded&&target.nuclearCountdown!==undefined
       const committedNuclearIntercept=(u.type==='interceptor'||u.type==='aa-vehicle')&&this.aiTeams.includes(u.team)&&target?.type==='b2'&&target.nuclearBombLoaded&&target.nuclearCountdown!==undefined
       if(u.guardPoint&&target&&!committedNuclearIntercept&&(!this.isVisible(u.team,target)||D(target,u.guardPoint)>Math.max(180,range+100))){u.targetId=null;target=undefined}
-      if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0)
-        if(this.move(u,target,dt,gap,nuclearIntercept?1.2:1)){
+      if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0),fixedWing=u.type==='aircraft'||u.type==='interceptor'||u.type==='bomber',inAttackEnvelope=fixedWing&&D(u,target)<=gap
+        let attackPositionReached=false
+        if(inAttackEnvelope){
+          const orbitDirection=u.id%2===0?1:-1,orbitAngle=(this.time*.92+u.id*.41)*orbitDirection,orbitRadius=Math.max(78,Math.min(150,range*.62)),orbitPoint={x:target.x+Math.cos(orbitAngle)*orbitRadius,y:target.y+Math.sin(orbitAngle)*orbitRadius}
+          this.move(u,orbitPoint,dt,8,nuclearIntercept?1.2:1);attackPositionReached=true
+        }else attackPositionReached=this.move(u,target,dt,gap,nuclearIntercept?1.2:1)
+        if(attackPositionReached){
           if(u.type==='b2'&&u.nuclearBombLoaded){u.nuclearCountdown=10;u.nuclearTargetTeam=target.team;u.nuclearAim={x:target.x,y:target.y};u.target=airfieldServicePoint??null;this.events.push({type:'nuclear-global-alert',countdownSeconds:10,message:'全圖核警報：偵測到 B-2 核打擊倒數，落點情報未公開。'});this.events.push({type:'nuclear-warning',team:target.team,x:target.x,y:target.y,message:'核彈來襲：10 秒後爆炸，立即派截擊機或防空部隊攔截 B-2！'});continue}
-          if(u.attackTimer<=0){u.attackTimer=stat.cooldown; if(stat.range>50&&u.type!=='giant-mech'){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785'});this.events.push({type:'shot',x:u.x,y:u.y,team:u.team,unitType:u.type})}else this.damage(target,stat.damage,u.type,u.team)}
+          if(u.attackTimer<=0){u.attackTimer=stat.cooldown; if(stat.range>50&&u.type!=='giant-mech'){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='bomber'?315:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785',...(u.type==='bomber'?{height:D(u,target)*.8}:{})});this.events.push({type:'shot',x:u.x,y:u.y,team:u.team,unitType:u.type})}else this.damage(target,stat.damage,u.type,u.team)}
         }continue
       }
       if(u.targetId){u.targetId=null;delete u.demolishTarget}
@@ -1836,14 +1931,33 @@ export class RTSGame {
       const responseTeams=[...new Set(this.aiTeams.map(team=>this.alliances[team]))].map(alliance=>this.aiTeams.find(team=>this.alliances[team]===alliance)!)
       for(const team of responseTeams)this.aiRespondToNuclearWarning(team)
     }
-    for(const p of this.fairOrder(this.projectiles)){const target=this.units.find(v=>v.id===p.targetId&&v.embarkedOn===null&&(v.shelteredIn===undefined||p.type==='tower'||UNIT[p.type].domain!=='air')&&this.canAttackUnit(p.type,v.type))??this.buildings.find(v=>v.id===p.targetId);if(!target){p.damage=0;continue}const d=D(p,target),step=Math.min(p.speed*dt,d);if(d>0){p.x+=(target.x-p.x)/d*step;p.y+=(target.y-p.y)/d*step}if(d<=step+4){this.damage(target,p.damage,p.type,p.fromTeam);p.damage=0}}
+    for(const p of this.fairOrder(this.projectiles)){const target=this.units.find(v=>v.id===p.targetId&&v.embarkedOn===null&&(v.shelteredIn===undefined||p.type==='tower'||UNIT[p.type].domain!=='air')&&this.canAttackUnit(p.type,v.type))??this.buildings.find(v=>v.id===p.targetId);if(!target){p.damage=0;continue}const d=D(p,target),step=Math.min(p.speed*dt,d);if(d>0){p.x+=(target.x-p.x)/d*step;p.y+=(target.y-p.y)/d*step}if(p.type==='bomber')p.height=Math.max(0,(p.height??0)-p.speed*.8*dt);if(d<=step+4){if(p.type==='bomber'){
+        p.height=0
+        const radius=76,impact={x:target.x,y:target.y},victims=[...this.units.filter(unit=>unit.embarkedOn===null&&unit.shelteredIn===undefined&&!this.isAlly(unit.team,p.fromTeam)&&this.canAttackUnit('bomber',unit.type)&&D(unit,impact)<=radius),...this.buildings.filter(building=>!this.isAlly(building.team,p.fromTeam)&&D(building,impact)<=radius)]
+        for(const victim of victims)this.damage(victim,p.damage*(1-.42*D(victim,impact)/radius),'bomber',p.fromTeam)
+        this.effects.push({x:impact.x,y:impact.y,type:'blast',time:.82,maxTime:.82,color:p.fromTeam===0?'#ffc66e':'#f78c68',size:86})
+        this.events.push({type:'blast',x:impact.x,y:impact.y,team:p.fromTeam,unitType:'bomber',targetDomain:'land'})
+      }else if(p.type==='carrier'){
+        const radius=112,impact={x:target.x,y:target.y},victims=[...this.units.filter(unit=>unit.embarkedOn===null&&unit.shelteredIn===undefined&&!this.isAlly(unit.team,p.fromTeam)&&this.canAttackUnit('carrier',unit.type)&&D(unit,impact)<=radius),...this.buildings.filter(building=>!this.isAlly(building.team,p.fromTeam)&&D(building,impact)<=radius)]
+        for(const victim of victims)this.damage(victim,p.damage*(1-.5*D(victim,impact)/radius),'carrier',p.fromTeam)
+        this.effects.push({x:impact.x,y:impact.y,type:'blast',time:1.1,maxTime:1.1,color:p.fromTeam===0?'#ffd38a':'#ff9978',size:132})
+        this.effects.push({x:impact.x,y:impact.y,type:'dust',time:1.7,maxTime:1.7,color:'#6b7779',size:96})
+        this.events.push({type:'blast',x:impact.x,y:impact.y,team:p.fromTeam,unitType:'carrier',targetDomain:'land'})
+      }else this.damage(target,p.damage,p.type,p.fromTeam);p.damage=0}}
     this.projectiles=this.projectiles.filter(p=>p.damage>0)
     for(const e of this.effects)e.time-=dt
     this.effects=this.effects.filter(e=>e.time>0)
     const dead=this.buildings.filter(b=>b.hp<=0)
     for(const building of dead)if(building.queue.length){const returnedNuclearBomb=building.queue.some(queued=>queued.type==='b2'&&queued.nuclearBombLoaded);for(const queued of building.queue){const ratio=clamp(queued.remaining/TRAIN_TIME[queued.type],0,1);for(const resource of Object.keys(UNIT[queued.type].cost) as Resource[])this.wallets[building.team][resource]+=Math.floor(UNIT[queued.type].cost[resource]*ratio*.75);if(queued.type==='b2'&&queued.nuclearBombLoaded)this.nuclearWarheads[building.team]=Math.min(9,this.nuclearWarheads[building.team]+1)}this.events.push({type:'warning',team:building.team,message:`${BUILDING_NAMES[building.type]}遭摧毀，訓練中斷並返還未完成材料的 75%。${returnedNuclearBomb?'預留核彈已返還。':''}`})}
     for(const shelter of dead.filter(building=>building.type==='shelter'))for(const [index,unit] of this.units.filter(unit=>unit.shelteredIn===shelter.id).entries()){delete unit.shelteredIn;unit.hp=Math.max(1,unit.hp-35);const angle=index/8*Math.PI*2;unit.x=shelter.x+Math.cos(angle)*68;unit.y=shelter.y+Math.sin(angle)*68}
-    for(const b of dead){this.effects.push({x:b.x,y:b.y,type:'blast',time:1,maxTime:1,color:'#ffba75',size:70});this.emit('blast',b.x,b.y,b.team===0?1:0)}
+    for(const b of dead){
+      const radius=BUILDING[b.type].radius
+      this.effects.push({x:b.x,y:b.y,type:'blast',time:1.35,maxTime:1.35,color:'#ffc47f',size:radius*2.1})
+      this.effects.push({x:b.x,y:b.y+radius*.18,type:'dust',time:2.8,maxTime:2.8,color:'#796d5c',size:radius*2.8})
+      this.effects.push({x:b.x-radius*.42,y:b.y-radius*.18,type:'blast',time:.48,maxTime:.48,color:'#e7b973',size:radius*.9})
+      this.effects.push({x:b.x+radius*.38,y:b.y+radius*.2,type:'blast',time:.62,maxTime:.62,color:'#d9a66b',size:radius*.8})
+      this.emit('blast',b.x,b.y,b.team===0?1:0)
+    }
     const sunkenShips=new Set(this.units.filter(unit=>unit.type==='transport'&&unit.hp<=0).map(unit=>unit.id))
     this.units=this.units.filter(unit=>alive(unit)&&!(unit.embarkedOn!==null&&sunkenShips.has(unit.embarkedOn)))
     for(const unit of this.units)if(unit.embarkedOn!==null&&!this.units.some(ship=>ship.id===unit.embarkedOn&&ship.type==='transport'))unit.hp=0
@@ -1903,6 +2017,11 @@ export class RTSGame {
   }
   private aiShouldNavalSortie(team:Team){return this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?660:this.aiDifficulty==='hard'?360:480)}
   private aiShouldAirSortie(team:Team){return this.era[team]>=3&&this.time>(this.aiDifficulty==='easy'?900:this.aiDifficulty==='hard'?540:660)}
+  private aiReconPatrol(team:Team,scout:UnitState):PatrolOrder{
+    const hq=this.buildings.find(building=>building.team===team&&building.type==='hq'),direction=(hq?.x??WORLD.width/2)<WORLD.width/2?1:-1
+    const destination={x:clamp((hq?.x??WORLD.width/2)+direction*Math.min(WORLD.width*.52,1550),45,WORLD.width-45),y:WORLD.height*(scout.id%2 ? .34 : .66)}
+    return{origin:{x:scout.x,y:scout.y},destination,towardDestination:true}
+  }
   private aiShouldLandOnIsles(team:Team){return this.mapId==='isles'&&this.era[team]>=1&&this.time>(this.aiDifficulty==='easy'?720:this.aiDifficulty==='hard'?300:360)}
   private aiNeedsIslandFoothold(team:Team){
     if(this.mapId!=='isles')return false
@@ -1973,6 +2092,35 @@ export class RTSGame {
   private aiMaintainBuilding(team:Team,type:BuildingType,origin:Point){
     return this.aiBuildBuilding(team,type,origin)
   }
+  private aiShelterWorkersFromAir(team:Team,exposedWorkers:UnitState[]){
+    const shelters=this.buildings.filter(building=>building.team===team&&building.type==='shelter'&&building.hp>0).sort((a,b)=>a.id-b.id)
+    const airThreats=this.units.filter(unit=>unit.hp>0&&unit.type!=='b2'&&UNIT[unit.type].domain==='air'&&unit.embarkedOn===null&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)&&[...exposedWorkers,...shelters].some(target=>D(unit,target)<700))
+    const protectedWorkers=new Set<number>()
+    const threatened=exposedWorkers.filter(worker=>!worker.buildingId&&!worker.shelteredIn&&airThreats.some(enemy=>D(worker,enemy)<Math.max(420,UNIT[enemy.type].range+180))).sort((a,b)=>a.id-b.id)
+    if(!threatened.length){
+      for(const shelter of shelters){
+        const occupants=this.units.filter(unit=>unit.team===team&&unit.shelteredIn===shelter.id).sort((a,b)=>a.id-b.id)
+        if(occupants.length&&!airThreats.some(enemy=>D(enemy,shelter)<700)){this.evacuateShelter(shelter.id,team);for(const worker of occupants)this.selected.delete(worker.id)}
+      }
+      return protectedWorkers
+    }
+    const assigned=new Set<number>()
+    for(const shelter of shelters.filter(building=>building.progress>=1)){
+      const slots=Math.max(0,8-this.units.filter(unit=>unit.shelteredIn===shelter.id).length)
+      if(!slots)continue
+      const candidates=threatened.filter(worker=>!assigned.has(worker.id)).sort((a,b)=>D(a,shelter)-D(b,shelter)||a.id-b.id).slice(0,slots)
+      if(candidates.length&&this.shelterWorkers(shelter.id,candidates.map(worker=>worker.id),team))for(const worker of candidates){assigned.add(worker.id);protectedWorkers.add(worker.id)}
+    }
+    const unprotected=threatened.filter(worker=>!assigned.has(worker.id))
+    const unfinishedShelter=shelters.find(building=>building.progress<1)
+    if(unprotected.length&&shelters.length<3&&!unfinishedShelter){
+      const center={x:unprotected.reduce((sum,worker)=>sum+worker.x,0)/unprotected.length,y:unprotected.reduce((sum,worker)=>sum+worker.y,0)/unprotected.length}
+      this.aiMaintainBuilding(team,'shelter',this.landSite(center,BUILDING.shelter.radius+34))
+      const construction=this.buildings.find(building=>building.team===team&&building.type==='shelter'&&building.progress<1&&building.hp>0)
+      if(construction)for(const worker of this.units)if(worker.team===team&&worker.type==='worker'&&worker.buildingId===construction.id)protectedWorkers.add(worker.id)
+    }
+    return protectedWorkers
+  }
   private aiBuildingReserve(team:Team,type:BuildingType):Wallet{
     const reserve:Wallet=empty()
     const nextEra=this.era[team]+1
@@ -2006,7 +2154,7 @@ export class RTSGame {
     return (Object.keys(reserve) as Resource[]).every(resource=>this.wallets[team][resource]-BUILDING[type].cost[resource]>=reserve[resource])
   }
   private aiBuildBuilding(team:Team,type:BuildingType,origin:Point){
-    const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null&&unit.boardTargetId===null&&unit.shelteredIn===undefined).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
+    const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null&&unit.boardTargetId===null&&unit.shelteredIn===undefined&&unit.target===null).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
     const strategicBuilding=type==='nuclear-plant'||type==='mech-yard'
     const unfinished=this.buildings.find(building=>building.team===team&&building.type===type&&building.progress<1&&building.hp>0)
     if(unfinished){
@@ -2079,6 +2227,23 @@ export class RTSGame {
     })
     for(const type of unfinishedTypes){const building=this.buildings.find(item=>item.team===team&&item.type===type&&item.hp>0&&item.progress<1);if(building)this.aiMaintainBuilding(team,type,building)}
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker'&&u.hp>0&&!u.buildingId&&!u.healer&&u.embarkedOn===null&&u.boardTargetId===null&&u.shelteredIn===undefined)
+    const exposedWorkers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.healer&&unit.embarkedOn===null&&unit.boardTargetId===null&&unit.shelteredIn===undefined)
+    const shelteredByAir=this.aiShelterWorkersFromAir(team,exposedWorkers)
+    for(let index=workers.length-1;index>=0;index--)if(shelteredByAir.has(workers[index].id))workers.splice(index,1)
+    const visibleWorkerThreats=this.units.filter(unit=>unit.hp>0&&unit.type!=='worker'&&(UNIT[unit.type].domain==='land'||UNIT[unit.type].domain==='air')&&unit.embarkedOn===null&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)).sort((a,b)=>a.id-b.id)
+    const evacuatingWorkers=new Set<number>()
+    for(const worker of exposedWorkers){
+      if(shelteredByAir.has(worker.id))continue
+      const nearby=visibleWorkerThreats.map(enemy=>({enemy,distance:D(worker,enemy),radius:Math.max(220,Math.min(380,UNIT[enemy.type].range+120))})).filter(item=>item.distance<item.radius).sort((a,b)=>a.distance-b.distance||a.enemy.id-b.enemy.id)
+      if(!nearby.length){if(worker.target){worker.target=null;worker.targetId=null}continue}
+      let fleeX=0,fleeY=0
+      for(const {enemy,distance,radius} of nearby){const dx=worker.x-enemy.x,dy=worker.y-enemy.y,length=Math.max(distance,1),weight=(radius-distance)/radius;fleeX+=dx/length*weight;fleeY+=dy/length*weight}
+      let magnitude=Math.hypot(fleeX,fleeY)
+      if(magnitude<.001){const enemy=nearby[0].enemy,dx=worker.x-enemy.x,dy=worker.y-enemy.y,angle=Math.hypot(dx,dy)>.001?Math.atan2(dy,dx):(worker.id%8)*Math.PI/4;fleeX=Math.cos(angle);fleeY=Math.sin(angle);magnitude=1}
+      const escape={x:clamp(worker.x+fleeX/magnitude*210,45,WORLD.width-45),y:clamp(worker.y+fleeY/magnitude*210,45,WORLD.height-45)}
+      delete worker.buildingId;worker.harvestId=null;worker.targetId=null;worker.target=this.landSite(escape,36);evacuatingWorkers.add(worker.id)
+    }
+    for(let index=workers.length-1;index>=0;index--)if(evacuatingWorkers.has(workers[index].id))workers.splice(index,1)
     const nuclearGoal=this.aiNuclearGoalReserve(team,true)
     const eraAdvanceGoal=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360?ERA_COST[4]:null
     const developmentGoal=nuclearGoal??eraAdvanceGoal
@@ -2086,6 +2251,7 @@ export class RTSGame {
     const targetWood=(developmentGoal?.wood??0)+islandFootholdGoal.wood
     const targetStone=(developmentGoal?.stone??0)+islandFootholdGoal.stone
     const needsGoalFood=!!developmentGoal&&this.wallets[team].food<developmentGoal.food
+    const needsFoodIncome=needsGoalFood||this.wallets[team].food<600
     const needsGoalWood=targetWood>this.wallets[team].wood
     const needsGoalStone=targetStone>this.wallets[team].stone
     const needsGoalMetal=!!developmentGoal&&this.wallets[team].metal<developmentGoal.metal
@@ -2099,7 +2265,7 @@ export class RTSGame {
     const armyTransportWoodReserve=this.aiNeedsArmyTransport(team)?UNIT.transport.cost.wood:0
     const prepareNuclearFuel=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360
     const woodReserveDeficit=Math.max(0,navalWoodReserve+armyTransportWoodReserve+targetWood-this.wallets[team].wood)
-    const baseResourceForRole=(role:number):Resource=>this.era[team]>=3?(role===0?'food':role===1||role===2&&prioritizeWoodGoal?'wood':role===2?'stone':role===3&&(needsGoalFuel||prepareNuclearFuel)?'fuel':role===workers.length-1?'fuel':role===workers.length-2&&needsGoalFood?'food':'metal'):this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':role===3?'stone':'metal'
+    const baseResourceForRole=(role:number):Resource=>this.era[team]>=3?(role===0?'food':role===1||role===2&&prioritizeWoodGoal?'wood':role===2?'stone':role===3&&(needsGoalFuel||prepareNuclearFuel)?'fuel':role===workers.length-1?'fuel':role===workers.length-2&&needsFoodIncome?'food':role===workers.length-3&&this.wallets[team].food<240&&workers.length>=8?'food':'metal'):this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':role===3?'stone':'metal'
     const extraWoodLimit=developmentGoal&&(needsGoalStone||needsGoalMetal||needsGoalFuel)&&!prioritizeWoodGoal?1:2
     const extraWoodCount=Math.min(extraWoodLimit,Math.ceil(woodReserveDeficit/360))
     const extraWoodCandidates=workers.map((worker,role)=>({worker,role,base:baseResourceForRole(role)})).filter(({base})=>base==='metal'||base==='stone'&&!needsGoalStone&&this.wallets[team].stone>=300)
@@ -2204,9 +2370,22 @@ export class RTSGame {
     const ai=this.units.filter(u=>u.team===team),hq=this.buildings.find(b=>b.team===team&&b.type==='hq')
     if(!hq)return
     const queuedWorkers=this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='worker').length,0)
-    const workerTarget=this.era[team]>=3?(this.nuclearEraEnabled?10:8):6
+    const baseWorkerTarget=this.era[team]>=3?(this.nuclearEraEnabled?10:8):6
+    const scarceEconomyResources=[this.wallets[team].food<600,this.wallets[team].wood<navalWoodReserve+280,this.wallets[team].stone<260,this.wallets[team].metal<320,this.era[team]>=2&&this.wallets[team].fuel<180].filter(Boolean).length
+    const workerTarget=baseWorkerTarget+(scarceEconomyResources>=4?2:scarceEconomyResources>=2?1:0)
     if(ai.filter(u=>u.type==='worker').length+queuedWorkers<workerTarget&&canSpendWithoutBlockingEra(UNIT.worker.cost))this.train('worker',team)
     const direction=hq.x<WORLD.width/2?1:-1
+    const defenseSites=this.buildings.filter(building=>building.team===team&&building.hp>0&&building.progress>=.65&&['hq','outpost','dock','mine','quarry','airfield','nuclear-plant','mech-yard'].includes(building.type))
+    const nearbyDefenseThreat=this.units.filter(unit=>unit.hp>0&&unit.type!=='worker'&&unit.embarkedOn===null&&UNIT[unit.type].domain==='land'&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)).flatMap(unit=>defenseSites.map(building=>({unit,building,distance:D(building,unit)}))).filter(item=>item.distance<(item.building.type==='hq'?520:390+BUILDING[item.building.type].radius*.35)).sort((a,b)=>a.distance-b.distance||a.unit.id-b.unit.id||a.building.id-b.building.id)[0]
+    const nearbyEnemy=nearbyDefenseThreat?.unit
+    const threatenedSite=nearbyDefenseThreat?.building??hq
+    const ownedTowers=this.buildings.filter(building=>building.team===team&&building.type==='tower'&&building.hp>0)
+    const defenseTowerTarget=this.aiDifficulty==='hard'?2:1
+    const towersAtThreatenedSite=ownedTowers.filter(building=>D(building,threatenedSite)<BUILDING.tower.radius+BUILDING[threatenedSite.type].radius+250).length
+    if(this.era[team]>=1&&nearbyEnemy&&towersAtThreatenedSite<defenseTowerTarget){
+      const angle=Math.atan2(nearbyEnemy.y-threatenedSite.y,nearbyEnemy.x-threatenedSite.x),distance=BUILDING[threatenedSite.type].radius+BUILDING.tower.radius+65
+      this.aiMaintainBuilding(team,'tower',{x:threatenedSite.x+Math.cos(angle)*distance,y:threatenedSite.y+Math.sin(angle)*distance})
+    }
     // Restore nuclear metal income before optional buildings and army
     // production can occupy the remaining workers in a resource-starved game.
     const nuclearMetalGoal=this.nuclearEraEnabled&&this.era[team]>=4?this.aiNuclearGoalReserve(team,true):null
@@ -2228,7 +2407,14 @@ export class RTSGame {
       this.aiMaintainBuilding(team,'house',house)
     }
     const farms=this.buildings.filter(b=>b.team===team&&b.type==='farm').length
-    if(farms<2)this.aiMaintainBuilding(team,'farm',{x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55})
+    const foodFarmTarget=Math.min(5,2+(this.era[team]>=2?1:0)+(this.era[team]>=3?1:0)+(this.wallets[team].food<240?1:0))
+    if(farms<foodFarmTarget)this.aiMaintainBuilding(team,'farm',{x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55})
+    const churches=this.buildings.filter(building=>building.team===team&&building.type==='church'&&building.hp>0)
+    const uncoveredWounded=ai.filter(unit=>unit.hp>0&&!unit.healer&&unit.type!=='worker'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.hp/unit.maxHp<.72&&!churches.some(church=>church.progress>=1&&D(unit,church)<=230))
+    if(churches.length<2&&uncoveredWounded.length>=3){
+      const recoverySite={x:uncoveredWounded.reduce((sum,unit)=>sum+unit.x,0)/uncoveredWounded.length,y:uncoveredWounded.reduce((sum,unit)=>sum+unit.y,0)/uncoveredWounded.length}
+      this.aiMaintainBuilding(team,'church',this.landSite(recoverySite,BUILDING.church.radius+28))
+    }
     // Preserve the newly unlocked cavalry producer before optional early-era
     // barracks/range expansion spends the wood reserved for the dock.
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.aiMaintainBuilding(team,'stable',{x:hq.x+direction*260,y:hq.y+35})
@@ -2236,13 +2422,15 @@ export class RTSGame {
     if(!this.buildings.some(building=>building.team===team&&building.type==='range'))this.aiMaintainBuilding(team,'range',{x:hq.x+direction*155,y:hq.y+105})
     const mineTarget=Math.max(300,(nuclearGoal?.metal??0)-BUILDING.mine.cost.metal)
     const ownedMines=this.buildings.filter(building=>building.team===team&&building.type==='mine').length
-    const desiredMines=nuclearGoal?.metal?2:1
+    const desiredMines=nuclearGoal?.metal?2:this.era[team]>=2&&this.wallets[team].metal<420?2:1
     if(this.wallets[team].metal<mineTarget&&ownedMines<desiredMines){
       const veins=this.nodes.filter(node=>node.type==='metal'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&!this.inFallout(node)).sort((a,b)=>D(hq,a)-D(hq,b)||a.id-b.id)
       for(const vein of veins)if(this.aiMaintainBuilding(team,'mine',vein))break
     }
     const quarryTarget=Math.max(240,(nuclearGoal?.stone??0)-BUILDING.quarry.cost.stone)
-    if(this.wallets[team].stone<quarryTarget&&!this.buildings.some(building=>building.team===team&&building.type==='quarry')){
+    const ownedQuarries=this.buildings.filter(building=>building.team===team&&building.type==='quarry').length
+    const desiredQuarries=this.era[team]>=2&&this.wallets[team].stone<360?2:1
+    if(this.wallets[team].stone<quarryTarget&&ownedQuarries<desiredQuarries){
       const deposits=this.nodes.filter(node=>node.type==='stone'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&!this.inFallout(node)).sort((a,b)=>D(hq,a)-D(hq,b)||a.id-b.id)
       for(const deposit of deposits)if(this.aiMaintainBuilding(team,'quarry',deposit))break
     }
@@ -2288,11 +2476,36 @@ export class RTSGame {
       const foodMetalReserve=nuclearGoal?tradeReserve.food:Math.max(420,tradeReserve.food)
       if(marketUnlocked&&this.wallets[team].metal<metalReserve&&this.wallets[team].food-180>=foodMetalReserve)this.trade('food-metal',team)
       if(marketUnlocked&&this.wallets[team].fuel<fuelReserve&&this.wallets[team].wood-180>=tradeReserve.wood)this.trade('wood-energy',team)
-      const woodImportCost=marketUnlocked?160:240,woodImportAmount=marketUnlocked?100:120
-      if(this.wallets[team].wood<tradeReserve.wood+woodImportAmount&&this.wallets[team].metal-woodImportCost>=Math.max(tradeReserve.metal,metalReserve))this.trade('metal-wood',team)
+      const woodImportCost=marketUnlocked?160:240,baseWoodImportAmount=marketUnlocked?100:120
+      const navalWoodTargets:Array<[UnitType,number]>=[['transport',this.aiShouldLandOnIsles(team)?2:1],['gunboat',2],['fastboat',2],['warship',3],['destroyer',1],['armoredship',1],['carrier',1]]
+      const nextHullWoodNeed=navalWoodTargets.filter(([type,target])=>this.era[team]>=UNIT[type].era&&this.units.filter(unit=>unit.team===team&&unit.type===type&&unit.hp>0).length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type===type).length,0)<target).reduce((need,[type])=>Math.max(need,UNIT[type].cost.wood),0)
+      const woodImportAmount=Math.max(baseWoodImportAmount,nextHullWoodNeed)
+      if(this.wallets[team].wood<tradeReserve.wood+woodImportAmount){
+        if(this.wallets[team].metal-woodImportCost>=Math.max(tradeReserve.metal,metalReserve))this.trade('metal-wood',team)
+        else if(this.wallets[team].food-(marketUnlocked?300:500)>=Math.max(420,tradeReserve.food))this.trade('food-wood',team)
+      }
     }
     if(this.era[team]===2&&ai.length<35&&canSpendWithoutBlockingEra(UNIT.cannon.cost))this.train('cannon',team)
-    if(this.aiDifficulty==='hard'&&this.era[team]>=2&&this.buildings.some(building=>building.team===team&&building.type==='forge'&&building.progress>=1)){const enemyAir=this.units.filter(unit=>!this.isAlly(unit.team,team)&&UNIT[unit.type].domain==='air').length,aaCount=this.units.filter(unit=>unit.team===team&&unit.type==='aa-vehicle').length+this.buildings.filter(building=>building.team===team).reduce((n,building)=>n+building.queue.filter(item=>item.type==='aa-vehicle').length,0);if(enemyAir>0&&aaCount<Math.min(6,enemyAir*2))this.train('aa-vehicle',team)}
+    if(this.era[team]>=2&&this.buildings.some(building=>building.team===team&&building.type==='forge'&&building.progress>=1)){
+      const enemyAir=this.units.filter(unit=>unit.hp>0&&!this.isAlly(unit.team,team)&&UNIT[unit.type].domain==='air'&&this.isVisible(team,unit)).length
+      const aaCount=this.units.filter(unit=>unit.team===team&&unit.type==='aa-vehicle').length+this.buildings.filter(building=>building.team===team).reduce((n,building)=>n+building.queue.filter(item=>item.type==='aa-vehicle').length,0)
+      const responseRatio=this.aiDifficulty==='hard'?2:this.aiDifficulty==='standard'?1.25:.75,responseCap=this.aiDifficulty==='hard'?6:this.aiDifficulty==='standard'?4:2,aaTarget=Math.min(responseCap,Math.ceil(enemyAir*responseRatio))
+      if(aaCount<aaTarget&&canSpendWithoutBlockingEra(UNIT['aa-vehicle'].cost))this.train('aa-vehicle',team)
+    }
+    const visibleHostiles=this.units.filter(unit=>unit.hp>0&&unit.embarkedOn===null&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit))
+    if(visibleHostiles.length){
+      const counterTypes:UnitType[]=['infantry','archer','cavalry','cannon','gunboat','warship','destroyer','interceptor']
+      const responseRatio=this.aiDifficulty==='hard' ? 1.15 : this.aiDifficulty==='standard' ? 0.8 : 0.5
+      const choices=counterTypes.map(type=>{
+        const producerAvailable=this.buildings.some(building=>building.team===team&&building.type===UNIT[type].home&&building.hp>0&&building.progress>=1)
+        if(this.era[team]<UNIT[type].era||!producerAvailable)return null
+        const count=this.units.filter(unit=>unit.team===team&&unit.type===type&&unit.hp>0).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
+        const counterValue=visibleHostiles.reduce((sum,enemy)=>sum+Math.max(0,(COUNTERS[type][enemy.type]??1)-1),0)
+        return{type,count,score:counterValue-count*.7,target:Math.min(5,Math.max(1,Math.ceil(counterValue*responseRatio)))}
+      }).filter((choice):choice is {type:UnitType;count:number;score:number;target:number}=>choice!==null).sort((a,b)=>b.score-a.score||counterTypes.indexOf(a.type)-counterTypes.indexOf(b.type))
+      const response=choices[0]
+      if(response&&response.score>.6&&response.count<response.target&&canSpendWithoutBlockingEra(UNIT[response.type].cost))this.train(response.type,team)
+    }
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.aiMaintainBuilding(team,'dock',{x:hq.x+direction*55,y:hq.y})
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)
     const queuedNavalCount=(type:UnitType)=>ai.filter(unit=>unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type===type).length,0)
@@ -2310,11 +2523,95 @@ export class RTSGame {
     if(this.era[team]>=2&&queuedNavalCount('warship')<3&&canSpendWithoutBlockingEra(UNIT.warship.cost))this.train('warship',team)
     if(this.era[team]>=3&&queuedNavalCount('destroyer')<1&&canSpendWithoutBlockingEra(UNIT.destroyer.cost))this.train('destroyer',team)
     if(this.era[team]>=3&&queuedNavalCount('armoredship')<1&&canSpendWithoutBlockingEra(UNIT.armoredship.cost))this.train('armoredship',team)
+    if(this.era[team]>=4&&queuedNavalCount('carrier')<1&&canSpendWithoutBlockingEra(UNIT.carrier.cost))this.train('carrier',team)
     if(this.era[team]>=3&&!this.buildings.some(b=>b.team===team&&b.type==='airfield'))this.aiMaintainBuilding(team,'airfield',{x:hq.x+direction*315,y:hq.y-255})
+    const aircraftCount=queuedNavalCount('aircraft')
+    if(this.era[team]>=3&&aircraftCount<1&&this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.progress>=1)&&canSpendWithoutBlockingEra(UNIT.aircraft.cost))this.train('aircraft',team)
     const target=this.buildings.filter(b=>b.type==='hq'&&!this.isAlly(b.team,team)).sort((a,b)=>D(hq,a)-D(hq,b))[0]
     const assaultReady=this.aiShouldAssault(team)
     const holdPoint={x:clamp(hq.x-direction*150,45,WORLD.width-45),y:clamp(hq.y+70,45,WORLD.height-45)}
+    const navalFleet=ai.filter(unit=>NAVAL_COMBAT_TYPES.includes(unit.type)&&unit.embarkedOn===null&&unit.hp>0)
+    const fleetReady=navalFleet.length>=3||(navalFleet.some(unit=>unit.type==='carrier')&&navalFleet.some(unit=>unit.type==='destroyer'))
+    const visibleEnemyFleet=this.units.filter(enemy=>NAVAL_COMBAT_TYPES.includes(enemy.type)&&enemy.hp>0&&enemy.embarkedOn===null&&!this.isAlly(enemy.team,team)&&this.isVisible(team,enemy))
+    const enemyFleetAssignments=new Map<number,UnitState>(),enemyFleetAssignedCounts=new Map<number,number>()
+    for(const ship of [...navalFleet].sort((a,b)=>a.id-b.id)){
+      const objective=visibleEnemyFleet.map(enemy=>{
+        const counter=COUNTERS[ship.type][enemy.type]??1,required=Math.max(1,Math.ceil(enemy.hp/Math.max(1,UNIT[ship.type].damage*counter*4)))
+        const assigned=enemyFleetAssignedCounts.get(enemy.id)??0
+        return{enemy,score:assigned/required+D(ship,enemy)/25000}
+      }).sort((a,b)=>a.score-b.score||a.enemy.id-b.enemy.id)[0]?.enemy
+      if(objective){enemyFleetAssignments.set(ship.id,objective);enemyFleetAssignedCounts.set(objective.id,(enemyFleetAssignedCounts.get(objective.id)??0)+1)}
+    }
+    const navalRally=this.aiSeaRallyPoint(team)
+    const navalObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['dock','airfield','tower','hq'].includes(building.type)).sort((a,b)=>{
+      const priority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='tower'?2:3
+      return priority(a.type)-priority(b.type)||D(navalRally,a)-D(navalRally,b)||a.id-b.id
+    })[0]
+    const navalObjectives=this.buildings.filter(building=>!this.isAlly(building.team,team)&&building.hp>0&&this.isVisible(team,building)&&['dock','airfield','tower','hq'].includes(building.type))
+    const navalTargetAssignments=new Map<number,number>(),navalTargetsByUnit=new Map<number,BuildingState>()
+    const navalTargetPriority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='tower'?2:3
+    for(const unit of [...navalFleet].sort((a,b)=>a.id-b.id)){
+      const objective=navalObjectives.map(building=>{
+        const assigned=navalTargetAssignments.get(building.id)??0,required=Math.max(1,Math.ceil(building.hp/Math.max(1,UNIT[unit.type].damage*4)))
+        return{building,score:assigned/required+navalTargetPriority(building.type)*.12+D(unit,building)/25000}
+      }).sort((a,b)=>a.score-b.score||a.building.id-b.building.id)[0]?.building
+      if(objective){navalTargetsByUnit.set(unit.id,objective);navalTargetAssignments.set(objective.id,(navalTargetAssignments.get(objective.id)??0)+1)}
+    }
+    const landStrikeUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&!unit.guardPoint)
+    const assaultFocus=landStrikeUnits.length?{x:landStrikeUnits.reduce((sum,unit)=>sum+unit.x,0)/landStrikeUnits.length,y:landStrikeUnits.reduce((sum,unit)=>sum+unit.y,0)/landStrikeUnits.length}:hq
+    const threatSites=this.units.filter(unit=>unit.hp>0&&unit.type!=='worker'&&unit.embarkedOn===null&&UNIT[unit.type].domain==='land'&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)).map(unit=>{
+      const site=defenseSites.map(building=>({building,distance:D(building,unit)})).sort((a,b)=>a.distance-b.distance||a.building.id-b.building.id)[0]
+      const range=site?.building.type==='hq'?520:site?390+BUILDING[site.building.type].radius*.35:0
+      return{unit,site,distance:site?.distance??Infinity,threatens:Boolean(site&&site.distance<range)}
+    }).filter(item=>item.threatens).sort((a,b)=>a.distance-b.distance||a.unit.id-b.unit.id)
+    const baseThreats=threatSites.map(item=>item.unit)
+    const threatSiteDistance=new Map(threatSites.map(item=>[item.unit.id,item.distance]))
+    const defenseLimit=this.aiDifficulty==='hard'?10:this.aiDifficulty==='standard'?7:4
+    const defenseUnits=baseThreats.length?ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&(!unit.guardPoint||unit.behavior==='defense')).sort((a,b)=>Math.min(...baseThreats.map(threat=>D(a,threat)))-Math.min(...baseThreats.map(threat=>D(b,threat)))||a.id-b.id).slice(0,defenseLimit):[]
+    const defenseTargets=new Map<number,UnitState>(),threatAssignments=new Map<number,number>()
+    for(const defender of defenseUnits){
+      const threat=[...baseThreats].sort((a,b)=>(threatAssignments.get(a.id)??0)-(threatAssignments.get(b.id)??0)||D(defender,a)-D(defender,b)||(threatSiteDistance.get(a.id)??Infinity)-(threatSiteDistance.get(b.id)??Infinity)||a.id-b.id)[0]
+      if(threat){defenseTargets.set(defender.id,threat);threatAssignments.set(threat.id,(threatAssignments.get(threat.id)??0)+1)}
+    }
+    const armyObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['tower','airfield','barracks','range','stable','forge','dock'].includes(building.type)).sort((a,b)=>{
+      const priority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='barracks'?2:type==='range'?3:type==='stable'?4:type==='forge'?5:6
+      return priority(a.type)-priority(b.type)||D(assaultFocus,a)-D(assaultFocus,b)||a.id-b.id
+    })[0]
+    const assaultTargets=[...new Map([...this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&building.hp>0&&['tower','airfield','barracks','range','stable','forge','dock'].includes(building.type)),...(target?[target]:[])].map(building=>[building.id,building] as const)).values()]
+    const assaultAssignments=new Map<number,number>(),landAssaultTargets=new Map<number,BuildingState>()
+    const assaultPriority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='barracks'?2:type==='range'?3:type==='stable'?4:type==='forge'?5:type==='dock'?6:7
+    for(const unit of landStrikeUnits.filter(unit=>unit.type!=='aa-vehicle'&&!defenseTargets.has(unit.id)).sort((a,b)=>a.id-b.id)){
+      const objective=assaultTargets.map(building=>{
+        const assigned=assaultAssignments.get(building.id)??0,required=Math.max(1,Math.ceil(building.hp/Math.max(1,UNIT[unit.type].damage*4)))
+        return{building,score:assigned/required+assaultPriority(building.type)*.12+D(unit,building)/25000}
+      }).sort((a,b)=>a.score-b.score||a.building.id-b.building.id)[0]?.building
+      if(objective){landAssaultTargets.set(unit.id,objective);assaultAssignments.set(objective.id,(assaultAssignments.get(objective.id)??0)+1)}
+    }
+    const airTargetAssignments=new Map<number,UnitState|BuildingState>(),airAssignedCounts=new Map<number,number>()
+    if(this.aiShouldAirSortie(team)||assaultReady){
+      const visibleAirUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='air'&&unit.type!=='b2'&&!(unit.type==='interceptor'&&unit.guardPoint)).sort((a,b)=>a.id-b.id)
+      const visibleAirTargets:Array<UnitState|BuildingState>=[
+        ...this.units.filter(enemy=>enemy.hp>0&&enemy.embarkedOn===null&&enemy.type!=='worker'&&enemy.type!=='transport'&&!this.isAlly(enemy.team,team)&&this.isVisible(team,enemy)),
+        ...this.buildings.filter(building=>building.hp>0&&['barracks','range','stable','forge','dock','airfield','tower'].includes(building.type)&&!this.isAlly(building.team,team)&&this.isVisible(team,building)),
+      ].sort((a,b)=>a.id-b.id)
+      for(const aircraft of visibleAirUnits){
+        const objective=visibleAirTargets.map(candidate=>{
+          const counter='queue'in candidate?1:(COUNTERS[aircraft.type][candidate.type]??1)
+          const required=Math.max(1,Math.ceil(candidate.hp/Math.max(1,UNIT[aircraft.type].damage*counter*4)))
+          const assigned=airAssignedCounts.get(candidate.id)??0
+          const buildingPriority='queue'in candidate?(candidate.type==='tower'?0:candidate.type==='airfield' ? .08 : .16):0
+          return{candidate,score:assigned/required+buildingPriority+D(aircraft,candidate)/25000}
+        }).sort((a,b)=>a.score-b.score||a.candidate.id-b.candidate.id)[0]?.candidate
+        if(objective){airTargetAssignments.set(aircraft.id,objective);airAssignedCounts.set(objective.id,(airAssignedCounts.get(objective.id)??0)+1)}
+      }
+    }
     if(target)for(const u of ai.filter(u=>u.type!=='worker'&&u.type!=='transport'&&!(u.type==='interceptor'&&u.guardPoint))){
+      const assignedThreat=defenseTargets.get(u.id)
+      if(assignedThreat){
+        u.behavior='defense';u.guardPoint={x:assignedThreat.x,y:assignedThreat.y};u.targetId=assignedThreat.id;u.target=null;u.attackMove=false;delete u.patrol
+        continue
+      }
+      if(!baseThreats.length&&UNIT[u.type].domain==='land'&&u.behavior==='defense'&&u.guardPoint){u.behavior='attack';delete u.guardPoint;u.targetId=null;u.target=null}
       if(this.nuclearEraEnabled&&UNIT[u.type].domain==='land'){
         if(!assaultReady){
           if(u.behavior!=='defense'||!u.guardPoint){u.behavior='defense';u.guardPoint={...holdPoint};u.targetId=null;u.target={...holdPoint};delete u.attackMove;delete u.patrol}
@@ -2323,18 +2620,34 @@ export class RTSGame {
         }
         if(u.guardPoint){delete u.guardPoint;u.behavior='attack';u.targetId=null;u.target=null}
       }
-      if(u.targetId||u.target)continue
-      if(assaultReady){const strikeTarget=u.type==='b2'?this.aiNuclearStrikeTarget(team,u):target;u.targetId=(strikeTarget??target).id;continue}
-      if(NAVAL_COMBAT_TYPES.includes(u.type)&&this.aiShouldNavalSortie(team)){
-        const enemyFleet=this.units.filter(enemy=>NAVAL_COMBAT_TYPES.includes(enemy.type)&&enemy.embarkedOn===null&&!this.isAlly(enemy.team,team)).sort((a,b)=>D(u,a)-D(u,b)||a.id-b.id)[0]
-        if(enemyFleet)u.targetId=enemyFleet.id
-        else u.target=this.aiSeaRallyPoint(team)
-      }else if(UNIT[u.type].domain==='air'&&this.aiShouldAirSortie(team)){
-        const enemyUnit=this.units.filter(enemy=>enemy.embarkedOn===null&&enemy.type!=='worker'&&enemy.type!=='transport'&&!this.isAlly(enemy.team,team)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||D(u,a)-D(u,b)||a.id-b.id)[0]
-        const enemyBuilding=this.buildings.filter(building=>['barracks','range','stable','forge','dock','airfield','tower'].includes(building.type)&&!this.isAlly(building.team,team)).sort((a,b)=>D(u,a)-D(u,b)||a.id-b.id)[0]
-        if(enemyUnit)u.targetId=enemyUnit.id
-        else if(enemyBuilding)u.targetId=enemyBuilding.id
+      if(UNIT[u.type].domain==='land'&&u.behavior==='defense'&&u.guardPoint){delete u.guardPoint;u.behavior='attack';u.targetId=null;u.target=null}
+      if(NAVAL_COMBAT_TYPES.includes(u.type)){
+        if(!this.aiShouldNavalSortie(team))continue
+        const enemyFleet=enemyFleetAssignments.get(u.id)
+        if(enemyFleet){u.targetId=enemyFleet.id;u.target=null}
+        else if(fleetReady&&navalObjective){u.targetId=(navalTargetsByUnit.get(u.id)??navalObjective).id;u.target=null}
+        else{u.targetId=null;u.target={...navalRally}}
+        continue
       }
+      if(UNIT[u.type].domain==='air'&&u.type!=='b2'){
+        if(!this.aiShouldAirSortie(team)&&!assaultReady)continue
+        const airObjective=airTargetAssignments.get(u.id)
+        if(airObjective){u.targetId=airObjective.id;u.target=null}
+        else if(assaultReady&&armyObjective){u.targetId=armyObjective.id;u.target=null}
+        else if(assaultReady&&target){u.targetId=target.id;u.target=null}
+        else{u.targetId=null;u.target=null}
+        continue
+      }
+      if(assaultReady&&UNIT[u.type].domain==='land'&&u.type!=='aa-vehicle'){
+        u.targetId=(landAssaultTargets.get(u.id)??armyObjective??target)?.id??null;u.target=null
+        continue
+      }
+      if(u.targetId||u.target)continue
+      if(u.type==='aircraft'&&this.era[team]>=3){
+        u.patrol=this.aiReconPatrol(team,u);u.behavior='patrol';u.attackMove=false;u.target={...u.patrol.destination}
+        continue
+      }
+      if(assaultReady){const strikeTarget=u.type==='b2'?this.aiNuclearStrikeTarget(team,u):armyObjective??target;u.targetId=(strikeTarget??target).id;continue}
     }
     if(target)this.aiTransportAssault(team,target)
     this.runningAi = false
@@ -2550,7 +2863,7 @@ export function loadReplay(value: unknown): RTSGame | null {
     else if (action.kind === 'cancel-research') actions.push(structuredClone(action))
     else if (action.kind === 'manufacture-nuclear-bomb') actions.push(structuredClone(action))
     else if(replay.version===2&&action.kind==='set-ai-teams'&&Array.isArray(action.teams)&&action.teams.length<=8&&action.teams.every(team=>Number.isInteger(team)&&team>=0&&team<factions.length)&&new Set(action.teams).size===action.teams.length)actions.push(structuredClone(action))
-    else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood'].includes(action.deal)) actions.push(structuredClone(action))
+    else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood','food-wood'].includes(action.deal)) actions.push(structuredClone(action))
     else if(action.kind==='shelter'&&Number.isInteger(action.buildingId)&&action.buildingId>0&&typeof action.enter==='boolean'&&Array.isArray(action.ids)&&action.ids.length<=8&&action.ids.every(id=>Number.isInteger(id)&&id>0))actions.push(structuredClone(action))
     else return null
   }

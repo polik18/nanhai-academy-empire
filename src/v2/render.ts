@@ -1,7 +1,7 @@
 import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, islandBoundaryRadius, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 import { minimapRectForViewport } from './layout'
 import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientation'
-import { BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_HOUSE_ART, SEA_AIR_ATLAS_CELLS, UNIT_ATLAS_CELLS } from './art-manifest'
+import { AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_HOUSE_ART, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, SEA_AIR_ATLAS_CELLS, UNIT_ATLAS_CELLS } from './art-manifest'
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
@@ -62,6 +62,11 @@ export class Renderer {
   private giantMechDeaths=new Map<number,{unit:UnitState;started:number}>()
   private lastB2Units=new Map<number,UnitState>()
   private b2Deaths=new Map<number,{unit:UnitState;started:number}>()
+  private lastUnits=new Map<number,UnitState>()
+  private corpses=new Map<number,{unit:UnitState;started:number}>()
+  private lastBuildings=new Map<number,{building:BuildingState;era:number;visible:boolean}>()
+  private buildingDeaths=new Map<number,{building:BuildingState;era:number;visible:boolean;started:number}>()
+  private nuclearBlastStarts=new Map<string,number>()
   private healthSweepTime=0
   private unitsById=new Map<number,UnitState>()
   private unitPositions=new Map<number,Point>()
@@ -91,6 +96,10 @@ export class Renderer {
   private mechYardImage=new Image()
   private nuclearPlantImage=new Image()
   private giantMechImage=new Image()
+  private giantMechWalkImage=new Image()
+  private giantMechCleanImage:HTMLCanvasElement|null=null
+  private giantMechWalkCleanImage:HTMLCanvasElement|null=null
+  private carrierImage=new Image()
   private b2Image=new Image()
   private christmasAtlas=new Image()
   private ruinsImage=new Image()
@@ -118,30 +127,80 @@ export class Renderer {
     for(let i=0;i<260;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25),roll=rand(),kind=roll<.43?0:roll<.55?1:roll<.68?2:roll<.79?3:roll<.86?4:roll<.93?5:roll<.98?6:7;this.decorations.push({x,y,kind,size:8+rand()*5})}
   }
   private startImage(image:HTMLImageElement,url:string,retry=false){if(retry&&image.src===url&&image.complete&&image.naturalWidth===0)image.src='';image.src=url}
-  private startLazyArt(image:HTMLImageElement,url:string){if(image.src)return;image.onload=()=>this.onLazyArtLoaded(url);image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
+  private startLazyArt(image:HTMLImageElement,url:string){if(image.src)return;image.onload=()=>{this.onLazyArtLoaded(url);if(image===this.landscapeAtlas)this.terrainCache.clear()};image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
   retryRequestedArt(includeNuclear=false){this.loadArt(true);this.loadDeferredArt(true,includeNuclear)}
-  loadArt(retry=false){
+  loadArt(retry=false,loadEraTerrain=true){
+    if(retry&&!loadEraTerrain&&this.terrainEraAtlas.src)this.terrainEraAtlas.src=''
     const buildingUrl=new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href
+    this.buildingAtlases[0].fetchPriority='high'
     this.buildingAtlases[0].onload=()=>{const image=this.buildingAtlases[0],canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return;context.drawImage(image,0,0);this.keyedBuildingAtlas=canvas;this.terrainCache.clear()}
     this.startImage(this.buildingAtlases[0],buildingUrl,retry)
+    this.terrainAtlas.fetchPriority='high'
     this.terrainAtlas.onload=()=>{const size=Math.floor(this.terrainAtlas.naturalHeight/2),sea=document.createElement('canvas'),land=document.createElement('canvas');sea.width=land.width=size;sea.height=land.height=size;sea.getContext('2d')!.drawImage(this.terrainAtlas,0,0,this.terrainAtlas.naturalWidth,size,0,0,size,size);land.getContext('2d')!.drawImage(this.terrainAtlas,0,size,this.terrainAtlas.naturalWidth,this.terrainAtlas.naturalHeight-size,0,0,size,size);this.terrainTiles={sea,land};this.terrainCache.clear()}
     this.startImage(this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href,retry)
-    this.terrainEraAtlas.onload=()=>{const cellWidth=this.terrainEraAtlas.naturalWidth/2,cellHeight=this.terrainEraAtlas.naturalHeight/2;this.terrainEraLandTiles=Array.from({length:4},(_,era)=>{const tile=document.createElement('canvas');tile.width=Math.ceil(cellWidth);tile.height=Math.ceil(cellHeight);tile.getContext('2d')!.drawImage(this.terrainEraAtlas,era%2*cellWidth,Math.floor(era/2)*cellHeight,cellWidth,cellHeight,0,0,tile.width,tile.height);this.seamBlendGroundTile(tile);return tile});this.terrainCache.clear()}
-    this.startImage(this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href,retry)
-    this.landscapeAtlas.onload=()=>this.terrainCache.clear();this.startImage(this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href,retry)
+    if(loadEraTerrain){this.terrainEraAtlas.onload=()=>{const cellWidth=this.terrainEraAtlas.naturalWidth/2,cellHeight=this.terrainEraAtlas.naturalHeight/2;this.terrainEraLandTiles=Array.from({length:4},(_,era)=>{const tile=document.createElement('canvas');tile.width=Math.ceil(cellWidth);tile.height=Math.ceil(cellHeight);tile.getContext('2d')!.drawImage(this.terrainEraAtlas,era%2*cellWidth,Math.floor(era/2)*cellHeight,cellWidth,cellHeight,0,0,tile.width,tile.height);this.seamBlendGroundTile(tile);return tile});this.terrainCache.clear()};this.startImage(this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href,retry)}
+    this.resourceAtlas.fetchPriority='high'
     this.startImage(this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href,retry)
-    this.startImage(this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href,retry)
     if(retry)for(const [image,url] of [
+      [this.carrierImage,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href],
       [this.seaAirAtlas,SEA_AIR_ATLAS_URL],
       [this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],
+      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       [this.mineImage,new URL(`../assets/${DEDICATED_BUILDING_ART.mine}`,import.meta.url).href],
       [this.quarryImage,new URL(`../assets/${DEDICATED_BUILDING_ART.quarry}`,import.meta.url).href],
       [this.shelterImage,new URL(`../assets/${DEDICATED_BUILDING_ART.shelter}`,import.meta.url).href],
       [this.churchImage,new URL(`../assets/${DEDICATED_BUILDING_ART.church}`,import.meta.url).href],
       [this.windfarmImage,new URL(`../assets/${DEDICATED_BUILDING_ART.windfarm}`,import.meta.url).href],
       [this.ruinsImage,new URL('../assets/nanhai-ruins-v1.webp',import.meta.url).href],
+      [this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href],
     ] as Array<[HTMLImageElement,string]>)if(image.src)this.startImage(image,url,true)
     if(retry)for(const faction of Object.keys(UNIT_ATLAS_URL) as Faction[])if(this.unitAtlases[faction].src)this.startImage(this.unitAtlases[faction],UNIT_ATLAS_URL[faction],true)
+  }
+  prepareBackgroundUnitArtImages(){
+    const images:Array<readonly [HTMLImageElement,string]>=[
+      [this.carrierImage,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href],
+      ...(Object.keys(AA_VEHICLE_URL) as Faction[]).map(faction=>[this.aaVehicleImages[faction],AA_VEHICLE_URL[faction]] as const),
+      ...(Object.keys(MODERN_UNIT_ATLAS_URL) as Faction[]).map(faction=>[this.modernUnitAtlases[faction],MODERN_UNIT_ATLAS_URL[faction]] as const),
+    ]
+    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
+  }
+  prepareEarlyBackgroundUnitArtImages(){
+    const images:Array<readonly [HTMLImageElement,string]>=[[this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],[this.seaAirAtlas,SEA_AIR_ATLAS_URL]]
+    for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
+  }
+  prepareBackgroundWorldArtImages(){
+    const images:Array<readonly [HTMLImageElement,string]>=[
+      [this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href],
+      ...([1,2,3] as const).flatMap(era=>[
+        [this.buildingAtlases[era],new URL(`../assets/nanhai-building-atlas-${(['','industrial','modern','renewable'] as const)[era]}-v1.webp`,import.meta.url).href] as const,
+        [this.eraHouseImages[era-1],new URL(`../assets/${ERA_HOUSE_ART[era]}`,import.meta.url).href] as const,
+      ]),
+      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
+      [this.mineImage,new URL(`../assets/${DEDICATED_BUILDING_ART.mine}`,import.meta.url).href],
+      [this.quarryImage,new URL(`../assets/${DEDICATED_BUILDING_ART.quarry}`,import.meta.url).href],
+      [this.shelterImage,new URL(`../assets/${DEDICATED_BUILDING_ART.shelter}`,import.meta.url).href],
+      [this.churchImage,new URL(`../assets/${DEDICATED_BUILDING_ART.church}`,import.meta.url).href],
+      [this.windfarmImage,new URL(`../assets/${DEDICATED_BUILDING_ART.windfarm}`,import.meta.url).href],
+      [this.ruinsImage,new URL('../assets/nanhai-ruins-v1.webp',import.meta.url).href],
+    ]
+    if(document.body.classList.contains('christmas-season'))images.push([this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href])
+    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
+  }
+  prepareOpeningArtImages(factions:readonly Faction[],includeAntiAir=false){
+    const images:Array<readonly [HTMLImageElement,string]>=[
+      [this.buildingAtlases[0],new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href],
+      [this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href],
+      [this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href],
+      ...[...new Set(factions)].flatMap(faction=>[
+        [this.unitAtlases[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]] as const,
+        ...(includeAntiAir?[[this.aaVehicleImages[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][1]] as const]:[]),
+      ]),
+    ]
+    for(const [image,url] of images){image.fetchPriority='high';this.startImage(image,url)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   private seamBlendGroundTile(tile:HTMLCanvasElement){const context=tile.getContext('2d',{willReadFrequently:true});if(!context)return;const {width,height}=tile,source=context.getImageData(0,0,width,height),horizontal=context.createImageData(width,height),output=context.createImageData(width,height),band=Math.max(1,Math.min(40,Math.floor(Math.min(width,height)/8)));for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(x,width-1-x),weight=edge<band?(1-edge/band)*.5:0,oppositeX=width-1-x,index=(y*width+x)*4,opposite=(y*width+oppositeX)*4;for(let channel=0;channel<4;channel++)horizontal.data[index+channel]=source.data[index+channel]*(1-weight)+source.data[opposite+channel]*weight}for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(y,height-1-y),weight=edge<band?(1-edge/band)*.5:0,oppositeY=height-1-y,index=(y*width+x)*4,opposite=(oppositeY*width+x)*4;for(let channel=0;channel<4;channel++)output.data[index+channel]=horizontal.data[index+channel]*(1-weight)+horizontal.data[opposite+channel]*weight}context.putImageData(output,0,0)}
   loadDeferredArt(retry=false,includeNuclear=false){
@@ -160,7 +219,63 @@ export class Renderer {
     this.startImage(this.mechYardImage,new URL(`../assets/${DEDICATED_BUILDING_ART['mech-yard']}`,import.meta.url).href,retry)
     this.startImage(this.nuclearPlantImage,new URL(`../assets/${DEDICATED_BUILDING_ART['nuclear-plant']}`,import.meta.url).href,retry)
     this.startImage(this.giantMechImage,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href,retry)
+    this.startImage(this.giantMechWalkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href,retry)
     this.startImage(this.b2Image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href,retry)
+  }
+  prepareNuclearArtImages(retry=false){
+    this.loadNuclearArt(retry)
+    return new Map<string,HTMLImageElement>([
+      [new URL('../assets/nanhai-building-atlas-nuclear-v1.webp',import.meta.url).href,this.buildingAtlases[4]],
+      [new URL(`../assets/${DEDICATED_BUILDING_ART['mech-yard']}`,import.meta.url).href,this.mechYardImage],
+      [new URL(`../assets/${DEDICATED_BUILDING_ART['nuclear-plant']}`,import.meta.url).href,this.nuclearPlantImage],
+      [new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href,this.giantMechImage],
+      [new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href,this.giantMechWalkImage],
+      [new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href,this.b2Image],
+    ])
+  }
+  prepareGiantMechArtForRendering(){
+    const clean=(source:HTMLImageElement,preserveMuzzleFlash=false)=>{
+      if(!source.complete||source.naturalWidth===0)return null
+      const canvas=document.createElement('canvas');canvas.width=source.naturalWidth;canvas.height=source.naturalHeight
+      const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null
+      context.drawImage(source,0,0)
+      const image=context.getImageData(0,0,canvas.width,canvas.height),pixels=image.data
+      const muzzleMask=preserveMuzzleFlash?new Uint8Array(canvas.width*canvas.height):null
+      if(muzzleMask){
+        const radius=5
+        for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
+          if(alpha<160||red<232||green<150||blue>105||red-green>100)continue
+          for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++)if(dx*dx+dy*dy<=radius*radius){const mx=x+dx,my=y+dy;if(mx>=0&&mx<canvas.width&&my>=0&&my<canvas.height)muzzleMask[my*canvas.width+mx]=1}
+        }
+      }
+      const bodyMask=preserveMuzzleFlash?new Uint8Array(canvas.width*canvas.height):null
+      if(bodyMask)for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+        const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3],attackRow=Math.floor(y/(canvas.height/4))===1
+        const redArtifact=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
+        const warmAttack=attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
+        if(alpha>=160&&!redArtifact&&!warmAttack)bodyMask[y*canvas.width+x]=1
+      }
+      for(let y=0;y<canvas.height;y++){
+        for(let x=0;x<canvas.width;x++){
+          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2]
+          const saturatedRed=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
+          const attackRow=Math.floor(y/(canvas.height/4))===1
+          const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
+          const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
+          let attachedToArmor=false
+          if(warmMuzzleSpill&&!keepFlashCore&&bodyMask)for(let dy=-2;dy<=2&&!attachedToArmor;dy++)for(let dx=-2;dx<=2;dx++){
+            const bx=x+dx,by=y+dy
+            if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx]){attachedToArmor=true;break}
+          }
+          if((saturatedRed||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
+        }
+      }
+      context.putImageData(image,0,0);return canvas
+    }
+    this.giantMechCleanImage??=clean(this.giantMechImage,true)
+    this.giantMechWalkCleanImage??=clean(this.giantMechWalkImage)
+    return Boolean(this.giantMechCleanImage&&this.giantMechWalkCleanImage)
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.dpr=Math.min(2,devicePixelRatio||1);this.canvas.width=Math.floor(this.width*this.dpr);this.canvas.height=Math.floor(this.height*this.dpr);this.canvas.style.width=`${this.width}px`;this.canvas.style.height=`${this.height}px`;this.clampCamera()}
   center(x:number,y:number){this.camera.x=x-this.width/(2*this.camera.zoom);this.camera.y=y-this.height/(2*this.camera.zoom);this.clampCamera()}
@@ -213,6 +328,7 @@ export class Renderer {
       c.fillStyle=style.trail;c.beginPath();c.moveTo(0,coastlineAt(mapId,0)-48);for(let x=0;x<=WORLD.width;x+=24)c.lineTo(x,coastlineAt(mapId,x)-42);for(let x=WORLD.width;x>=0;x-=24)c.lineTo(x,coastlineAt(mapId,x)+42);c.closePath();c.fill()
       this.paintLandTexture(mapId,era)
     }
+    this.startLazyArt(this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href)
     if(this.landscapeAtlas.complete&&this.landscapeAtlas.naturalWidth){const cellWidth=this.landscapeAtlas.naturalWidth/4,cellHeight=this.landscapeAtlas.naturalHeight/2;c.save();c.filter=style.decoration;for(const d of this.decorations){if(!isLandAt(mapId,d.x,d.y))continue;const size=d.size*(d.kind<=2?5.2:4.6);c.drawImage(this.landscapeAtlas,(d.kind%4)*cellWidth,Math.floor(d.kind/4)*cellHeight,cellWidth,cellHeight,d.x-size/2,d.y-size*.87,size,size)}c.restore()}
     if(!MAPS[mapId].islands.length){c.fillStyle='#645b43';c.globalAlpha=.38;c.beginPath();c.moveTo(290,720);c.bezierCurveTo(700,680,700,500,1100,420);c.bezierCurveTo(1500,500,1500,680,1910,720);c.lineWidth=70;c.strokeStyle=style.trail;c.stroke();c.globalAlpha=1}
   }
@@ -222,7 +338,9 @@ export class Renderer {
   private terrainLayer(mapId:MapId,era:number){const key=`${mapId}:${era}`;let cached=this.terrainCache.get(key);if(!cached){cached=document.createElement('canvas');cached.width=WORLD.width;cached.height=WORLD.height;const visibleCtx=this.ctx;this.ctx=cached.getContext('2d')!;this.terrainBase(mapId,era);this.ctx=visibleCtx;this.terrainCache.set(key,cached)}return cached}
   private terrain(time:number,mapId:MapId,participantEras:readonly number[]=[]){const target=this.majorityTerrainEra(participantEras);if(this.terrainTargetEra===null)this.terrainTargetEra=target;else if(target!==this.terrainTargetEra){const from=this.terrainEraAt(time);this.terrainEraTransition={from,to:target,started:time};this.terrainTargetEra=target}const era=this.terrainEraAt(time),low=Math.floor(era),high=Math.ceil(era),blend=era-low,c=this.ctx,needed=new Set([low,high]);c.drawImage(this.terrainLayer(mapId,low),0,0);if(high!==low){c.save();c.globalAlpha=blend;c.drawImage(this.terrainLayer(mapId,high),0,0);c.restore()}const prefix=`${mapId}:`;for(const key of this.terrainCache.keys())if(!key.startsWith(prefix)||!needed.has(Number(key.slice(prefix.length))))this.terrainCache.delete(key);c.strokeStyle='#ffffff16';c.lineWidth=2;for(let y=45;y<WORLD.height;y+=52)for(let x=30;x<WORLD.width;x+=120){if(isLandAt(mapId,x,y))continue;c.beginPath();const offset=Math.sin(time*1.2+x*.01+y*.03)*10;c.moveTo(x+offset,y);c.quadraticCurveTo(x+36+offset,y-5,x+67+offset,y);c.stroke()}}
   private christmasDressing(time:number,mapId:MapId){
-    if(!document.body.classList.contains('christmas-season')||!this.christmasAtlas.complete||!this.christmasAtlas.naturalWidth)return
+    if(!document.body.classList.contains('christmas-season'))return
+    this.startLazyArt(this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href)
+    if(!this.christmasAtlas.complete||!this.christmasAtlas.naturalWidth)return
     const image=this.christmasAtlas,c=this.ctx,cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/2
     for(const d of this.decorations){
       if(!isLandAt(mapId,d.x,d.y))continue
@@ -341,6 +459,27 @@ export class Renderer {
   private building(b:BuildingState,game:RTSGame,team:Team,rememberedEra=game.era[b.team]){
     const c=this.ctx,r=BUILDING[b.type].radius,col=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#e17c6d'
     const era=rememberedEra
+    if(b.type==='wall'||b.type==='gate'){
+      const neighbors=game.buildings.filter(other=>other.id!==b.id&&other.team===b.team&&(other.type==='wall'||other.type==='gate')&&Math.hypot(other.x-b.x,other.y-b.y)<90)
+      const horizontal=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.x-b.x)-Math.abs(other.y-b.y)),0),vertical=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.y-b.y)-Math.abs(other.x-b.x)),0),verticalAxis=vertical>horizontal
+      c.save();c.translate(b.x,b.y);if(verticalAxis)c.rotate(Math.PI/2);c.fillStyle='#07111777';c.beginPath();c.ellipse(0,r*.48,r*2.1,r*.58,0,0,Math.PI*2);c.fill()
+      if(b.type==='wall'){
+        const left=-r*1.9,right=r*1.9,top=-r*.56,bottom=r*.5,blocks=6,blockWidth=(right-left)/blocks
+        c.fillStyle='#514f48';c.strokeStyle='#242c2d';c.lineWidth=2;c.fillRect(left,top,right-left,bottom-top);c.strokeRect(left,top,right-left,bottom-top)
+        for(let index=0;index<blocks;index++){const bx=left+index*blockWidth;c.fillStyle=index%2?'#777267':'#898273';c.fillRect(bx+1,top+1,blockWidth-2,(bottom-top)*.48);c.strokeStyle='#4d4a43';c.beginPath();c.moveTo(bx,top+(bottom-top)*.48);c.lineTo(bx+blockWidth,top+(bottom-top)*.48);c.stroke();if(index%2===0){c.fillStyle='#918979';c.fillRect(bx+2,top-6,blockWidth-4,8)}}
+        c.fillStyle=col;c.globalAlpha=.92;c.fillRect(left+2,-r*.08,right-left-4,3)
+      }else{
+        c.fillStyle='#777267';c.strokeStyle='#303435';c.lineWidth=3
+        for(const side of [-1,1]){const px=side*r*.95;c.fillRect(px-r*.32,-r*.9,r*.64,r*1.8);c.strokeRect(px-r*.32,-r*.9,r*.64,r*1.8);c.fillStyle='#a69c86';c.fillRect(px-r*.39,-r*.96,r*.78,r*.18);c.fillStyle='#777267'}
+        c.fillStyle='#51392b';c.fillRect(-r*.62,-r*.58,r*1.24,r*1.08);c.strokeStyle='#bd9b63';c.lineWidth=2;c.strokeRect(-r*.62,-r*.58,r*1.24,r*1.08);c.beginPath();c.moveTo(0,-r*.58);c.lineTo(0,r*.5);c.stroke();c.fillStyle='#d8bb7c';c.beginPath();c.arc(-r*.13,-r*.03,2,0,Math.PI*2);c.arc(r*.13,-r*.03,2,0,Math.PI*2);c.fill()
+      }
+      if(b.progress<1){c.fillStyle='#111e25ad';c.fillRect(-r*2,-r,b.type==='wall'?r*4:r*3.4,r*2);T(c,`${Math.floor(b.progress*100)}%`,0,0,13,'#ffdfa3')}
+      if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(-r*2.1,-r*1.18,r*4.2,r*2.3)}
+      c.restore()
+      this.teamBadge(b.x-r*1.85,b.y-r*.86,b.team,9,true,FACTIONS[game.factions[b.team]].color)
+      this.hpBar(b.x,b.y-r*1.08,r*3.4,b.hp,b.maxHp,game.isAlly(b.team,team)?team:(team===0?1:0),team)
+      return true
+    }
     if(b.type==='mine'||b.type==='quarry'){
       const resourceBuildingImage=b.type==='quarry'?this.quarryImage:this.mineImage
       this.startLazyArt(resourceBuildingImage,new URL(`../assets/${DEDICATED_BUILDING_ART[b.type]}`,import.meta.url).href)
@@ -479,6 +618,30 @@ export class Renderer {
     c.closePath();c.fill();c.restore()
   }
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
+  private giantMechFootfalls(x:number,y:number,heading:number,time:number,id:number){
+    const c=this.ctx,cycle=((time*1.5+id*.173)%1+1)%1
+    c.save()
+    for(let leg=0;leg<2;leg++){
+      const phase=(cycle+leg*.5)%1
+      if(phase>.2)continue
+      const age=phase/.2,side=leg===0?-1:1,forward=heading+Math.PI,lateral=heading+Math.PI/2
+      const px=x+Math.cos(forward)*18+Math.cos(lateral)*side*19,py=y+Math.sin(forward)*18+Math.sin(lateral)*side*19
+      c.globalAlpha=(1-age)*.32
+      c.fillStyle='#cbbd9b';c.strokeStyle='#efe0bd';c.lineWidth=1.5
+      c.beginPath();c.ellipse(px,py,5+age*10,3+age*5,heading,0,Math.PI*2);c.fill();c.stroke()
+    }
+    c.restore()
+  }
+  private shipWake(x:number,y:number,heading:number,radius:number,time:number,id:number){
+    const c=this.ctx,backX=-Math.cos(heading),backY=-Math.sin(heading),sideX=-backY,sideY=backX,pulse=.16+.055*(.5+.5*Math.sin(time*3.6+id))
+    c.save();c.globalAlpha=pulse;c.strokeStyle='#d5eee8';c.lineWidth=Math.max(1.25,radius*.075);c.lineCap='round'
+    for(const side of [-1,1]){
+      const startX=x+backX*radius*.72+sideX*side*radius*.22,startY=y+backY*radius*.72+sideY*side*radius*.22
+      const endX=x+backX*radius*2.25+sideX*side*radius*.78,endY=y+backY*radius*2.25+sideY*side*radius*.78
+      c.beginPath();c.moveTo(startX,startY);c.quadraticCurveTo(x+backX*radius*1.4+sideX*side*radius*.5,y+backY*radius*1.4+sideY*side*radius*.5,endX,endY);c.stroke()
+    }
+    c.restore()
+  }
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50&&u.type!=='giant-mech'||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
   private seaAirLiverySprite(image:HTMLImageElement,cell:number,faction:Faction,source:string){
     const key=`${source}:${faction}:${cell}`,cached=this.seaAirLiverySprites.get(key)
@@ -494,6 +657,12 @@ export class Renderer {
     return canvas
   }
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0){
+    if(u.type==='carrier'){
+      const image=this.carrierImage;this.startLazyArt(image,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
+      const width=r*3.25,height=width*image.naturalHeight/image.naturalWidth,c=this.ctx
+      c.save();c.globalAlpha=.23;c.fillStyle='#07161b';c.beginPath();c.ellipse(x,y+height*.18,width*.56,height*.5,0,0,Math.PI*2);c.fill();c.restore()
+      c.save();c.translate(x,y+bob-attackLift);c.rotate(unitFacingRotation('sea',Math.cos(heading),Math.sin(heading),faction,era,u.type));c.drawImage(image,-width/2,-height/2,width,height);c.restore();return true
+    }
     if(u.type==='b2'){
       const image=this.b2Image;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
       const c=this.ctx,width=r*4.4,height=width,cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4
@@ -509,16 +678,23 @@ export class Renderer {
       c.restore();return true
     }
     if(u.type==='giant-mech'){
-      const image=this.giantMechImage;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
-      const c=this.ctx,width=r*4,cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/10,height=width*cellHeight/cellWidth
-      const normalized=(heading+Math.PI*2)%(Math.PI*2),column=Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
-      const row=pose==='death'?8+poseFrame:pose==='hit'?6+poseFrame:pose==='attack'?4+poseFrame:pose==='move'?2+poseFrame:poseFrame
+      const baseSource=this.giantMechImage;this.startLazyArt(baseSource,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href);if(!baseSource.complete||baseSource.naturalWidth===0)return false
+      const walkImage=this.giantMechWalkImage
+      if(pose==='move')this.startLazyArt(walkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href)
+      const walking=pose==='move'&&walkImage.complete&&walkImage.naturalWidth>0
+      if(!this.giantMechCleanImage||walking&&!this.giantMechWalkCleanImage)this.prepareGiantMechArtForRendering()
+      const image=walking?(this.giantMechWalkCleanImage??walkImage):(this.giantMechCleanImage??baseSource),imageWidth=image instanceof HTMLCanvasElement?image.width:image.naturalWidth,imageHeight=image instanceof HTMLCanvasElement?image.height:image.naturalHeight
+      const c=this.ctx,width=r*4,cellWidth=imageWidth/4,cellHeight=imageHeight/4,height=width*cellHeight/cellWidth
+      const normalized=(heading+Math.PI*2)%(Math.PI*2),column=walking?Math.round(normalized/(Math.PI/2))%4:Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
+      const row=walking?poseFrame%4:pose==='death'?3:pose==='hit'?2:pose==='attack'?1:0
+      const sourceX=Math.floor(column*imageWidth/4),sourceY=Math.floor(row*imageHeight/4),sourceRight=Math.floor((column+1)*imageWidth/4),sourceBottom=Math.floor((row+1)*imageHeight/4),sourceWidth=sourceRight-sourceX,sourceHeight=sourceBottom-sourceY
       c.save();c.fillStyle='#12262e7a';c.beginPath();c.ellipse(x,y+5,r*1.55,r*.52,0,0,Math.PI*2);c.fill()
       if(wading){c.strokeStyle='#b9e6dd90';c.lineWidth=3;c.beginPath();c.ellipse(x,y+1,r*1.5,r*.45,0,0,Math.PI*2);c.stroke()}
       c.translate(x,y+bob-attackLift)
       const left=-width/2,top=-height*.9
-      if(wading)c.drawImage(image,column*cellWidth,row*cellHeight,cellWidth,cellHeight*.62,left,-height*.62,width,height*.62)
-      else c.drawImage(image,column*cellWidth,row*cellHeight,cellWidth,cellHeight,left,top,width,height)
+      c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+      if(wading)c.drawImage(image,sourceX,sourceY,sourceWidth,sourceHeight*.62,left,-height*.62,width,height*.62)
+      else c.drawImage(image,sourceX,sourceY,sourceWidth,sourceHeight,left,top,width,height)
       c.fillStyle=FACTIONS[faction].color;c.strokeStyle='#14252c';c.lineWidth=2
       c.beginPath();c.moveTo(-width*.19,-height*.38);c.lineTo(-width*.12,-height*.41);c.lineTo(-width*.1,-height*.31);c.lineTo(-width*.18,-height*.29);c.closePath();c.fill();c.stroke()
       c.restore();return true
@@ -526,10 +702,14 @@ export class Renderer {
     if(u.type==='aa-vehicle'){const image=this.aaVehicleImages[faction];this.startLazyArt(image,AA_VEHICLE_URL[faction]);if(!image.complete||image.naturalWidth===0)return false;const c=this.ctx;c.save();c.globalAlpha=.24;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.48,r*1.28,r*.44,0,0,Math.PI*2);c.fill();c.restore();c.save();c.translate(x,y+bob-attackLift);c.drawImage(image,-r*2.15,-r*1.72,r*4.3,r*3.44);c.restore();return true}
     const topDownSeaAir=domain==='sea'||domain==='air'
     const earlySea=domain==='sea'&&era<2&&u.type in EARLY_SEA_ATLAS_CELLS
-    const image=earlySea?this.earlySeaAtlas:topDownSeaAir?this.seaAirAtlas:era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
-    this.startLazyArt(image,earlySea?EARLY_SEA_ATLAS_URL:topDownSeaAir?SEA_AIR_ATLAS_URL:era>=2?MODERN_UNIT_ATLAS_URL[faction]:UNIT_ATLAS_URL[faction])
+    const preferredImage=earlySea?this.earlySeaAtlas:topDownSeaAir?this.seaAirAtlas:era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
+    this.startLazyArt(preferredImage,earlySea?EARLY_SEA_ATLAS_URL:topDownSeaAir?SEA_AIR_ATLAS_URL:era>=2?MODERN_UNIT_ATLAS_URL[faction]:UNIT_ATLAS_URL[faction])
+    // If an era-specific atlas is still downloading, keep a real sprite on
+    // screen until it is ready instead of exposing the geometric Canvas fallback.
+    const preferredReady=preferredImage.complete&&preferredImage.naturalWidth>=4
+    const image=preferredReady?preferredImage:earlySea||topDownSeaAir||era>=2?this.unitAtlases[faction]:preferredImage
     if(!image.complete||image.naturalWidth<4)return false
-    const spriteIndex:Partial<Record<UnitType,number>>=earlySea?EARLY_SEA_ATLAS_CELLS:topDownSeaAir?SEA_AIR_ATLAS_CELLS:UNIT_ATLAS_CELLS
+    const spriteIndex:Partial<Record<UnitType,number>>=image===this.unitAtlases[faction]?UNIT_ATLAS_CELLS:earlySea?EARLY_SEA_ATLAS_CELLS:topDownSeaAir?SEA_AIR_ATLAS_CELLS:UNIT_ATLAS_CELLS
     const unitCell=spriteIndex[u.type]
     if(unitCell===undefined)return false
     const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=unitCell,size=r*3.45,c=this.ctx
@@ -591,11 +771,74 @@ export class Renderer {
       c.save();c.globalAlpha=clamp(1-elapsed/1.25,0,1);this.unitSprite(unit,32,unit.x,unit.y,0,0,null,'air',FACTIONS[game.factions[unit.team]].color,game.factions[unit.team],game.era[unit.team],unit.heading??0,false,'death',frame);c.restore()
     }
   }
+  private trackCorpses(game:RTSGame,time:number){
+    const alive=new Set<number>()
+    for(const unit of game.units){alive.add(unit.id);this.lastUnits.set(unit.id,structuredClone(unit))}
+    for(const [id,unit] of this.lastUnits){if(alive.has(id))continue;if(unit.embarkedOn===null&&unit.shelteredIn===undefined){const deathDuration=unit.type==='giant-mech'?.9:unit.type==='b2'?1.25:0;this.corpses.set(id,{unit,started:time+deathDuration})}this.lastUnits.delete(id)}
+    for(const [id,corpse] of this.corpses)if(time-corpse.started>14)this.corpses.delete(id)
+  }
+  private trackBuildingDeaths(game:RTSGame,time:number,team:Team){
+    const alive=new Set<number>()
+    for(const building of game.buildings){alive.add(building.id);this.lastBuildings.set(building.id,{building:structuredClone(building),era:game.era[building.team],visible:game.isAlly(building.team,team)||game.isVisible(team,building)})}
+    for(const [id,record] of this.lastBuildings){if(alive.has(id))continue;if(record.visible)this.buildingDeaths.set(id,{...record,started:time});this.lastBuildings.delete(id)}
+    for(const [id,death] of this.buildingDeaths)if(time-death.started>2.5)this.buildingDeaths.delete(id)
+  }
+  private drawBuildingDeaths(time:number){
+    const c=this.ctx
+    for(const {building,era,started} of this.buildingDeaths.values()){
+      const age=time-started,collapse=clamp(age/.9,0,1),fade=clamp(1-age/2.5,0,1),radius=BUILDING[building.type].radius,width=radius*(building.type==='house'?2.2:1.8),height=radius*1.2
+      c.save();c.globalAlpha=.84*fade;c.fillStyle='#17232588';c.beginPath();c.ellipse(building.x,building.y+radius*.48,width*.58+collapse*radius*.35,radius*.37,0,0,Math.PI*2);c.fill()
+      const body=era===0?'#78684f':era===1?'#73716a':era===2?'#82908a':era===3?'#63868a':'#536c76',roof=era<2?'#485453':era===2?'#58727a':'#39777c'
+      c.save();c.translate(building.x,building.y+collapse*radius*.52);c.rotate(((building.id%5)-2)*.055*collapse);c.scale(1,Math.max(.08,1-collapse*.88));c.fillStyle=body;c.strokeStyle='#27302e';c.lineWidth=Math.max(1,radius*.07);c.fillRect(-width*.46,-height*.35,width*.92,height*.72);c.strokeRect(-width*.46,-height*.35,width*.92,height*.72)
+      c.fillStyle=roof;c.beginPath();c.moveTo(-width*.56,-height*.3);c.lineTo(0,-height*.92);c.lineTo(width*.56,-height*.3);c.closePath();c.fill();c.stroke();c.restore()
+      c.globalAlpha=.72*fade
+      for(let piece=0;piece<6;piece++){
+        const angle=piece*Math.PI/3+(building.id%7)*.19,distance=radius*(.18+collapse*(.36+(piece%3)*.14)),size=radius*(.11+(piece%2)*.05),px=building.x+Math.cos(angle)*distance,py=building.y+radius*.22+Math.sin(angle)*distance*.45+collapse*radius*.16
+        c.save();c.translate(px,py);c.rotate(angle+collapse*.75);c.fillStyle=piece%2?'#67584a':'#8a7660';c.fillRect(-size,-size*.58,size*2,size*1.16);c.restore()
+      }
+      const dust=c.createRadialGradient(building.x,building.y,1,building.x,building.y,radius*(.55+collapse*.9));dust.addColorStop(0,`rgba(174,157,130,${.2*fade})`);dust.addColorStop(1,'rgba(101,91,79,0)');c.globalAlpha=1;c.fillStyle=dust;c.beginPath();c.arc(building.x,building.y,radius*(.55+collapse*.9),0,Math.PI*2);c.fill();c.restore()
+    }
+  }
+  private drawCorpses(game:RTSGame,time:number,team:Team){
+    const c=this.ctx
+    for(const {unit,started} of this.corpses.values()){
+      if(time<started)continue
+      if(!game.isAlly(unit.team,team)&&!game.isVisible(team,unit))continue
+      const age=time-started,fade=clamp(1-age/14,0,1),radius=unit.type==='carrier'?25:unit.type==='armoredship'?22:unit.type==='destroyer'||unit.type==='warship'?18:unit.type==='cavalry'||unit.type==='bomber'?14:unit.type==='cannon'||unit.type==='aa-vehicle'?13:unit.type==='aircraft'||unit.type==='interceptor'?12:9
+      if(unit.type==='giant-mech'||unit.type==='b2'){
+        c.save();c.globalAlpha=.78*fade
+        this.unitSprite(unit,unit.type==='giant-mech'?48:32,unit.x,unit.y,0,0,null,UNIT[unit.type].domain,FACTIONS[game.factions[unit.team]].color,game.factions[unit.team],game.era[unit.team],unit.heading??0,false,'death',3)
+        c.restore();continue
+      }
+      const domain=UNIT[unit.type].domain,factionColor=FACTIONS[game.factions[unit.team]].color
+      c.save();c.globalAlpha=.68*fade;c.translate(unit.x,unit.y);c.rotate(unit.heading??0);c.fillStyle='#25302f';c.strokeStyle='#121c20';c.lineWidth=2
+      c.beginPath();c.ellipse(0,0,radius*1.45,radius*.68,0,0,Math.PI*2);c.fill();c.stroke()
+      if(domain==='land'&&(unit.type==='cannon'||unit.type==='aa-vehicle')){
+        c.fillStyle='#343b38';c.fillRect(-radius*.95,-radius*.62,radius*1.65,radius*1.24);c.strokeRect(-radius*.95,-radius*.62,radius*1.65,radius*1.24)
+        c.fillStyle='#131b1d';for(const wheel of [-.66,-.22,.22,.66]){c.beginPath();c.arc(radius*wheel,radius*.64,radius*.2,0,Math.PI*2);c.fill()}
+        c.strokeStyle='#161e20';c.lineWidth=radius*.17;c.beginPath();c.moveTo(radius*.16,0);c.lineTo(radius*1.18,-radius*.18);c.stroke()
+      }else if(domain==='land'){
+        c.fillStyle=unit.type==='cavalry'?'#4b3a30':'#303a37';c.strokeStyle='#151d1e';c.lineWidth=2
+        c.beginPath();c.ellipse(-radius*.08,0,unit.type==='cavalry'?radius*1.3:radius*.8,radius*.42,0,0,Math.PI*2);c.fill();c.stroke()
+        c.fillStyle=factionColor;c.globalAlpha=.45*fade;c.fillRect(-radius*.25,-radius*.24,radius*.56,radius*.48);c.globalAlpha=.68*fade
+        c.fillStyle='#171f20';c.beginPath();c.arc(radius*.72,-radius*.04,radius*.25,0,Math.PI*2);c.fill()
+        c.lineWidth=radius*.16;c.beginPath();c.moveTo(-radius*.25,radius*.2);c.lineTo(-radius*.92,radius*.72);c.moveTo(radius*.1,radius*.22);c.lineTo(radius*.72,radius*.65);c.moveTo(-radius*.34,-radius*.18);c.lineTo(-radius*.9,-radius*.46);c.moveTo(radius*.3,-radius*.18);c.lineTo(radius*.9,-radius*.5);c.stroke()
+        if(unit.type==='archer'){c.strokeStyle='#827052';c.lineWidth=2;c.beginPath();c.arc(-radius*.55,-radius*.53,radius*.5,-1.1,1.1);c.stroke()}
+      }else if(domain==='sea'){
+        c.fillStyle='#57605a';c.beginPath();c.moveTo(-radius*1.15,-radius*.34);c.lineTo(radius*.85,-radius*.3);c.lineTo(radius*1.28,0);c.lineTo(radius*.8,radius*.36);c.lineTo(-radius*.95,radius*.38);c.closePath();c.fill();c.stroke()
+        c.fillStyle='#2b3433';c.fillRect(-radius*.28,-radius*.22,radius*.72,radius*.42);c.fillStyle=factionColor;c.globalAlpha=.44*fade;c.fillRect(-radius*.12,-radius*.2,radius*.22,radius*.4)
+      }else{
+        c.fillStyle='#3d4642';c.beginPath();c.moveTo(radius*1.35,0);c.lineTo(-radius*.15,-radius*.27);c.lineTo(-radius*.88,-radius*.98);c.lineTo(-radius*.72,-radius*.17);c.lineTo(-radius*1.26,0);c.lineTo(-radius*.72,radius*.17);c.lineTo(-radius*.88,radius*.98);c.lineTo(-radius*.15,radius*.27);c.closePath();c.fill();c.stroke()
+        c.fillStyle=factionColor;c.globalAlpha=.4*fade;c.fillRect(-radius*.42,-radius*.08,radius*.58,radius*.16)
+      }
+      c.restore()
+    }
+  }
   private unit(u:UnitState,game:RTSGame,time:number,team:Team){
     if(u.embarkedOn!==null||u.shelteredIn!==undefined)return
     const c=this.ctx,stat=UNIT[u.type],col=FACTIONS[game.factions[u.team]].color
     const {x,y}=this.unitPositions.get(u.id)??u
-    const r=u.type==='giant-mech'?48:u.type==='b2'?32:u.type==='armoredship'?30:u.type==='destroyer'?27:u.type==='warship'?24:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?19:stat.domain==='air'?18:u.type==='cavalry'?17:13
+    const r=u.type==='giant-mech'?48:u.type==='b2'?32:u.type==='carrier'?48:u.type==='armoredship'?30:u.type==='destroyer'?27:u.type==='warship'?24:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?19:stat.domain==='air'?18:u.type==='cavalry'?17:13
     const previous=this.unitHealth.get(u.id)
     if(previous!==undefined&&u.hp<previous)this.unitHitTime.set(u.id,time)
     this.unitHealth.set(u.id,u.hp)
@@ -607,15 +850,21 @@ export class Renderer {
     const bob=stat.domain==='air'?Math.sin(time*5+u.id)*4:stride
     const attackLift=u.attackTimer>0?Math.sin(time*18+u.id)*1.5:0
     const heading=this.unitVisualHeading.get(u.id)??u.heading??(goal?Math.atan2(goal.y-y,goal.x-x):0)
-    const poseFrame=Math.floor(time*(moving?6:1.3)+u.id)%2
+    const poseFrame=Math.floor(time*(moving?6:1.3)+u.id)%(u.type==='giant-mech'&&moving?4:2)
     const pose=hitFlash>0?'hit':u.attackTimer>0?'attack':moving?'move':'idle'
+    if(stat.domain==='sea'&&moving)this.shipWake(x,y,heading,r,time,u.id)
+    if(u.type==='giant-mech'&&moving&&isLandAt(game.mapId,x,y))this.giantMechFootfalls(x,y,heading,time,u.id)
+    const attackProgress=pose==='attack'?clamp(1-u.attackTimer/Math.max(.01,stat.cooldown),0,1):0
+    const giantLunge=u.type==='giant-mech'&&pose==='attack'?Math.sin(attackProgress*Math.PI)*r*.34:0
+    const heavyWeapon=['cannon','gunboat','warship','destroyer','armoredship','carrier'].includes(u.type),weaponRecoil=heavyWeapon&&pose==='attack'&&attackProgress<.18?r*.2*Math.sin((1-attackProgress/.18)*Math.PI/2):0
     const releaseProgress=u.type==='b2'&&u.nuclearCountdown!==undefined?10-u.nuclearCountdown:Infinity
     const frame=u.type==='b2'?pose==='hit'?Math.min(3,Math.floor(Math.max(0,time-hitTime)*16)):u.nuclearCountdown!==undefined&&releaseProgress<1?Math.min(3,Math.floor(releaseProgress*4)):Math.floor(time*2.4+u.id)%4:pose==='hit'?Math.floor((time-hitTime)*8)%2:pose==='attack'?Math.max(0,Math.min(1,Math.floor((1-u.attackTimer/Math.max(.01,stat.cooldown))*2))):poseFrame
-    if(!this.unitSprite(u,r,x,y,bob,attackLift,goal,stat.domain,col,game.factions[u.team],game.era[u.team],heading,u.type==='giant-mech'&&!isLandAt(game.mapId,x,y),pose,frame)){
+    const drawX=x+Math.cos(heading)*(giantLunge-weaponRecoil),drawY=y+Math.sin(heading)*(giantLunge-weaponRecoil)
+    if(!this.unitSprite(u,r,drawX,drawY,bob,attackLift,goal,stat.domain,col,game.factions[u.team],game.era[u.team],heading,u.type==='giant-mech'&&!isLandAt(game.mapId,x,y),pose,frame)){
     c.fillStyle='#14212488';c.beginPath();c.ellipse(x,y+12,r+3,7,0,0,Math.PI*2);c.fill()
     c.save();c.translate(x,y+bob-attackLift);c.scale(1.15,1.15)
     if(stat.domain==='sea'||stat.domain==='air')c.rotate(fallbackUnitFacingRotation(stat.domain,Math.cos(heading),Math.sin(heading)))
-    if(u.type==='warship'||u.type==='transport'||u.type==='gunboat'||u.type==='fastboat'||u.type==='destroyer'||u.type==='armoredship'){
+    if(u.type==='warship'||u.type==='transport'||u.type==='gunboat'||u.type==='fastboat'||u.type==='destroyer'||u.type==='armoredship'||u.type==='carrier'){
       c.fillStyle=col;c.beginPath();c.moveTo(-r,-7);c.lineTo(r,-7);c.lineTo(r*.6,12);c.lineTo(-r*.6,12);c.closePath();c.fill()
       c.strokeStyle='#e5d5ac';c.lineWidth=2;c.stroke()
       R(c,-4,-15,8,12,2,'#e0d3ad')
@@ -651,6 +900,12 @@ export class Renderer {
     }
     c.restore()
     }
+    if(heavyWeapon&&pose==='attack'&&attackProgress<.18){
+      const flash=1-attackProgress/.18,muzzleDistance=u.type==='cannon'?r*1.2:r*.82,muzzleX=drawX+Math.cos(heading)*muzzleDistance,muzzleY=drawY+Math.sin(heading)*muzzleDistance-r*.12,flashRadius=r*(.36+flash*.3)
+      c.save();c.globalAlpha=clamp(flash,0,1);c.globalCompositeOperation='screen';c.shadowColor='#ffad45';c.shadowBlur=flashRadius*1.8
+      const glow=c.createRadialGradient(muzzleX,muzzleY,1,muzzleX,muzzleY,flashRadius*1.8);glow.addColorStop(0,'#fffbe5');glow.addColorStop(.24,'#ffe68b');glow.addColorStop(.62,'#ff983eaa');glow.addColorStop(1,'#ef4e2800');c.fillStyle=glow;c.beginPath();c.arc(muzzleX,muzzleY,flashRadius*1.8,0,Math.PI*2);c.fill()
+      c.translate(muzzleX,muzzleY);c.rotate(heading);c.fillStyle='#fff3bc';c.beginPath();c.moveTo(-flashRadius*.2,-flashRadius*.26);c.lineTo(flashRadius*.9,0);c.lineTo(-flashRadius*.18,flashRadius*.26);c.lineTo(flashRadius*.24,0);c.closePath();c.fill();c.restore()
+    }
     if(u.type==='worker'&&(u.buildingId!==undefined||u.harvestId!==null)){
       const phase=(time*9+u.id*1.7)%(Math.PI*2),swing=Math.sin(phase),handX=x+7,handY=y+bob-3,toolX=handX+8+swing*5,toolY=handY-7+(1-swing)*5
       c.save();c.lineCap='round';c.strokeStyle='#473627';c.lineWidth=3;c.beginPath();c.moveTo(handX,handY);c.lineTo(toolX,toolY);c.stroke();c.strokeStyle=u.buildingId!==undefined?'#c6cbd0':'#b8ccd0';c.lineWidth=3;c.beginPath()
@@ -665,12 +920,23 @@ export class Renderer {
   }
   private fx(game:RTSGame,time:number){
     const c=this.ctx
+    for(const [key,started] of this.nuclearBlastStarts)if(time-started>8)this.nuclearBlastStarts.delete(key)
     for(const p of game.projectiles){
-      const target=this.unitsById.get(p.targetId)??this.buildingsById.get(p.targetId),angle=target?Math.atan2(target.y-p.y,target.x-p.x):0,heavy=p.type==='cannon'||p.type==='warship'||p.type==='gunboat'||p.type==='armoredship'
-      c.save();c.shadowColor=p.color;c.shadowBlur=heavy?15:8;c.strokeStyle=p.color;c.globalAlpha=.65;c.lineWidth=heavy?4:2;c.beginPath();c.moveTo(p.x-Math.cos(angle)*(heavy?22:12),p.y-Math.sin(angle)*(heavy?22:12));c.lineTo(p.x,p.y);c.stroke();c.globalAlpha=1;c.fillStyle=heavy?'#fff0bc':p.color;c.beginPath();c.arc(p.x,p.y,heavy?5:2.8,0,Math.PI*2);c.fill();c.restore()
+      const target=this.unitsById.get(p.targetId)??this.buildingsById.get(p.targetId),angle=target?Math.atan2(target.y-p.y,target.x-p.x):0,heavy=p.type==='cannon'||p.type==='warship'||p.type==='gunboat'||p.type==='armoredship'||p.type==='carrier'
+      if(p.type==='carrier'){
+        c.save();c.translate(p.x,p.y);c.rotate(angle+Math.PI/2);c.strokeStyle='#ffc86c';c.globalAlpha=.72;c.lineWidth=3;c.beginPath();c.moveTo(0,10);c.lineTo(0,27);c.stroke();c.globalAlpha=1;c.scale(1.45,1.45);c.shadowColor='#ffe39a';c.shadowBlur=10;c.fillStyle='#e8e1ca';c.strokeStyle='#273137';c.lineWidth=1.3;c.beginPath();c.moveTo(0,-12);c.lineTo(2.5,-3);c.lineTo(9,1);c.lineTo(8,4);c.lineTo(2,3);c.lineTo(1,8);c.lineTo(4,11);c.lineTo(3,13);c.lineTo(0,11);c.lineTo(-3,13);c.lineTo(-4,11);c.lineTo(-1,8);c.lineTo(-2,3);c.lineTo(-8,4);c.lineTo(-9,1);c.lineTo(-2.5,-3);c.closePath();c.fill();c.stroke();c.restore()
+      }else if(p.type==='bomber'){
+        const altitude=Math.max(0,p.height??0)
+        c.save();c.globalAlpha=clamp(.44-altitude/480,.12,.44);c.fillStyle='#11191b';c.beginPath();c.ellipse(p.x,p.y,9+altitude*.035,4+altitude*.014,0,0,Math.PI*2);c.fill();c.restore()
+        if(altitude>2){c.save();c.globalAlpha=clamp(.48-altitude/700,.12,.48);c.strokeStyle='#ffd18a';c.lineWidth=2;c.beginPath();c.moveTo(p.x,p.y-altitude+10);c.lineTo(p.x,p.y-5);c.stroke();c.restore()}
+        c.save();c.translate(p.x,p.y-altitude);c.rotate(angle);c.shadowColor='#ffad55';c.shadowBlur=12;c.fillStyle='#1a2024';c.beginPath();c.ellipse(0,0,13,5.5,0,0,Math.PI*2);c.fill();c.fillStyle='#59646a';c.beginPath();c.ellipse(-1,-1.4,7,2,0,0,Math.PI*2);c.fill();c.fillStyle='#f4ac58';c.beginPath();c.arc(-13,0,2.3,0,Math.PI*2);c.fill();c.strokeStyle='#1a2024';c.lineWidth=2;c.beginPath();c.moveTo(-8,-4);c.lineTo(-11,-8);c.moveTo(-8,4);c.lineTo(-11,8);c.stroke();c.restore()
+      }else{c.save();c.shadowColor=p.color;c.shadowBlur=heavy?15:8;c.strokeStyle=p.color;c.globalAlpha=.65;c.lineWidth=heavy?4:2;c.beginPath();c.moveTo(p.x-Math.cos(angle)*(heavy?22:12),p.y-Math.sin(angle)*(heavy?22:12));c.lineTo(p.x,p.y);c.stroke();c.globalAlpha=1;c.fillStyle=heavy?'#fff0bc':p.color;c.beginPath();c.arc(p.x,p.y,heavy?5:2.8,0,Math.PI*2);c.fill();c.restore()}
     }
     for(const e of game.effects){
-      const life=clamp(e.time/e.maxTime,0,1),age=1-life
+      const nuclearBlast=e.type==='blast'&&e.size>=450,key=`${Math.round(e.x)}:${Math.round(e.y)}`
+      if(nuclearBlast&&!this.nuclearBlastStarts.has(key))this.nuclearBlastStarts.set(key,time)
+      const nuclearAge=nuclearBlast?clamp((time-(this.nuclearBlastStarts.get(key)??time))/5.6,0,1):0
+      const life=nuclearBlast?1-nuclearAge:clamp(e.time/e.maxTime,0,1),age=nuclearBlast?nuclearAge:1-life
       c.save()
       if(e.type==='damage'){
         T(c,e.label??'',e.x,e.y-age*28,e.size,e.color,900)
@@ -685,6 +951,39 @@ export class Renderer {
         for(let spark=0;spark<7;spark++){
           const angle=spark*Math.PI*2/7+(e.x+e.y)*.001,inner=e.size*(.18+age*.2),outer=e.size*(.38+age*.72),sx=e.x+Math.cos(angle)*inner,sy=e.y-rise+Math.sin(angle)*inner,ex=e.x+Math.cos(angle)*outer,ey=e.y-rise+Math.sin(angle)*outer+age*e.size*.22
           c.beginPath();c.moveTo(sx,sy);c.lineTo(ex,ey);c.stroke()
+        }
+        if(!nuclearBlast&&e.size>=90){
+          const shock=clamp(age/.5,0,1)*(1-clamp((age-.5)/.24,0,1))
+          c.globalAlpha=.62*shock*life;c.strokeStyle='#ffe3a8';c.lineWidth=Math.max(2,e.size*.035);c.beginPath();c.ellipse(e.x,e.y+e.size*.08,e.size*(.28+shock*.94),e.size*(.14+shock*.38),0,0,Math.PI*2);c.stroke()
+          c.globalAlpha=.82*life;c.strokeStyle='#d8b27b';c.lineWidth=Math.max(2,e.size*.04);c.lineCap='round'
+          for(let fragment=0;fragment<5;fragment++){
+            const angle=fragment*Math.PI*2/5+(e.x-e.y)*.001,distance=e.size*(.2+age*(.48+(fragment%3)*.1)),rise=e.size*(age*.26-age*age*.12),px=e.x+Math.cos(angle)*distance,py=e.y+Math.sin(angle)*distance*.54-rise,length=e.size*(.09+(fragment%2)*.045)
+            c.beginPath();c.moveTo(px-Math.cos(angle)*length,py-length*.3);c.lineTo(px+Math.cos(angle)*length,py+length*.3);c.stroke()
+          }
+        }
+        if(nuclearBlast){
+          const flash=1-clamp(nuclearAge/.13,0,1),shock=clamp((nuclearAge-.02)/.48,0,1)*(1-clamp((nuclearAge-.5)/.28,0,1)),fireball=clamp((nuclearAge-.1)/.2,0,1)*(1-clamp((nuclearAge-.53)/.36,0,1)),cloud=clamp((nuclearAge-.27)/.28,0,1)*(1-clamp((nuclearAge-.83)/.17,0,1))
+          if(flash>0){const flare=c.createRadialGradient(e.x,e.y,0,e.x,e.y,e.size*.58);flare.addColorStop(0,`rgba(255,255,238,${flash*.98})`);flare.addColorStop(.22,`rgba(255,234,155,${flash*.84})`);flare.addColorStop(1,'rgba(255,160,71,0)');c.globalAlpha=life;c.fillStyle=flare;c.beginPath();c.arc(e.x,e.y,e.size*.58,0,Math.PI*2);c.fill()}
+          if(shock>0){c.globalAlpha=shock*life*.78;c.strokeStyle='#fff3ca';c.lineWidth=Math.max(3,e.size*.045*(1-shock*.45));c.beginPath();c.arc(e.x,e.y,e.size*(.28+shock*1.45),0,Math.PI*2);c.stroke();c.strokeStyle='#ffbd74';c.lineWidth=Math.max(1.5,e.size*.018);c.beginPath();c.arc(e.x,e.y,e.size*(.35+shock*1.45),0,Math.PI*2);c.stroke()}
+          if(fireball>0){const fireY=e.y-e.size*(.08+nuclearAge*.42),fireRadius=e.size*(.3+nuclearAge*.18),fire=c.createRadialGradient(e.x,fireY,fireRadius*.08,e.x,fireY,fireRadius);fire.addColorStop(0,`rgba(255,255,215,${fireball*.94})`);fire.addColorStop(.32,`rgba(255,188,81,${fireball*.86})`);fire.addColorStop(.75,`rgba(213,70,38,${fireball*.65})`);fire.addColorStop(1,'rgba(104,48,43,0)');c.globalAlpha=life;c.fillStyle=fire;c.beginPath();c.ellipse(e.x,fireY,fireRadius,fireRadius*.78,0,0,Math.PI*2);c.fill()}
+          if(cloud>0){const stemTop=e.y-e.size*(.58+nuclearAge*.58),stemWidth=e.size*(.13+cloud*.07),stemHeight=e.size*(.56+cloud*.08),capY=stemTop-e.size*.07,capRadius=e.size*(.24+cloud*.23),smoke=c.createRadialGradient(e.x,capY,capRadius*.1,e.x,capY,capRadius*1.4);smoke.addColorStop(0,`rgba(248,221,174,${cloud*.7})`);smoke.addColorStop(.4,`rgba(166,112,79,${cloud*.72})`);smoke.addColorStop(1,'rgba(77,61,57,0)');c.globalAlpha=life;c.fillStyle='rgba(128,91,68,.68)';c.beginPath();c.roundRect(e.x-stemWidth/2,stemTop,stemWidth,stemHeight,stemWidth/2);c.fill();c.fillStyle=smoke;c.beginPath();c.ellipse(e.x,capY,capRadius*1.28,capRadius*.72,0,0,Math.PI*2);c.fill();for(let puff=0;puff<5;puff++){const offset=(puff-2)*capRadius*.42,py=capY-Math.cos(puff*Math.PI/4)*capRadius*.34;c.beginPath();c.arc(e.x+offset,py,capRadius*(.36+(puff%2)*.08),0,Math.PI*2);c.fill()}}
+        }
+      }else if(e.type==='dust'){
+        c.globalAlpha=.5*life
+        for(let puff=0;puff<9;puff++){
+          const angle=puff*Math.PI*2/9+(e.x+e.y)*.0007,spread=e.size*(.12+age*.54),drift=e.size*age*.42
+          const px=e.x+Math.cos(angle)*spread,py=e.y-Math.sin(angle)*spread-drift
+          const radius=e.size*(.075+age*.11)*(puff%3===0?1.22:.88)
+          c.fillStyle=puff%3===0?'#b2a18b':e.color;c.beginPath();c.arc(px,py,radius,0,Math.PI*2);c.fill()
+        }
+      }else if(e.type==='splash'){
+        const spread=e.size*(.22+age*.72)
+        c.globalAlpha=.68*life;c.strokeStyle='#d6fff6';c.lineWidth=Math.max(1.5,e.size*.035);c.beginPath();c.ellipse(e.x,e.y+e.size*.08,spread,spread*.42,0,0,Math.PI*2);c.stroke()
+        c.globalAlpha=.74*life;c.strokeStyle=e.color;c.lineWidth=Math.max(2,e.size*.045);c.beginPath();c.ellipse(e.x,e.y+e.size*.08,spread*.68,spread*.27,0,0,Math.PI*2);c.stroke()
+        c.fillStyle='#b9fff3'
+        for(let drop=0;drop<9;drop++){
+          const angle=drop*Math.PI*2/9+(e.x+e.y)*.001,reach=e.size*(.18+age*.48),lift=e.size*(.1+Math.sin(age*Math.PI)*.2)*(drop%3===0?1.2:.72),px=e.x+Math.cos(angle)*reach,py=e.y+Math.sin(angle)*reach*.48-lift,radius=e.size*(.025+life*.018)
+          c.globalAlpha=.7*life;c.beginPath();c.ellipse(px,py,radius,radius*1.7,angle,0,Math.PI*2);c.fill()
         }
       }else if(e.type==='heal'){
         const radius=e.size*(.45+age*.7);c.globalAlpha=life*.8;c.strokeStyle='#a5ffd0';c.shadowColor='#78ffc0';c.shadowBlur=13;c.lineWidth=2.4;c.beginPath();c.ellipse(e.x,e.y-age*7,radius*.72,radius,0,0,Math.PI*2);c.stroke();c.fillStyle='#d8ffe3';for(let spark=0;spark<5;spark++){const angle=spark*Math.PI*2/5+time*1.7,distance=radius*(.55+Math.sin(time*3+spark)*.12);c.beginPath();c.arc(e.x+Math.cos(angle)*distance,e.y+Math.sin(angle)*distance,1.6+life,0,Math.PI*2);c.fill()}
@@ -829,6 +1128,6 @@ export class Renderer {
     }
     const alive=new Set(game.units.map(unit=>unit.id));for(const id of this.unitVisualHeading.keys())if(!alive.has(id))this.unitVisualHeading.delete(id)
   }
-  render(game:RTSGame|null,time:number,team:Team=0){const c=this.ctx;if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.motionGame=game;this.terrainEraTransition=null;this.terrainTargetEra=null}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom,-this.camera.y*this.dpr*this.camera.zoom);this.terrain(time,game?.mapId??'strait',game?.era??[]);this.christmasDressing(time,game?.mapId??'strait');if(game){for(const zone of game.nuclearShockZones){const fade=zone.remaining/zone.duration;c.save();c.fillStyle=`rgba(198,111,57,${.035+.035*fade})`;c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle=`rgba(255,190,124,${.25+.25*fade})`;c.lineWidth=7;c.setLineDash([28,20]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}for(const zone of game.falloutZones){c.save();c.fillStyle='rgba(42,32,30,.72)';c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle='rgba(196,139,92,.7)';c.lineWidth=4;c.setLineDash([12,9]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}this.territories(game,team);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.building(b,game,team);this.constructionFx(b,time/1000)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.building(remembered.building,game,team,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.building(remembered.building,game,team,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.fx(game,time/1000);this.fog(game,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team)}else{this.miniEmpty()}}
+  render(game:RTSGame|null,time:number,team:Team=0){const c=this.ctx;if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.lastUnits.clear();this.corpses.clear();this.lastBuildings.clear();this.buildingDeaths.clear();this.nuclearBlastStarts.clear();this.motionGame=game;this.terrainEraTransition=null;this.terrainTargetEra=null}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);this.trackCorpses(game,time);this.trackBuildingDeaths(game,time,team);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom,-this.camera.y*this.dpr*this.camera.zoom);this.terrain(time,game?.mapId??'strait',game?.era??[]);this.christmasDressing(time,game?.mapId??'strait');if(game){for(const zone of game.nuclearShockZones){const fade=zone.remaining/zone.duration;c.save();c.fillStyle=`rgba(198,111,57,${.035+.035*fade})`;c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle=`rgba(255,190,124,${.25+.25*fade})`;c.lineWidth=7;c.setLineDash([28,20]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}for(const zone of game.falloutZones){c.save();c.fillStyle='rgba(42,32,30,.72)';c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle='rgba(196,139,92,.7)';c.lineWidth=4;c.setLineDash([12,9]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}this.territories(game,team);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.building(b,game,team);this.constructionFx(b,time/1000)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.building(remembered.building,game,team,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.building(remembered.building,game,team,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.drawCorpses(game,time,team);this.drawBuildingDeaths(time);this.fx(game,time/1000);this.fog(game,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team)}else{this.miniEmpty()}}
   private miniEmpty(){const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);T(c,'南海爭霸',this.width/2,this.height/2,55,'#f0ddb6')}
 }

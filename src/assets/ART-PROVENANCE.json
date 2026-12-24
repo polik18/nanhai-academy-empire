@@ -298,6 +298,38 @@
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Original transparent raster sprite atlas generated with built-in OpenAI image generation for December battlefield dressing. Converted to WebP quality 90; contains decorated trees, gift parcels, a lantern, harbor buoy, garland, and star topper. No SVG or external image input.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-giant-mech-animations-v2.webp",
+      "sha256": "2a05493e16ebb82abe3801b332a9a87016e24fdb70a6b39612f2a848e2f8cc72",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation, using only project-owned generated mech art as references. High-resolution 4x4 pose atlas; dimensions preserved and encoded as WebP quality 92 to reduce transfer size. Rendered appearance review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-giant-mech-animations-v3.webp",
+      "sha256": "151e08d223b1429652e879d5ad6cd987cc83daf04c4ec2642144f9e222fc9b27",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated with built-in OpenAI image generation using only the project-owned v2 mech atlas as reference. Preserves the 1254x1254 transparent 4x4 pose atlas structure and frame assignments. Encoded as WebP quality 92, alpha quality 100. Runtime chroma cleanup is active; rendered appearance review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-aircraft-carrier-v1.webp",
+      "sha256": "e5a40054dc4e5ad131221c376a6c319e679e624e8acbe36f4ae7671dc6c65e08",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent top-down carrier sprite generated for this project; no external image input. Dimensions preserved and encoded as WebP quality 92 to reduce transfer size. Runtime art review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-giant-mech-walk-v2.webp",
+      "sha256": "98cc5bb016f4ec6d227f2d4415309bdef437a945f4686c936fd28a934080945e",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated with built-in OpenAI image generation from project-owned reference art. Dimensions preserved and encoded as WebP quality 92 to reduce transfer size; runtime art review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ],
   "marketingAssets": [

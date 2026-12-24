@@ -252,7 +252,7 @@ function applyAction(room, team, value) {
   if (action.kind === 'manufacture-nuclear-bomb') return game.manufactureNuclearBomb(team)
   if (action.kind === 'cancel-nuclear-bomb') return game.cancelNuclearBomb(team)
   if (action.kind === 'cancel-b2-reload' && Number.isInteger(action.unitId)) return game.cancelB2Reload(action.unitId, team)
-  if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood'].includes(action.deal)) return game.trade(action.deal, team)
+  if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood','food-wood'].includes(action.deal)) return game.trade(action.deal, team)
   if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) return game.build(action.building, action.x, action.y, team, action.ids.filter(Number.isInteger))
   if (action.kind === 'surrender') return game.surrender(team)
   return false

@@ -203,6 +203,46 @@ test('飛機能沿直線飛越建築障礙，不因地面建築改道',()=>{
   assert.ok(Math.abs(plane.y-1700)<1,'飛機飛越地面障礙時不應繞路改變航線')
 })
 
+test('轟炸機投彈命中後會造成範圍爆炸傷害',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','easy',true)
+  const target=game.spawnBuilding(1,'barracks',1450,1000,true),nearby=game.spawnUnit(1,'infantry',1500,1025),bomber=game.spawnUnit(0,'bomber',1250,1000)
+  bomber.targetId=target.id
+  for(let tick=0;tick<30&&target.hp===target.maxHp;tick++)game.update(.05)
+  assert.ok(target.hp<target.maxHp,'投彈應命中指定建築')
+  assert.ok(nearby.hp<nearby.maxHp,'炸彈應傷害爆心附近的敵軍')
+  assert.ok(game.effects.some(effect=>effect.type==='blast'&&effect.size>=86),'爆炸應建立明確的大型爆炸效果')
+})
+
+test('固定翼飛機進入射程後仍持續飛行並攻擊',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','easy',true)
+  const target=game.spawnBuilding(1,'barracks',1450,1000,true),plane=game.spawnUnit(0,'aircraft',1300,1000)
+  plane.heading=0;plane.targetId=target.id
+  for(let tick=0;tick<90;tick++)game.update(.05)
+  assert.ok(Math.hypot(plane.x-1300,plane.y-1000)>70,'飛機應在攻擊時繞行，不能停在定點射擊')
+  assert.ok(target.hp<target.maxHp,'飛機保持飛行時仍應按射程攻擊目標')
+})
+
+test('友軍可通過己方城門，巨神兵可越過城牆',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','easy',true)
+  const gate=game.spawnBuilding(0,'gate',1500,700,true),guard=game.spawnUnit(0,'infantry',1420,700)
+  assert.equal(game.command(1580,700,0,[guard.id]),true)
+  for(let tick=0;tick<45;tick++)game.update(.05)
+  assert.ok(guard.x>gate.x+30,'友軍步兵應能沿直線通過己方城門')
+  const wall=game.spawnBuilding(0,'wall',1700,700,true),mech=game.spawnUnit(0,'giant-mech',1620,700)
+  assert.equal(game.command(1780,700,0,[mech.id]),true)
+  for(let tick=0;tick<45;tick++)game.update(.05)
+  assert.ok(mech.x>wall.x+30,'巨神兵應能越過城牆')
+})
+
+test('困難 AI 看見多名敵方騎兵後會補充反制步兵',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'lowland','hard',true)
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  assert.ok(hq,'AI home building must exist')
+  for(let index=0;index<3;index++)game.spawnUnit(0,'cavalry',hq.x-155-index*34,hq.y+40)
+  game.aiTurn(1)
+  assert.ok(game.buildings.some(building=>building.team===1&&building.type==='barracks'&&building.queue.some(item=>item.type==='infantry')),'AI 應依可見騎兵威脅補充反制兵種')
+})
+
 test('海峽與低地的新船先朝外海離岸，避免生成後船首頂住岸線',()=>{
   for(const mapId of ['strait','lowland']){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,mapId,'easy',true)
@@ -213,6 +253,23 @@ test('海峽與低地的新船先朝外海離岸，避免生成後船首頂住�
     assert.ok(ship.y>before.y+.05,`${mapId}: fresh naval unit should move farther out to sea before steering toward its mission`)
     assert.equal(isLandAt(mapId,ship.x,ship.y),false,`${mapId}: departure step must remain in navigable water`)
   }
+})
+
+test('船隻靠岸命令會投影到足夠水深，不會停在不可航淺岸',()=>{
+  for(const mapId of ['strait','lowland']){
+    const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,mapId,'easy',true)
+    const x=1650,shore=coastlineAt(mapId,x),ship=game.spawnUnit(0,'gunboat',x,shore+190)
+    assert.equal(game.command(x,shore+5,0,[ship.id]),true)
+    assert.ok(ship.target&&ship.target.y>=coastlineAt(mapId,ship.target.x)+45,`${mapId}: shallow water click should become a safely navigable sea goal`)
+    for(let tick=0;tick<260;tick++)game.update(.05)
+    assert.ok(ship.target&&Math.hypot(ship.x-ship.target.x,ship.y-ship.target.y)<90,`${mapId}: ship should reach its projected near-shore goal instead of stopping at the coast`)
+  }
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),island=MAPS.isles.islands[0]
+  const shore=coastalPoint('isles',island,'sea',5),start=coastalPoint('isles',island,'sea',190),ship=game.spawnUnit(0,'gunboat',start.x,start.y)
+  assert.equal(game.command(shore.x,shore.y,0,[ship.id]),true)
+  assert.ok(ship.target,'ship should keep its shore approach goal')
+  assert.equal(isLandAt('isles',ship.target.x,ship.target.y),false)
+  assert.ok(coastDistance('isles',ship.target.x,ship.target.y)>=45,'island shore clicks should be projected beyond the ship safety margin')
 })
 
 test('所有海空兵種的逐 tick 位移都沿保存航向前進',()=>{
@@ -1950,6 +2007,56 @@ test('標準 AI 會先打海空遭遇戰，主城總攻前仍保留發展時間'
   for(const team of [0,1]){const hq=g.buildings.find(building=>building.team===team&&building.type==='hq');assert.equal(hq?.hp,hq?.maxHp,'早期海空出擊不得傷害主城')}
 })
 
+test('AI 陸軍與空軍總攻時會共同優先處理已偵察到的防禦塔',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'strait','standard')
+  game.era[1]=3;game.time=900
+  const enemyHq=game.buildings.find(building=>building.team===0&&building.type==='hq')
+  assert.ok(enemyHq)
+  const direction=enemyHq.x<WORLD.width/2?1:-1
+  const tower=game.spawnBuilding(0,'tower',enemyHq.x+direction*700,enemyHq.y,true)
+  const infantry=game.spawnUnit(1,'infantry',tower.x-direction*55,tower.y)
+  const bomber=game.spawnUnit(1,'bomber',tower.x-direction*80,tower.y+35)
+  game.aiTurn(1)
+  assert.equal(infantry.targetId,tower.id,'地面突擊群應先集中處理已看見的防禦塔')
+  assert.equal(bomber.targetId,tower.id,'轟炸機應支援地面突擊群的同一個可見軍事目標')
+})
+
+test('AI 基地遭可見敵軍接近時會派工建造防禦塔',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'strait','standard')
+  game.era[1]=1
+  game.wallets[1]={food:2500,wood:2500,stone:2500,metal:2500,fuel:2500}
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  assert.ok(hq)
+  game.spawnUnit(0,'infantry',hq.x-200,hq.y)
+  const towersBefore=game.buildings.filter(building=>building.team===1&&building.type==='tower').length
+  game.aiTurn(1)
+  assert.ok(game.buildings.filter(building=>building.team===1&&building.type==='tower').length>towersBefore,'AI 應在敵軍進入基地周邊視野後建造防禦塔')
+})
+
+test('AI 多項經濟資源短缺時會提高拓荒者目標數',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'strait','standard')
+  game.era[1]=1
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  assert.ok(hq)
+  while(game.units.filter(unit=>unit.team===1&&unit.type==='worker').length<6)game.spawnUnit(1,'worker',hq.x,hq.y)
+  game.wallets[1]={food:800,wood:0,stone:0,metal:0,fuel:0}
+  game.aiTurn(1)
+  assert.ok(hq.queue.some(item=>item.type==='worker'),'多項資源庫存不足時，AI 應超過固定基準補充拓荒者')
+})
+
+test('工業時代 AI 金屬短缺時會擴建第二座礦坑',()=>{
+  const game=new RTSGame('jianguo','guoyu',true,2,[1],undefined,'strait','standard')
+  game.era[1]=2
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  assert.ok(hq)
+  const metalVein=game.nodes.filter(node=>node.type==='metal'&&node.sourceBuildingId===undefined&&node.ruinId===undefined).sort((a,b)=>Math.hypot(a.x-hq.x,a.y-hq.y)-Math.hypot(b.x-hq.x,b.y-hq.y))[0]
+  assert.ok(metalVein)
+  game.spawnBuilding(1,'mine',metalVein.x,metalVein.y,true)
+  game.wallets[1]={food:2200,wood:2200,stone:1400,metal:400,fuel:500}
+  game.aiTurn(1)
+  assert.ok(game.buildings.filter(building=>building.team===1&&building.type==='mine').length>1,'工業時代金屬庫存不足時應增加採集產能')
+})
+
 test('群島 AI 運輸船在淺海會取得真正可離岸的航點',()=>{
   const g=new RTSGame('jianguo','guoyu',true,4,[2],[0,1,2,3],'isles','standard')
   g.era[2]=1
@@ -2976,17 +3083,19 @@ test('防空洞不保護地面部隊攻擊，敵轟炸機靠近會觸發警報',
   assert.ok(game.drainEvents().some(event=>event.type==='air-raid-clear'&&event.team===0),'威脅消失五秒後應解除警報')
 })
 
-test('困難 AI 遭遇敵空軍會以公平費用生產防空砲車', () => {
-  const game = new RTSGame('jianguo', 'guoyu', true, 2, [1], undefined, 'strait', 'hard')
-  game.era[1] = 2
-  game.wallets[1] = { food: 2000, wood: 2000, stone: 2000, metal: 2000, fuel: 1000 }
-  const forge = { ...game.buildings.find(building => building.team === 1 && building.type === 'range'), id: 9998, type: 'forge', progress: 1, queue: [] }
-  game.buildings.push(forge)
-  const base = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
-  game.units.push({ ...base, id: 9999, type: 'bomber', x: forge.x + 120, y: forge.y, hp: 230, maxHp: 230 })
-  game.aiTurn(1)
-  assert.ok(forge.queue.some(item => item.type === 'aa-vehicle'))
-  assert.equal(game.wallets[1].metal < 2000, true, 'AI 必須支付正常單位費用')
+test('各難度 AI 遭遇可見敵空軍都會按難度生產防空砲車', () => {
+  for(const [difficulty,expected] of [['easy',1],['standard',2],['hard',2]]){
+    const game = new RTSGame('jianguo', 'guoyu', true, 2, [1], undefined, 'strait', difficulty)
+    game.era[1] = 2
+    game.wallets[1] = { food: 2000, wood: 2000, stone: 2000, metal: 2000, fuel: 1000 }
+    const forge = { ...game.buildings.find(building => building.team === 1 && building.type === 'range'), id: 9998, type: 'forge', progress: 1, queue: [] }
+    game.buildings.push(forge)
+    const base = game.units.find(unit => unit.team === 0 && unit.type === 'worker')
+    game.units.push({ ...base, id: 9999, type: 'bomber', x: forge.x + 120, y: forge.y, hp: 230, maxHp: 230 })
+    for(let turn=0;turn<expected;turn++)game.aiTurn(1)
+    assert.equal(forge.queue.filter(item => item.type === 'aa-vehicle').length, expected, `${difficulty}: AI should scale its visible anti-air response`)
+    assert.equal(game.wallets[1].metal < 2000, true, 'AI 必須支付正常單位費用')
+  }
 })
 
 test('三種 AI 難度的週期決策都會輪替席位順序', () => {

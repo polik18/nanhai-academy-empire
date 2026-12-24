@@ -23,7 +23,9 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
-  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-giant-mech-animations-v3.webp',
+  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
@@ -66,7 +68,7 @@ export const UNIT_ATLAS_CELLS = {
   aircraft: 11,
   interceptor: 12,
   bomber: 13,
-} satisfies Record<Exclude<UnitType, 'aa-vehicle' | 'giant-mech' | 'b2'>, number>
+} satisfies Record<Exclude<UnitType, 'aa-vehicle' | 'giant-mech' | 'b2' | 'carrier'>, number>
 
 /** Purpose-built overhead art keeps sea and air silhouettes readable while turning. */
 export const SEA_AIR_ATLAS_CELLS = {
@@ -90,10 +92,19 @@ export const DEDICATED_UNIT_ART = {
   },
 } satisfies Record<Extract<UnitType, 'aa-vehicle'>, Record<Faction, string>>
 
+/** First-frame ground units use the active faction's atlas before battle starts. */
+export const IMMEDIATE_FACTION_UNIT_ART_URLS:Record<Faction,readonly string[]>={
+  jianguo:[new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,new URL('../assets/nanhai-aa-jianguo-v1.webp',import.meta.url).href],
+  guoyu:[new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,new URL('../assets/nanhai-aa-guoyu-v1.webp',import.meta.url).href],
+  shiyou:[new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href,new URL('../assets/nanhai-aa-shiyou-v1.webp',import.meta.url).href],
+}
+
 export const COMMON_DEDICATED_UNIT_ART = {
-  'giant-mech': 'nanhai-giant-mech-animations-v1.webp',
+  'giant-mech': 'nanhai-giant-mech-animations-v3.webp',
   b2: 'nanhai-b2-animations-v1.webp',
 } satisfies Record<Extract<UnitType, 'giant-mech' | 'b2'>, string>
+export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v2.webp'
+export const AIRCRAFT_CARRIER_ART = 'nanhai-aircraft-carrier-v1.webp'
 
 /** Dedicated illustrations for the three nuclear-era research cards. */
 export const TECHNOLOGY_ART_URLS = {
@@ -116,7 +127,7 @@ export const BUILDING_ATLAS_CELLS = {
   outpost: [1, 2],
   tower: [2, 2],
   windfarm: [3, 2],
-} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'nuclear-plant' | 'mech-yard'>, readonly [number, number]>
+} satisfies Record<Exclude<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'nuclear-plant' | 'mech-yard' | 'wall' | 'gate'>, readonly [number, number]>
 
 export const DEDICATED_BUILDING_ART = {
   mine: 'nanhai-mine-v1.webp',
@@ -151,7 +162,9 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-aa-jianguo-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
-  new URL('../assets/nanhai-giant-mech-animations-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-giant-mech-animations-v3.webp', import.meta.url).href,
+  new URL('../assets/nanhai-giant-mech-walk-v2.webp', import.meta.url).href,
+  new URL('../assets/nanhai-aircraft-carrier-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-b2-animations-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-mech-yard-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-nuclear-plant-v1.webp', import.meta.url).href,
@@ -167,6 +180,7 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-house-industrial-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-renewable-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-christmas-world-atlas-v1.webp', import.meta.url).href,
 ] as const
 
 /** Artwork requested by the renderer on first use, rather than at battlefield startup. */
@@ -175,7 +189,10 @@ const DEFERRED_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-modern-v1.webp',
   'nanhai-building-atlas-renewable-v1.webp',
   'nanhai-building-atlas-nuclear-v1.webp',
-  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-landscape-atlas-v1.webp',
+  'nanhai-giant-mech-animations-v3.webp',
+  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
@@ -192,10 +209,13 @@ const DEFERRED_GAME_ART_FILES=new Set([
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
   'nanhai-christmas-surprise-v1.webp',
+  'nanhai-christmas-world-atlas-v1.webp',
 ])
 const NUCLEAR_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-nuclear-v1.webp',
-  'nanhai-giant-mech-animations-v1.webp',
+  'nanhai-giant-mech-animations-v3.webp',
+  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
@@ -217,14 +237,22 @@ const LAZY_UNIT_ART_FILES=new Set([
   'nanhai-sea-early-topdown-v1.png',
 ])
 
-/** Assets needed to open an ordinary early-game battlefield. */
-function isCoreGameArt(file:string){return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(file)&&!isLazyUnitArt(file)}
-export const CORE_GAME_ART_ASSETS = ACTIVE_GAME_ART_ASSETS.filter(isCoreGameArt)
-export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>isCoreGameArt(url.split('/').pop()??''))
+/** The first battlefield frame depends on these shared images. */
+const OPENING_CORE_GAME_ART_FILES=new Set([
+  'nanhai-building-atlas-v3.webp',
+  'nanhai-resource-atlas-v1.webp',
+  'nanhai-terrain-texture-v1.webp',
+])
+export const OPENING_CORE_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(url=>OPENING_CORE_GAME_ART_FILES.has(url.split('/').pop()??''))
 
-/** Faction-specific and shared sea/air unit sheets load on first use. */
+/** Shared images that can finish loading after the first battlefield frame. */
+function isBackgroundGameArt(file:string){return !file.includes('nanhai-faction-portraits-v2')&&!OPENING_CORE_GAME_ART_FILES.has(file)&&!isDeferredGameArt(file)&&!isLazyUnitArt(file)}
+export const CORE_GAME_ART_ASSETS = ACTIVE_GAME_ART_ASSETS.filter(asset=>isBackgroundGameArt(asset))
+export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>isBackgroundGameArt(url.split('/').pop()??''))
+
+/** Keep faction and shared sea/air sheets out of the common core preload. */
 function isLazyUnitArt(url:string){const file=url.split('/').pop()??'';return [...LAZY_UNIT_ART_FILES].some(asset=>file.includes(asset.replace(/\.(webp|png)$/,'')))}
-function isDeferredGameArt(url:string){const file=url.split('/').pop()??'';return [...DEFERRED_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
-function isNuclearGameArt(url:string){const file=url.split('/').pop()??'';return [...NUCLEAR_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
+function isDeferredGameArt(url:string){const file=url.split('/').pop()??'';return [...DEFERRED_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.(webp|png)$/,'')))}
+function isNuclearGameArt(url:string){const file=url.split('/').pop()??'';return [...NUCLEAR_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.(webp|png)$/,'')))}
 export const NUCLEAR_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(isNuclearGameArt)
 export const DEFERRED_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(isDeferredGameArt)

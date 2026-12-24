@@ -275,7 +275,7 @@ export class AuthorityLobby extends DurableObject {
     if (value.kind === 'advance') return game.advance(team)
     if (value.kind === 'research' && typeof value.tech === 'string' && value.tech in TECHNOLOGIES) return game.research(value.tech, team)
     if (value.kind === 'cancel-research') return game.cancelResearch(team)
-    if (value.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood'].includes(value.deal)) return game.trade(value.deal, team)
+    if (value.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood','food-wood'].includes(value.deal)) return game.trade(value.deal, team)
     if (value.kind === 'build' && typeof value.building === 'string' && value.building in BUILDING && Number.isFinite(value.x) && Number.isFinite(value.y) && Array.isArray(value.ids) && value.ids.length <= 200) return game.build(value.building, value.x, value.y, team, value.ids.filter(Number.isInteger))
     if (value.kind === 'surrender') return game.surrender(team)
     return false

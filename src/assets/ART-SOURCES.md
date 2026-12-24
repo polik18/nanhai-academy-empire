@@ -4,6 +4,10 @@
 
 # Artwork provenance
 
+## 巨神兵四向步態圖集（2026-12-24）
+
+- `nanhai-giant-mech-walk-v2.webp` — 原創透明 4×4 巨神兵走路圖集，由內建 OpenAI imagegen 生成；本專案現有巨神兵圖僅作造型參考，未用外部圖像輸入。四欄依序為東、南、西、北向，四列為連續步態影格。保留原尺寸轉成 WebP quality 92；生成 PNG SHA-256 `0ff75c5908878f5777f03977cc0ce3a55df9c45d59583acf98a8b6caf389486c`，執行素材 SHA-256 `98cc5bb016f4ec6d227f2d4415309bdef437a945f4686c936fd28a934080945e`。
+
 ## 逐時代地面紋理（2026-12-24）
 
 - `nanhai-terrain-era-atlas-v1.webp` — 原始 1254×1254 2×2 地面材質圖集，使用本專案既有 `nanhai-terrain-texture-v1.webp` 作為風格參考，由內建 OpenAI imagegen 生成；沒有外部圖像輸入。左上為工業、右上為現代、左下為再生能源、右下為核能時代；各格為低對比、可平鋪純地表紋理，不含道路、建築或資源節點。初始提示要求四格分別無縫平鋪；後續針對邊緣做圖像修整，提示詞：「Edit the attached exact 2-by-2 ground texture atlas for a real-time strategy game. Preserve the four distinct color palettes and painterly grass/soil character in their current quadrants: top-left worn olive industrial ground, top-right deep green modern ground, bottom-left vivid healthy renewable-era vegetation, bottom-right cool desaturated blue-green nuclear-era ground. Correct the artwork so EACH of the four quadrants tiles perfectly and independently in both directions: left and right edge pixels and texture flow must match seamlessly, and top and bottom edge pixels and texture flow must match seamlessly. Keep every quadrant's existing overall appearance and scale. Preserve the exact canvas size and exact quadrant boundaries. No objects, roads, shorelines, buildings, grid lines, gutters, text, labels, or borders. Maintain subtle low-contrast terrain detail.» Renderer 再以 40px 窄邊融合確保平鋪接縫連續；轉成 quality 88 WebP，檔案 SHA-256：`01bc75310ba528645697469e96371e1b0d867a0503571a835bcccd590ab5a222`。已手動檢視三種地圖類型、四時代地表及轉換中間畫面，沒有明顯接縫，資源與裝飾仍清楚。
@@ -80,3 +84,13 @@
 ## 南海聖誕戰場裝飾素材（2026-12-24）
 
 - `nanhai-christmas-world-atlas-v1.webp` — 為十二月戰場節慶佈置製作的原創透明點陣素材圖集，由內建 OpenAI imagegen 生成，未使用外部圖像輸入；WebP quality 90。內容包含點燈聖誕樹、補給禮物箱、港口燈標與花環燈飾，供 Canvas 戰場 renderer 依地形位置擺放。SHA-256：`4b637667897c81cfd7fcc752aeaebd8b5b72c489690b7bc14d3e8a8afd44176a`。
+
+## Giant mech high-resolution animation atlas
+
+- `nanhai-giant-mech-animations-v2.webp` — original 4-column × 4-row transparent RGBA sprite atlas generated with built-in OpenAI image generation on 2026-12-24, using only the project's previous giant mech atlas and walk atlas as references. Frame cells are 313×313 versus 112×112 in the prior base atlas. Rows contain idle, firing, hit reaction and destroyed poses; columns contain front, right, rear and left facings. The checkerboard from the first generation pass was removed with transparent-background image editing. Preserved the 1254×1254 dimensions and encoded the runtime WebP at quality 92: generated PNG SHA-256 `dbc7c726d51249810c400453eee3ee8a4a03c115032ee2f3db102e5781bc9c9a`, runtime WebP SHA-256 `2a05493e16ebb82abe3801b332a9a87016e24fdb70a6b39612f2a848e2f8cc72`.
+
+- `nanhai-giant-mech-animations-v3.webp` — original 4-column × 4-row transparent RGBA sprite atlas generated with built-in OpenAI image generation on 2026-12-25, using only the project-owned v2 mech atlas as a reference. It preserves 1254×1254 dimensions, pose row order, facing columns, and transparent padding while increasing armor edge definition and material contrast. Runtime WebP encoded at quality 92 with alpha quality 100: generated PNG SHA-256 `55ebaeb3b4512b2484ae41cd0665abc2e105745b0ec8acb3463b8996e2a48934`, runtime WebP SHA-256 `151e08d223b1429652e879d5ad6cd987cc83daf04c4ec2642144f9e222fc9b27`. Red fringe remains in the source render and is cleaned by the runtime chroma mask; actual game-scale appearance is pending unified visual validation.
+
+## Nuclear-era aircraft carrier
+
+- `nanhai-aircraft-carrier-v1.webp` — original 887×1774 transparent top-down aircraft-carrier sprite generated with built-in OpenAI image generation on 2026-12-24; no external image input. The art shows a long flight deck, runway markings, deck aircraft and side island superstructure. Preserved dimensions and encoded at WebP quality 92: generated PNG SHA-256 `b6271cb7b8afc4ffa69c7d58e7001cc8db38c8483199901914c706a9fe12bad9`, runtime WebP SHA-256 `e5a40054dc4e5ad131221c376a6c319e679e624e8acbe36f4ae7671dc6c65e08`.
