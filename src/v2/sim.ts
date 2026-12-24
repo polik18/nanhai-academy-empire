@@ -163,7 +163,9 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
 const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship', 'carrier']
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['aa-vehicle'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,carrier:390,
+  // Keep turn arcs proportional to each hull. The previous 195–390 world
+  // units made small boats need several seconds to reverse near a shore.
+  transport:112,gunboat:82,fastboat:70,warship:168,destroyer:184,armoredship:205,carrier:245,
   aircraft:180,interceptor:180,bomber:210,b2:200
 }
 export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, carrier:58, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
