@@ -1928,7 +1928,7 @@ export class RTSGame {
     const nuclearGoalBuilding=(type==='nuclear-plant'&&this.hasTech(team,'nuclear-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='nuclear-plant'&&building.progress>=1))||(type==='mech-yard'&&this.hasTech(team,'giant-mech-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='mech-yard'&&building.progress>=1))
     const nuclearResourceBuilding=!!nuclearGoal&&((type==='quarry'&&this.wallets[team].stone<nuclearGoal.stone)||(type==='mine'&&this.wallets[team].metal<nuclearGoal.metal)||(type==='windfarm'&&this.wallets[team].fuel<nuclearGoal.fuel))
     const populationHousing=type==='house'
-    reserve.wood+=this.aiNavalWoodReserve(team,type==='dock'||type==='outpost'||populationHousing)
+    reserve.wood+=type==='outpost'?0:this.aiNavalWoodReserve(team,type==='dock'||populationHousing)
     // The forge is a prerequisite for nuclear engineering. Do not reserve its
     // metal cost and leave the AI unable to unlock the market when natural
     // metal nodes have run dry.
