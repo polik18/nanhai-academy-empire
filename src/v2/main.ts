@@ -101,7 +101,7 @@ renderer.onLazyArtLoaded=url=>{
   lazyArtFailures.delete(url);failedArtUrls=failedArtUrls.filter(failed=>failed!==url)
   if(!lazyArtFailures.size&&failedArtStage==='lazy'&&!failedArtUrls.length){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artLoading.classList.add('hidden')}
 }
-async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battlefield'|'deferred'|'background',existingImages?:ReadonlyMap<string,HTMLImageElement>,progressRange:{start:number;end:number}={start:0,end:100}){
+async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battlefield'|'deferred'|'background',existingImages?:ReadonlyMap<string,HTMLImageElement>,progressRange:{start:number;end:number}={start:0,end:100},requestPriority:'high'|'low'=stage==='background'||stage==='deferred'?'low':'high'){
   const progressTitle=stage==='menu'?'載入首頁必要圖片':stage==='priority'?'載入本局勢力與首幀戰場素材':stage==='background'?'背景補齊其他戰場素材':stage==='deferred'?'載入後續時代與專用素材':'載入戰場核心素材'
   if(stage!=='background'&&stage!=='deferred'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgressLabel!.value=`${progressTitle} · 0 / ${urls.length}`;bootStatus!.textContent='目前先處理立即會出現在畫面上的素材；其他圖像會在戰場開放後背景載入。'}
   if(stage!=='deferred'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在集結…':stage==='priority'?'載入本局陣營與首屏海空素材…':'正在載入戰場地形與共用圖像…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在召集指揮官':stage==='priority'?'正在整備開局素材與戰場':'正在整備戰場';artProgress.value=0;artProgressLabel.value='0%'}
@@ -110,7 +110,7 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
     const image=existingImages?.get(url)??new Image()
     // Keep browser request scheduling aligned with the loading stages: menu
     // and first-frame art must not compete equally with optional background art.
-    image.fetchPriority=stage==='background'||stage==='deferred'?'low':'high'
+    image.fetchPriority=requestPriority
     return image
   },(completed,total)=>{
     if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start));artProgress.value=percent;artProgressLabel.value=`${completed}/${total} · ${Math.floor(percent)}%`;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${completed} / ${total} · ${Math.floor(percent)}%`}}
@@ -180,7 +180,7 @@ async function prepareGameArt(retry=false){
     if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:0,end:30}))return
     const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages()
     const earlySeaAirStart=includeNuclear?30:0,earlySeaAirEnd=includeNuclear?45:15
-    if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd}))return
+    if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high'))return
     const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages()
     const unitProgressStart=earlySeaAirEnd,unitProgressEnd=includeNuclear?70:60
     if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd}))return
@@ -188,16 +188,16 @@ async function prepareGameArt(retry=false){
     const worldProgressStart=unitProgressEnd
     if(!await loadGameArt([...new Set([...CORE_GAME_ART_URLS,...backgroundWorldImages.keys()])],'background',backgroundWorldImages,{start:worldProgressStart,end:100}))return
   })()}
-  const requestIdle=(window as Window&{requestIdleCallback?:(callback:()=>void,options?:{timeout:number})=>number}).requestIdleCallback
-  if(typeof requestIdle==='function')requestIdle.call(window,startBackgroundArt,{timeout:350})
-  else globalThis.setTimeout(startBackgroundArt,120)
+  // Start requesting first-match art as soon as the opening batch is ready.
+  // The request is asynchronous and does not block the already-open menu.
+  startBackgroundArt()
   renderer.loadDeferredArt(retry,false)
   return true
 }
 async function ensureNuclearArtLoaded(retry=false,progressRange?:{start:number;end:number}){
   if(!nuclearEraEnabled)return true
   if(nuclearArtPreload&&!retry)return nuclearArtPreload
-  const pending=loadGameArt(NUCLEAR_GAME_ART_URLS,'background',renderer.prepareNuclearArtImages(retry),progressRange).then(ready=>{
+  const pending=loadGameArt(NUCLEAR_GAME_ART_URLS,'background',renderer.prepareNuclearArtImages(retry),progressRange,'high').then(ready=>{
     if(ready)renderer.prepareGiantMechArtForRendering()
     else nuclearArtPreload=null
     return ready

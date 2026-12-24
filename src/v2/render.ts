@@ -215,6 +215,7 @@ export class Renderer {
     if(includeNuclear)this.loadNuclearArt(retry)
   }
   loadNuclearArt(retry=false){
+    for(const image of [this.buildingAtlases[4],this.mechYardImage,this.nuclearPlantImage,this.giantMechImage,this.giantMechWalkImage,this.b2Image])image.fetchPriority='high'
     this.startImage(this.buildingAtlases[4],new URL('../assets/nanhai-building-atlas-nuclear-v1.webp',import.meta.url).href,retry)
     this.startImage(this.mechYardImage,new URL(`../assets/${DEDICATED_BUILDING_ART['mech-yard']}`,import.meta.url).href,retry)
     this.startImage(this.nuclearPlantImage,new URL(`../assets/${DEDICATED_BUILDING_ART['nuclear-plant']}`,import.meta.url).href,retry)
