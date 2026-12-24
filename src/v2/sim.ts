@@ -1320,6 +1320,9 @@ export class RTSGame {
       }
       return true
     }
+    const shipProbeDistance=turnRadius+this.collisionRadius(u)+24,shipProbeHeading=u.heading??Math.atan2(p.y-u.y,p.x-u.x)
+    const shipProbe={x:start.x+Math.cos(shipProbeHeading)*shipProbeDistance,y:start.y+Math.sin(shipProbeHeading)*shipProbeDistance}
+    const seaObstacleAhead=stat.domain==='sea'&&(!validTerrain(shipProbe)||blockedByBuilding(shipProbe)||blockedByFallout(shipProbe))
     let route=this.movementRoutes.get(u.id)
     if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);route=undefined}
     else if(route)route.goal={...p}
@@ -1366,7 +1369,7 @@ export class RTSGame {
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
     if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
-    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next)))){
+    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next))||seaObstacleAhead)){
       const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
       const cellPoint=(id:number):Point=>({x:WORLD.width/2+((id%columns)-centerColumn)*grid,y:Math.floor(id/columns)*grid+grid/2})
       const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.round((point.x-WORLD.width/2)/grid+centerColumn)))
