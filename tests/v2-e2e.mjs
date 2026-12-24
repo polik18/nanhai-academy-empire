@@ -711,10 +711,10 @@ try {
   await visualPage.locator('#top-hud').waitFor({state:'visible'})
   const visualIds=await visualPage.evaluate(()=>window.__gameDebug?.prepareSeaAirHeadingScenario())
   assert.ok(visualIds,'visual scenario should create a moving ship, aircraft and giant mech')
-  await visualPage.waitForTimeout(1500)
+  const spriteTraceKey={transport:'sea-early-0',gunboat:'sea-early-1',fastboat:'sea-early-2',warship:'sea-air-3',destroyer:'sea-air-4',armoredship:'sea-air-5',aircraft:'sea-air-6',interceptor:'sea-air-7',bomber:'sea-air-8'}
+  await visualPage.waitForFunction(keys=>keys.every(key=>(window.__headingTrace[key]??[]).length>12),Object.values(spriteTraceKey),{timeout:10_000})
   const visualTrace=await visualPage.evaluate(()=>window.__headingTrace)
   const cellTypes={5:'transport',6:'gunboat',7:'fastboat',8:'warship',9:'destroyer',10:'armoredship',11:'aircraft',12:'interceptor',13:'bomber'}
-  const spriteTraceKey={transport:'sea-early-0',gunboat:'sea-early-1',fastboat:'sea-early-2',warship:'sea-air-3',destroyer:'sea-air-4',armoredship:'sea-air-5',aircraft:'sea-air-6',interceptor:'sea-air-7',bomber:'sea-air-8'}
   const cellForType=Object.fromEntries(Object.entries(cellTypes).map(([cell,type])=>[type,cell]))
   for(let cell=5;cell<=13;cell++){
     const type=cellTypes[cell],samples=visualTrace[spriteTraceKey[type]]??[]
