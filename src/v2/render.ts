@@ -11,6 +11,10 @@ function giantAttackDisplacement(progress:number,radius:number){
   const settle=clamp((progress-.52)/.48,0,1),smooth=settle*settle*(3-2*settle)
   return radius*.34*(1-smooth)
 }
+export function giantMechFacingColumn(heading:number,walking=false){
+  const normalized=(heading+Math.PI*2)%(Math.PI*2)
+  return walking?Math.round(normalized/(Math.PI/2))%4:Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
+}
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 const FACTION_LIVERY:Record<Faction,{base:string;accent:string;light:string}>={jianguo:{base:'#176f9f',accent:'#f1d38b',light:'#65c5ed'},guoyu:{base:'#58316f',accent:'#f6e9c7',light:'#d4a7df'},shiyou:{base:'#267b75',accent:'#f2a878',light:'#f6df9b'}}
 const ERA_GROUND_STYLES=[
@@ -694,7 +698,7 @@ export class Renderer {
       if(!this.giantMechCleanImage||walking&&!this.giantMechWalkCleanImage)this.prepareGiantMechArtForRendering()
       const image=walking?(this.giantMechWalkCleanImage??walkImage):(this.giantMechCleanImage??baseSource),imageWidth=image instanceof HTMLCanvasElement?image.width:image.naturalWidth,imageHeight=image instanceof HTMLCanvasElement?image.height:image.naturalHeight
       const c=this.ctx,width=r*4,cellWidth=imageWidth/4,cellHeight=imageHeight/4,height=width*cellHeight/cellWidth
-      const normalized=(heading+Math.PI*2)%(Math.PI*2),column=walking?Math.round(normalized/(Math.PI/2))%4:Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
+      const column=giantMechFacingColumn(heading,walking)
       const row=walking?poseFrame%4:pose==='death'?3:pose==='hit'?2:pose==='attack'?1:0
       const sourceX=Math.floor(column*imageWidth/4),sourceY=Math.floor(row*imageHeight/4),sourceRight=Math.floor((column+1)*imageWidth/4),sourceBottom=Math.floor((row+1)*imageHeight/4),sourceWidth=sourceRight-sourceX,sourceHeight=sourceBottom-sourceY
       c.save();c.fillStyle='#12262e7a';c.beginPath();c.ellipse(x,y+5,r*1.55,r*.52,0,0,Math.PI*2);c.fill()
