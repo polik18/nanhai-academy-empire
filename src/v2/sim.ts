@@ -138,7 +138,14 @@ function seaMovementPoint(mapId:MapId,point:Point,margin=45):Point {
   const safelyNavigable=!isLandAt(mapId,point.x,point.y)&&coastDistance(mapId,point.x,point.y)>=margin
   return safelyNavigable?point:coastalPoint(mapId,point,'sea',margin)
 }
-function navalApproachMargin(type:UnitType){return Math.max(type==='carrier'?83:60,(NAVAL_HULL_HALF_LENGTH[type]??28)+9)}
+function navalApproachMargin(type:UnitType){
+  // Commands have no final ship heading, so leave enough shore clearance for
+  // the hull's worst-case projection (bow-first toward the coast). Otherwise
+  // a carrier can be given a destination that center-point routing accepts
+  // but the heading-aware movement guard can never enter.
+  const beam=type==='carrier'?38:15
+  return Math.max(type==='carrier'?83:60,(NAVAL_HULL_HALF_LENGTH[type]??28)+beam+7)
+}
 function groundPoint(mapId:MapId,point:Point,margin=40):Point {
   const x=clamp(point.x,25,WORLD.width-25)
   if(MAPS[mapId].islands.length){
