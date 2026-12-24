@@ -1,12 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
 import { ACTIVE_GAME_ART_ASSETS, CORE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
 
 const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
+
+test('遊戲不使用 SVG 圖片資產或內嵌 SVG 標誌',()=>{
+  const rasterDirs=[assetRoot,fileURLToPath(new URL('../public/',import.meta.url))]
+  const svgFiles=[]
+  const collectSvgFiles=folder=>{
+    for(const entry of readdirSync(folder,{withFileTypes:true})){
+      const path=join(folder,entry.name)
+      if(entry.isDirectory())collectSvgFiles(path)
+      else if(entry.isFile()&&/\.svg$/i.test(entry.name))svgFiles.push(path)
+    }
+  }
+  rasterDirs.forEach(collectSvgFiles)
+  assert.deepEqual(svgFiles,[],'game artwork and public visual assets must use reviewed raster formats')
+  const gameShell=readFileSync(new URL('../src/v2/main.ts',import.meta.url),'utf8')
+  assert.doesNotMatch(gameShell,/<svg\b/i,'game UI must not add inline SVG artwork')
+})
 
 test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
   const unitArt = new Set([...Object.keys(UNIT_ATLAS_CELLS), ...Object.keys(DEDICATED_UNIT_ART), ...Object.keys(COMMON_DEDICATED_UNIT_ART)])
