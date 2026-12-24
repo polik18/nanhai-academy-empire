@@ -507,7 +507,11 @@ export class RTSGame {
       const baseAngle=-.38,angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.72
       return ['wood',island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,1100] as [Resource,number,number,number]
     })
-    const mapResources=this.mapId==='isles'?[...islesResources,...islesWoodReserves]:[]
+    const islesWoodSupplies:Array<[Resource,number,number,number]>=BASE_MAPS.isles.islands.map((island,index)=>{
+      const baseAngle=-.38,angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.42
+      return ['wood',island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,1200] as [Resource,number,number,number]
+    })
+    const mapResources=this.mapId==='isles'?[...islesResources,...islesWoodReserves,...islesWoodSupplies]:[]
     for (let i=0;i<mapResources.length;i++) {
       const [type,baseX,baseY,amount] = mapResources[i]
       const x = baseX * MAP_SCALE, y = (this.mapId === 'lowland' ? 105 + baseY * .82 : baseY) * MAP_SCALE
@@ -1320,7 +1324,22 @@ export class RTSGame {
     if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);route=undefined}
     else if(route)route.goal={...p}
     const routeCaptureRadius=stat.domain==='sea'?Math.max(24,Math.min(56,turnRadius*.16)):18
-    if(route&&D(u,route.waypoints[route.index])<routeCaptureRadius){route.index++;if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);route=undefined}}
+    if(route){
+      while(route.index<route.waypoints.length&&D(u,route.waypoints[route.index])<routeCaptureRadius)route.index++
+      if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);route=undefined}
+      else if(stat.domain==='sea'){
+        // Ships need room to turn. Advance along a safe, clear lookahead segment
+        // instead of orbiting a tight A* corner waypoint they can no longer hit.
+        const lookaheadDistance=Math.max(routeCaptureRadius*2,Math.min(turnRadius*1.35,420))
+        let lookaheadIndex=route.index
+        const lastCandidate=Math.min(route.waypoints.length-1,route.index+24)
+        for(let candidate=lastCandidate;candidate>route.index;candidate--){
+          if(D(u,route.waypoints[candidate])>lookaheadDistance)continue
+          if(clearDirectSegment(start,route.waypoints[candidate])){lookaheadIndex=candidate;break}
+        }
+        route.index=lookaheadIndex
+      }
+    }
     let movementTarget=route?.waypoints[route.index]??p
     let d=D(u,movementTarget), desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x), angle=desiredAngle
     const steered=stat.domain==='sea'||stat.domain==='air'
@@ -1839,7 +1858,7 @@ export class RTSGame {
     if(this.aiEnabled){const cadence=this.aiDifficulty==='easy'?10:this.aiDifficulty==='hard'?2:4;this.aiClock+=dt;if(this.aiClock>=cadence){this.aiClock=0;const aiTurnIndex=Math.round(this.time/cadence);const teams=aiTurnIndex%2===0?[...this.aiTeams].reverse():this.aiTeams;for(const team of teams)this.aiTurn(team)}}
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
-  private aiNuclearDevelopmentPending(team:Team){return this.nuclearEraEnabled&&(this.era[team]<4||!this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.aiNuclearGoalCost(team)!==null)}
+  private aiNuclearDevelopmentPending(team:Team){return this.nuclearEraEnabled&&(this.era[team]<4||!this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.aiNuclearGoalReserve(team)!==null)}
   private aiShouldAssault(team:Team){
     const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840
     // Mainland nuclear matches ended within about 25 seconds of the old five-minute extension.
@@ -1877,24 +1896,38 @@ export class RTSGame {
     if(this.buildings.some(building=>building.team===team&&building.type==='outpost'&&building.hp>0&&landRegionAt(this.mapId,building.x,building.y)!==homeRegion))return false
     return MAPS[this.mapId].islands.some((_,region)=>region!==homeRegion&&this.nodes.some(node=>landRegionAt(this.mapId,node.x,node.y)===region&&(node.amount>0||this.isNaturalRegrowthNode(node))&&!this.inFallout(node))&&!this.buildings.some(building=>building.type==='hq'&&!this.isAlly(team,building.team)&&landRegionAt(this.mapId,building.x,building.y)===region))
   }
-  private aiNuclearGoalCost(team:Team,includeFleetReserve=false):Wallet|null{
+  private aiNuclearGoalReserve(team:Team,includeFleetReserve=false):Wallet|null{
     if(!this.nuclearEraEnabled||this.era[team]<4)return null
     const researching=this.researchQueue[team]?.tech
     const hasOrResearching=(tech:TechId)=>this.hasTech(team,tech)||researching===tech
     const hasPlant=this.buildings.some(building=>building.team===team&&building.type==='nuclear-plant'&&building.hp>0)
     const hasMechYard=this.buildings.some(building=>building.team===team&&building.type==='mech-yard'&&building.hp>0)
+    const hasAirfield=this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.hp>0&&building.progress>=1)
     const b2Count=this.units.filter(unit=>unit.team===team&&unit.type==='b2').length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type==='b2').length,0)
-    if(!hasOrResearching('nuclear-engineering'))return TECHNOLOGIES['nuclear-engineering'].cost
-    if(!hasPlant)return BUILDING['nuclear-plant'].cost
-    if(!hasOrResearching('giant-mech-engineering'))return TECHNOLOGIES['giant-mech-engineering'].cost
-    if(!hasMechYard)return BUILDING['mech-yard'].cost
-    const mechCount=this.units.filter(unit=>unit.team===team&&unit.type==='giant-mech').length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type==='giant-mech').length,0)
-    if(mechCount<1)return UNIT['giant-mech'].cost
-    if(!hasOrResearching('strategic-nuclear-weapons'))return TECHNOLOGIES['strategic-nuclear-weapons'].cost
-    const loadedB2=this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.buildings.some(building=>building.team===team&&building.queue.some(item=>item.type==='b2'&&item.nuclearBombLoaded===true))
-    if(this.nuclearWarheads[team]<1&&!this.nuclearBombQueue[team]&&!loadedB2)return NUCLEAR_BOMB_COST
-    if(!this.units.some(unit=>unit.team===team&&unit.type==='b2'))return b2Count<1?UNIT.b2.cost:null
-    return includeFleetReserve&&this.nuclearWarheads[team]>0&&b2Count<AI_NUCLEAR_B2_FLEET_TARGET?UNIT.b2.cost:null
+    const reserve:Wallet=empty()
+    let hasGoal=false
+    const addGoal=(cost:Wallet)=>{hasGoal=true;for(const resource of Object.keys(cost) as Resource[])reserve[resource]+=cost[resource]}
+    if(!hasOrResearching('nuclear-engineering'))addGoal(TECHNOLOGIES['nuclear-engineering'].cost)
+    else if(!hasPlant)addGoal(BUILDING['nuclear-plant'].cost)
+    else{
+      const hasNuclearWeapons=hasOrResearching('strategic-nuclear-weapons')
+      const hasGiantMechEngineering=hasOrResearching('giant-mech-engineering')
+      if(!hasNuclearWeapons)addGoal(TECHNOLOGIES['strategic-nuclear-weapons'].cost)
+      if(!hasGiantMechEngineering)addGoal(TECHNOLOGIES['giant-mech-engineering'].cost)
+      if(hasNuclearWeapons&&hasAirfield){
+        const loadedB2=this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.buildings.some(building=>building.team===team&&building.queue.some(item=>item.type==='b2'&&item.nuclearBombLoaded===true))
+        if(this.nuclearWarheads[team]<1&&!this.nuclearBombQueue[team]&&!loadedB2)addGoal(NUCLEAR_BOMB_COST)
+        else if(this.nuclearWarheads[team]>0&&b2Count<(includeFleetReserve?AI_NUCLEAR_B2_FLEET_TARGET:1))addGoal(UNIT.b2.cost)
+      }
+      if(hasGiantMechEngineering){
+        if(!hasMechYard)addGoal(BUILDING['mech-yard'].cost)
+        else{
+          const mechCount=this.units.filter(unit=>unit.team===team&&unit.type==='giant-mech').length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type==='giant-mech').length,0)
+          if(mechCount<1)addGoal(UNIT['giant-mech'].cost)
+        }
+      }
+    }
+    return hasGoal?reserve:null
   }
   private aiNeedsArmyTransport(team:Team){
     if(!this.aiShouldLandOnIsles(team)||this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport))return false
@@ -1927,7 +1960,7 @@ export class RTSGame {
   private aiBuildingReserve(team:Team,type:BuildingType):Wallet{
     const reserve:Wallet=empty()
     const nextEra=this.era[team]+1
-    const nuclearGoal=this.aiNuclearGoalCost(team,true)
+    const nuclearGoal=this.aiNuclearGoalReserve(team,true)
     // The forge is a prerequisite for nuclear engineering. Do not reserve its
     // metal cost and leave the AI unable to unlock the market when natural
     // metal nodes have run dry.
@@ -2030,7 +2063,7 @@ export class RTSGame {
     })
     for(const type of unfinishedTypes){const building=this.buildings.find(item=>item.team===team&&item.type===type&&item.hp>0&&item.progress<1);if(building)this.aiMaintainBuilding(team,type,building)}
     const workers=this.units.filter(u=>u.team===team&&u.type==='worker'&&u.hp>0&&!u.buildingId&&!u.healer&&u.embarkedOn===null&&u.boardTargetId===null&&u.shelteredIn===undefined)
-    const nuclearGoal=this.aiNuclearGoalCost(team,true)
+    const nuclearGoal=this.aiNuclearGoalReserve(team,true)
     const eraAdvanceGoal=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360?ERA_COST[4]:null
     const developmentGoal=nuclearGoal??eraAdvanceGoal
     const islandFootholdGoal=this.aiNeedsIslandFoothold(team)?BUILDING.outpost.cost:empty()
@@ -2082,7 +2115,7 @@ export class RTSGame {
       const node=candidates.sort((a,b)=>spreadCost(a)-spreadCost(b)||a.id-b.id)[0];if(node){u.harvestId=node.id;plannedHarvesters.set(node.id,(plannedHarvesters.get(node.id)??0)+1)}
     }
     this.aiExpandIsland(team,workers,workerResourceTargets)
-    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false,priorityFuelProduction=false,restoreInterceptorDefense=false)=>{
+    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false,priorityFuelProduction=false,restoreInterceptorDefense=false,spendNuclearGoal=false)=>{
       if(!this.canAfford(team,spend))return false
       const purchasingUnit=Object.entries(UNIT).find(([,spec])=>spec.cost===spend)?.[0] as UnitType|undefined
       const populationCost=purchasingUnit?UNIT[purchasingUnit].pop:0
@@ -2096,8 +2129,11 @@ export class RTSGame {
       if(!priorityTransport&&!priorityNuclear&&this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield'))for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
       if(!priorityTransport&&this.aiNeedsArmyTransport(team))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
       if(this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])reserve[resource]+=BUILDING.outpost.cost[resource]
-      const nuclearGoal=this.aiNuclearGoalCost(team,true)
-      if(!priorityNuclear&&!restoreInterceptorDefense&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[])if(!(priorityFuelProduction&&resource==='fuel'))reserve[resource]+=nuclearGoal[resource]
+      const nuclearGoal=this.aiNuclearGoalReserve(team,true)
+      if(!priorityNuclear&&!restoreInterceptorDefense&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[]){
+        const retainedGoalReserve=spendNuclearGoal?Math.max(0,nuclearGoal[resource]-spend[resource]):nuclearGoal[resource]
+        if(!(priorityFuelProduction&&resource==='fuel'))reserve[resource]+=retainedGoalReserve
+      }
       reserve.wood+=this.aiNavalWoodReserve(team,false,purchasingUnit)
       if(nextEra>3&&!priorityTransport&&!priorityNuclear&&!priorityAirforce){
         for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
@@ -2108,12 +2144,13 @@ export class RTSGame {
       }
       return (Object.keys(spend) as Resource[]).every(resource=>spend[resource]===0||this.wallets[team][resource]-spend[resource]>=reserve[resource])
     }
+    const canSpendReservedNuclearGoal=(spend:Wallet)=>canSpendWithoutBlockingEra(spend,false,false,true,false,false,false,true)
     if(this.nuclearEraEnabled&&this.era[team]>=4&&this.hasTech(team,'strategic-nuclear-weapons')){
       const airfield=this.buildings.filter(building=>building.team===team&&building.type==='airfield'&&building.progress>=1).sort((a,b)=>a.queue.length-b.queue.length||a.id-b.id)[0]
       const b2Count=this.units.filter(unit=>unit.team===team&&unit.type==='b2').length+this.buildings.filter(building=>building.team===team).reduce((count,building)=>count+building.queue.filter(item=>item.type==='b2').length,0)
       const mechQueued=this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='giant-mech'))
       const mechStillNeeded=this.hasTech(team,'giant-mech-engineering')&&!this.units.some(unit=>unit.team===team&&unit.type==='giant-mech')&&!mechQueued
-      if(airfield&&this.nuclearWarheads[team]>0&&b2Count<AI_NUCLEAR_B2_FLEET_TARGET&&(!mechStillNeeded||canSpendWithoutBlockingEra(UNIT.b2.cost,false,false,true)))this.train('b2',team,airfield.id)
+      if(airfield&&this.nuclearWarheads[team]>0&&b2Count<AI_NUCLEAR_B2_FLEET_TARGET&&(!mechStillNeeded||canSpendReservedNuclearGoal(UNIT.b2.cost)))this.train('b2',team,airfield.id)
     }
     if(this.era[team]>=3&&this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.progress>=1)){
       for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
@@ -2134,7 +2171,7 @@ export class RTSGame {
     let bootstrapTrade:TechId[]=[]
     let bootstrapRenewables:TechId[]=[]
     if(this.nuclearEraEnabled&&this.era[team]>=4){
-      nuclearPriority=['nuclear-engineering','giant-mech-engineering','strategic-nuclear-weapons']
+      nuclearPriority=['nuclear-engineering','strategic-nuclear-weapons','giant-mech-engineering']
       bootstrapTrade=nuclearGoal&&this.wallets[team].metal<nuclearGoal.metal&&!this.hasTech(team,'trade')?['trade']:[]
     }
     bootstrapRenewables=this.nuclearEraEnabled&&this.era[team]>=3&&developmentGoal&&this.wallets[team].fuel<developmentGoal.fuel&&!this.hasTech(team,'renewables')?['renewables']:[]
@@ -2156,7 +2193,7 @@ export class RTSGame {
     const direction=hq.x<WORLD.width/2?1:-1
     // Restore nuclear metal income before optional buildings and army
     // production can occupy the remaining workers in a resource-starved game.
-    const nuclearMetalGoal=this.nuclearEraEnabled&&this.era[team]>=4?this.aiNuclearGoalCost(team,true):null
+    const nuclearMetalGoal=this.nuclearEraEnabled&&this.era[team]>=4?this.aiNuclearGoalReserve(team,true):null
     if(nuclearMetalGoal&&this.wallets[team].metal<nuclearMetalGoal.metal){
       const target=Math.max(300,nuclearMetalGoal.metal-BUILDING.mine.cost.metal)
       const owned=this.buildings.filter(building=>building.team===team&&building.type==='mine').length
@@ -2220,7 +2257,7 @@ export class RTSGame {
     if(this.hasTech(team,'trade')||this.mapId==='isles'){
       const marketUnlocked=this.hasTech(team,'trade')
       const nuclearEconomy=this.nuclearEraEnabled&&this.era[team]>=4
-      const nuclearGoal=nuclearEconomy?this.aiNuclearGoalCost(team,true):null
+      const nuclearGoal=nuclearEconomy?this.aiNuclearGoalReserve(team,true):null
       const eraAdvanceGoal=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360?ERA_COST[4]:null
       const developmentGoal=nuclearGoal??eraAdvanceGoal
       const metalReserve=developmentGoal?.metal??80

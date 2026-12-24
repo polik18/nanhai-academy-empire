@@ -279,6 +279,10 @@ test('海空單位繞障或改向時每 tick 的轉舵角受限，不會瞬間�
       assert.ok(turn<=item.turnRate*.05+1e-9,`${item.type}: turn ${turn} exceeds the per-tick limit`)
       previousHeading=unit.heading
     }
+    if(item.domain==='sea'){
+      for(let tick=0;tick<1200&&Math.hypot(unit.x-target.x,unit.y-target.y)>80;tick++)game.update(.05)
+      assert.ok(Math.hypot(unit.x-target.x,unit.y-target.y)<80,'a ship should finish the obstacle route instead of circling a missed A* waypoint')
+    }
   }
 })
 
@@ -1206,6 +1210,20 @@ test('三地圖、三勢力與三種難度的 AI 都會製造核彈並訓練裝�
   }
 })
 
+test('核能 AI 同時保留 B-2 與巨神兵支線的下一階段資源',()=>{
+  const game=new RTSGame('jianguo','jianguo',true,2,[1],[0,1],'strait','standard',true)
+  game.era[1]=4
+  game.technologies[1]=['nuclear-engineering','strategic-nuclear-weapons','giant-mech-engineering']
+  const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
+  game.spawnBuilding(1,'nuclear-plant',hq.x-260,hq.y-180,true)
+  game.spawnBuilding(1,'airfield',hq.x-190,hq.y+190,true)
+  game.nuclearWarheads[1]=1
+  const combined=(mechGoal)=>Object.fromEntries(Object.keys(UNIT.b2.cost).map(resource=>[resource,UNIT.b2.cost[resource]+mechGoal[resource]]))
+  assert.deepEqual(game.aiNuclearGoalReserve(1,true),combined(BUILDING['mech-yard'].cost),'B-2 funding and the mech-yard goal should be reserved together')
+  game.spawnBuilding(1,'mech-yard',hq.x+260,hq.y-180,true)
+  assert.deepEqual(game.aiNuclearGoalReserve(1,true),combined(UNIT['giant-mech'].cost),'B-2 funding and the first giant-mech goal should be reserved together')
+})
+
 test('三張地圖的自然 AI 長局都能完成核能鏈並在防空損失後實際補回截擊機',()=>{
   for(const mapId of ['strait','lowland','isles']){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],mapId,'standard',true)
@@ -1779,8 +1797,13 @@ test('群島地圖的 AI 會把陸軍建築部署在島上並把港口放到岸�
 test('群島的每座島都有完整資源，農田可再生食物且拆除後停止生產', () => {
   const g=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles')
   for(let region=0;region<4;region++){
-    const types=new Set(g.nodes.filter(node=>landRegionAt('isles',node.x,node.y)===region).map(node=>node.type))
+    const localNodes=g.nodes.filter(node=>landRegionAt('isles',node.x,node.y)===region)
+    const types=new Set(localNodes.map(node=>node.type))
     for(const type of ['food','wood','stone','metal','fuel'])assert.ok(types.has(type),`島 ${region} 缺少${type}`)
+    const woodNodes=localNodes.filter(node=>node.type==='wood')
+    assert.equal(woodNodes.length,3,`島 ${region} 應有三個分散木材點，降低同島爭採造成的造船斷供`)
+    assert.equal(woodNodes.reduce((sum,node)=>sum+node.maxAmount,0),3900,`島 ${region} 木材容量應包含第三個補給點`)
+    assert.ok(woodNodes.every(node=>node.regrowthRate===34),`島 ${region} 三個木材點都應持續自然回補`)
   }
   const naturalNodes=[...g.nodes]
   for(const node of naturalNodes)node.amount=0
