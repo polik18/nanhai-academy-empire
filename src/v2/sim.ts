@@ -1367,7 +1367,13 @@ export class RTSGame {
     }
     let step=stepToward(movementTarget,movementTarget===p?gap:4,angle)
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
-    if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
+    let blockedRouteByBuilding=false
+    if(route&&blockedByBuilding(next)){
+      // Keep the A* route and turn safely in place until the nose clears the
+      // obstacle. Replanning every blocked frame resets the first waypoint
+      // forever and traps ships beside the building.
+      blockedRouteByBuilding=true;step=0;next={...start}
+    }else if(route&&blockedByFallout(next)){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
     if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next))||seaObstacleAhead)){
       const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
@@ -1475,6 +1481,7 @@ export class RTSGame {
     if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=Math.atan2(u.y-start.y,u.x-start.x)
+    else if(blockedRouteByBuilding)u.heading=angle
     return D(u,p)<=arrivalGap+.05
   }
   private landSite(point:Point,clearance:number):Point {
