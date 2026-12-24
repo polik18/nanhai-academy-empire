@@ -83,6 +83,7 @@ const artLoading=document.createElement('div');artLoading.id='art-loading';artLo
 const bootProgress=bootLoading?.querySelector('progress') as HTMLProgressElement|null
 const bootProgressLabel=bootLoading?.querySelector('output') as HTMLOutputElement|null
 const bootStatus=bootLoading?.querySelector('small') as HTMLElement|null
+const bootRetryButton=bootLoading?.querySelector<HTMLButtonElement>('#boot-retry')
 let artLoaded=false,failedArtUrls:string[]=[],failedArtStage:'menu'|'priority'|'battlefield'|'deferred'|'background'|'lazy'='battlefield',artPreload:Promise<boolean>,immediateFactionArtLoad:Promise<boolean>|null=null
 const loadedImmediateFactionArtUrls=new Set<string>()
 const lazyArtFailures=new Set<string>()
@@ -122,6 +123,7 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
     if(stage!=='deferred'&&stage!=='background')artLoaded=false
     artProgress.value=99;artProgressLabel.value=stage==='deferred'?'部分後期素材未載入':'補給中斷'
     artStatus.textContent=stage==='deferred'?`${stageFailures.length} 項後期時代或專用單位圖像尚未到位；可繼續遊戲並重試載入。`:stage==='background'?`${stageFailures.length} 項背景圖像尚未到位；可繼續遊戲並重試載入。`:`${stageFailures.length} 項${stage==='priority'?'開局部隊或戰場':stage==='menu'?'選單':'戰場'}素材尚未到位。請確認網路暢通，再按「重新整備」繼續集結。`
+    if(stage==='menu'||stage==='priority'){bootProgressLabel!.value=`${progressTitle}中斷`;bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false}
     console.warn('Battlefield artwork failed to load',failedArtUrls)
     artRetryButton.textContent=stage==='deferred'?'重試後期素材':'重新整備';artRetryButton.hidden=false
     artLoading.classList.remove('hidden')
@@ -130,6 +132,7 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
     return false
   }
   if(stage==='battlefield')artLoaded=true
+  if(stage==='menu'||stage==='priority')bootRetryButton!.hidden=true
   if(lazyArtFailures.size){
     failedArtStage='lazy';artProgress.value=99;artProgressLabel.value='部分素材未載入';artStatus.textContent=`${lazyArtFailures.size} 項已用素材尚未到位；可繼續遊戲並重試載入。`;artRetryButton.textContent='重試缺失素材';artRetryButton.hidden=false;artLoading.classList.add('art-background-error');artLoading.classList.remove('art-background-loading','hidden')
   }else if(stage==='background'&&progressRange.end<100){artProgress.value=progressRange.end;artProgressLabel.value=`${Math.floor(progressRange.end)}%`;artStatus.textContent='這批核心圖像已補齊，接著載入其他素材。'}else if(stage!=='deferred'){artProgress.value=100;artProgressLabel.value=stage==='menu'?'集結完畢':'戰備就緒';artLoading.classList.remove('art-background-loading');artLoading.classList.add('hidden')}else{artRetryButton.hidden=true;artLoading.classList.remove('art-background-error','art-background-loading');artLoading.classList.add('hidden')}
@@ -151,13 +154,12 @@ async function prepareGameArt(retry=false){
   const portraitImage=portraitImages[0]
   if(portraitImage)battlefieldImages.set(factionPortraitSheet,portraitImage)
   // Keep the selected factions and first-frame battlefield assets in one
-  // second progress batch, after the much smaller menu batch has opened.
+  // second progress batch, after the much smaller menu batch has decoded.
   const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
   const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS])]
-  // Open the home screen once its own images are decoded; a slow battlefield
-  // atlas should not keep the player behind the startup cover.
+  // Finish the smaller menu batch first while keeping the startup cover up;
+  // the opening battlefield batch follows in the same visible progress flow.
   if(!await loadGameArt(menuUrls,'menu',battlefieldImages))return false
-  bootLoading?.setAttribute('hidden','')
   artLoading.classList.add('art-background-loading')
   artLoading.classList.remove('hidden')
   if(!await loadGameArt(priorityUrls,'priority',battlefieldImages))return false
@@ -165,13 +167,13 @@ async function prepareGameArt(retry=false){
   // that the other two same-URL crops are present; do not decode it again.
   if(portraitImages.some(image=>!image.complete||image.naturalWidth===0)){
     artLoading.classList.remove('hidden')
-    failedArtStage='priority';failedArtUrls=[factionPortraitSheet];artProgressLabel.value='首頁肖像尚未就緒';artStatus.textContent='首頁勢力插畫尚未全部就緒；請重新整備。';artRetryButton.textContent='重新整備';artRetryButton.hidden=false;return false
+    failedArtStage='priority';failedArtUrls=[factionPortraitSheet];artProgressLabel.value='首頁肖像尚未就緒';artStatus.textContent='首頁勢力插畫尚未全部就緒；請重新整備。';artRetryButton.textContent='重新整備';artRetryButton.hidden=false;bootProgressLabel!.value='首頁肖像尚未就緒';bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false;return false
   }
   artLoading.dataset.menuReady='true'
   for(const url of openingFactionUrls)loadedImmediateFactionArtUrls.add(url)
   artLoaded=true
   artProgress.value=100;artProgressLabel.value='戰備就緒'
-  if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='開局素材就緒；其餘圖像改在背景載入。'}
+  if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='開局素材就緒；其餘圖像改在背景載入。';bootLoading.setAttribute('hidden','')}
   if(!lazyArtFailures.size)artLoading.classList.add('hidden')
   const startBackgroundArt=()=>{void (async()=>{
     // The first battlefield batch has already decoded every image needed for
@@ -223,7 +225,8 @@ async function ensureImmediateFactionArt(factions:readonly Faction[],includeAnti
     if(!ready)return false
   }
 }
-artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;artPreload=prepareGameArt(true);void artPreload.then(ready=>{if(ready&&pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}})}})
+artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;bootRetryButton!.hidden=true;bootLoading?.removeAttribute('hidden');artPreload=prepareGameArt(true);void artPreload.then(ready=>{if(ready&&pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}})}})
+bootRetryButton?.addEventListener('click',()=>artRetryButton.click())
 const audio=new GameAudio()
 let audioUnlockPromise:Promise<void>|null=null
 function unlockAudio(){if(!audioUnlockPromise)audioUnlockPromise=audio.unlock().then(()=>{const button=document.getElementById('sound');button?.setAttribute('data-audio-ready','true');button?.setAttribute('aria-pressed','true');button?.setAttribute('aria-label','背景音樂與遊戲音效已開啟');if(button){button.textContent='聲音開';button.title='背景音樂與遊戲音效已開啟'}audio.commandFeedback('rally');const introButton=document.getElementById('intro-sound');if(introButton){introButton.textContent='音樂與音效已啟用';introButton.setAttribute('aria-pressed','true')}document.removeEventListener('pointerdown',unlockAudioFromGesture,true);document.removeEventListener('keydown',unlockAudioFromGesture,true)}).catch(error=>{audioUnlockPromise=null;document.getElementById('sound')?.setAttribute('data-audio-ready','false');throw error});return audioUnlockPromise}
@@ -477,7 +480,6 @@ const factionPortraitSheet=new URL('../assets/nanhai-faction-portraits-v2.webp',
 for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className=`faction-choice ${id}`;b.dataset.faction=id;b.innerHTML=`<span class="faction-portrait" style="--faction:${f.color}"><img class="portrait-sheet ${id}" src="${factionPortraitSheet}" alt="${f.name}角色插畫" fetchpriority="high"></span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
 artPreload=prepareGameArt()
-void artPreload.then(()=>bootLoading?.setAttribute('hidden',''),()=>bootLoading?.setAttribute('hidden',''))
 function selectFaction(id:Faction){chosen=id;options.querySelectorAll<HTMLButtonElement>('button').forEach(v=>v.classList.toggle('active',v.dataset.faction===id));if(online&&!started){localReady=false;if(network.authoritative||network.role==='guest')network.send({type:'hello',faction:chosen,nickname:playerNickname()});else if(network.role==='host')broadcastPeerLobby();renderLobbyControls()}}
 Array.from(options.querySelectorAll<HTMLButtonElement>('button')).forEach(button=>button.addEventListener('click',()=>selectFaction(button.dataset.faction as Faction)))
 document.getElementById('match-size')!.addEventListener('change',e=>{matchSize=Number((e.target as HTMLSelectElement).value)})

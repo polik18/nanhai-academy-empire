@@ -12,6 +12,7 @@
       #boot-loading progress{width:min(320px,72vw);height:12px;accent-color:#e6c37f}
       #boot-loading output{color:#e7d2a4;font-size:12px;font-variant-numeric:tabular-nums}
       #boot-loading small{max-width:330px;padding:0 18px;color:#b7c5c1;font-size:12px;font-weight:500}
+      #boot-loading button{padding:9px 18px;border:1px solid #e6c37f;border-radius:8px;background:#263a3a;color:#f5dfae;font:700 14px system-ui,-apple-system,sans-serif}
     </style>
     <meta name="description" content="免費遊玩南海爭霸即時戰略遊戲：發展經濟、建造基地，集結陸海空軍，在海峽、大陸與群島戰場挑戰 AI，或建立房間與好友進行 FFA、2v2、4v4 多人對戰。" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -36,7 +37,7 @@
     </script>
   </head>
   <body>
-    <div id="boot-loading" role="status" aria-live="polite"><strong>南海爭霸 · 正在整備戰場</strong><progress max="100" value="0" aria-label="正在載入開局必需素材"></progress><output>準備載入開局素材</output><small>首頁、參戰勢力部隊與首幀戰場素材優先；其他時代與裝飾稍後載入。</small></div>
+    <div id="boot-loading" role="status" aria-live="polite"><strong>南海爭霸 · 正在整備戰場</strong><progress max="100" value="0" aria-label="正在載入開局必需素材"></progress><output>準備載入開局素材</output><small>首頁、參戰勢力部隊與首幀戰場素材優先；其他時代與裝飾稍後載入。</small><button id="boot-retry" type="button" hidden>重新整備</button></div>
     <div id="app"><noscript>南海爭霸是免費即時戰略遊戲。請啟用 JavaScript，開始發展經濟、建造基地並指揮陸海空軍。</noscript></div>
     <script type="module" src="/src/v2/main.ts"></script>
   </body>
