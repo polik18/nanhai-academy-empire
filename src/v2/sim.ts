@@ -2684,8 +2684,9 @@ export class RTSGame {
       const island=MAPS.isles.islands[region],toward=MAPS.isles.islands[towardRegion]
       let dx=(toward.x-island.x)/island.rx,dy=(toward.y-island.y)/island.ry,length=Math.hypot(dx,dy)
       if(!length){dx=1;dy=0;length=1}
-      const radius=domain==='land'?Math.max(.1,1-margin/Math.min(island.rx,island.ry)):1+margin/Math.min(island.rx,island.ry)
-      return{x:island.x+dx/length*island.rx*radius,y:island.y+dy/length*island.ry*radius}
+      const reach=domain==='land'?.5:2
+      const shoreApproach={x:island.x+dx/length*island.rx*reach,y:island.y+dy/length*island.ry*reach}
+      return coastalPoint(this.mapId,shoreApproach,domain,margin)
     }
     const radialSea=(region:number,point:Point,margin:number):Point=>{
       const island=MAPS.isles.islands[region]
@@ -2699,7 +2700,8 @@ export class RTSGame {
       }
       return center
     }
-    const sourceSea=facingCoast(sourceRegion,targetRegion,'sea',45),landing=facingCoast(targetRegion,sourceRegion,'land',80),targetSea=facingCoast(targetRegion,sourceRegion,'sea',45)
+    const transportMargin=navalApproachMargin('transport')
+    const sourceSea=facingCoast(sourceRegion,targetRegion,'sea',transportMargin),landing=facingCoast(targetRegion,sourceRegion,'land',80),targetSea=facingCoast(targetRegion,sourceRegion,'sea',transportMargin)
     const nearestIsland=(point:Point)=>MAPS.isles.islands.map((island,index)=>({index,distance:Math.abs(Math.hypot((point.x-island.x)/island.rx,(point.y-island.y)/island.ry)-1)})).sort((a,b)=>a.distance-b.distance)[0]?.index
     const cargo=this.units.filter(unit=>unit.embarkedOn===ship.id)
     if(cargo.length){
