@@ -84,7 +84,7 @@ const bootProgress=bootLoading?.querySelector('progress') as HTMLProgressElement
 const bootProgressLabel=bootLoading?.querySelector('output') as HTMLOutputElement|null
 const bootStatus=bootLoading?.querySelector('small') as HTMLElement|null
 const bootRetryButton=bootLoading?.querySelector<HTMLButtonElement>('#boot-retry')
-let artLoaded=false,failedArtUrls:string[]=[],failedArtStage:'menu'|'priority'|'battlefield'|'deferred'|'background'|'lazy'='battlefield',artPreload:Promise<boolean>,immediateFactionArtLoad:Promise<boolean>|null=null
+let artLoaded=false,failedArtUrls:string[]=[],failedArtStage:'menu'|'priority'|'battlefield'|'deferred'|'background'|'lazy'='battlefield',artPreload:Promise<boolean>=Promise.resolve(false),immediateFactionArtLoad:Promise<boolean>|null=null
 const loadedImmediateFactionArtUrls=new Set<string>()
 const lazyArtFailures=new Set<string>()
 let pendingStart:{checkpoint:GameCheckpoint;message:string;gateId?:string;roundId:number}|null=null
@@ -141,37 +141,31 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
 async function prepareGameArt(retry=false){
   artLoaded=false
   const openingFactions=[...new Set<Faction>([chosen,'jianguo'])]
-  // Start selected-faction and first-frame world requests before waiting for
-  // the combined opening decode batch, so every required image can load in
-  // parallel while the startup cover remains visible.
+  // Let the menu become usable as soon as its own images decode. Battlefield
+  // requests start now at high priority, but players can choose a match while
+  // those heavier atlases continue loading behind the menu.
   renderer.loadArt(retry,false)
   const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions)
   const heroImage=document.querySelector<HTMLImageElement>('#intro .intro-art img')
   const heroUrl=heroImage?.currentSrc||heroImage?.src
   const menuUrls=[factionPortraitSheet,...(heroUrl?[heroUrl]:[])]
-  if(heroImage&&heroUrl)battlefieldImages.set(heroUrl,heroImage)
+  const menuImages=new Map<string,HTMLImageElement>()
+  if(heroImage&&heroUrl)menuImages.set(heroUrl,heroImage)
   const portraitImages=Array.from(options.querySelectorAll<HTMLImageElement>('.portrait-sheet'))
   const portraitImage=portraitImages[0]
-  if(portraitImage)battlefieldImages.set(factionPortraitSheet,portraitImage)
-  // The menu and first-frame requests start together. Decode them in one
-  // progress batch as well, so the cover reports the full opening workload
-  // instead of waiting for a menu-only batch before accounting for battle art.
+  if(portraitImage)menuImages.set(factionPortraitSheet,portraitImage)
   const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
   const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS])]
-  const openingUrls=[...new Set([...menuUrls,...priorityUrls])]
-  if(!await loadGameArt(openingUrls,'priority',battlefieldImages))return false
-  // The menu preload already decoded the shared portrait atlas. Only check
-  // that the other two same-URL crops are present; do not decode it again.
+  if(!await loadGameArt(menuUrls,'menu',menuImages))return false
   if(portraitImages.some(image=>!image.complete||image.naturalWidth===0)){
     artLoading.classList.remove('hidden')
-    failedArtStage='priority';failedArtUrls=[factionPortraitSheet];artProgressLabel.value='首頁肖像尚未就緒';artStatus.textContent='首頁勢力插畫尚未全部就緒；請重新整備。';artRetryButton.textContent='重新整備';artRetryButton.hidden=false;bootProgressLabel!.value='首頁肖像尚未就緒';bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false;return false
+    failedArtStage='menu';failedArtUrls=[factionPortraitSheet];artProgressLabel.value='首頁肖像尚未就緒';artStatus.textContent='首頁勢力插畫尚未全部就緒；請重新整備。';artRetryButton.textContent='重新整備';artRetryButton.hidden=false;bootProgressLabel!.value='首頁肖像尚未就緒';bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false;return false
   }
   artLoading.dataset.menuReady='true'
-  for(const url of openingFactionUrls)loadedImmediateFactionArtUrls.add(url)
-  artLoaded=true
-  artProgress.value=100;artProgressLabel.value='戰備就緒'
-  if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='開局素材就緒；其餘圖像改在背景載入。';bootLoading.setAttribute('hidden','')}
+  if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='首頁圖片就緒；戰場素材會在背景整備，開戰時顯示進度。';bootLoading.setAttribute('hidden','')}
   if(!lazyArtFailures.size)artLoading.classList.add('hidden')
+  const openingArtLoad=loadGameArt(priorityUrls,'priority',battlefieldImages)
+  artPreload=openingArtLoad
   const startBackgroundArt=()=>{void (async()=>{
     // The first battlefield batch has already decoded every image needed for
     // the opening frame. Fetch the remaining eras, unit atlases, and world art
@@ -188,10 +182,24 @@ async function prepareGameArt(retry=false){
     const worldProgressStart=unitProgressEnd
     if(!await loadGameArt([...new Set([...CORE_GAME_ART_URLS,...backgroundWorldImages.keys()])],'background',backgroundWorldImages,{start:worldProgressStart,end:100}))return
   })()}
-  // Start requesting first-match art as soon as the opening batch is ready.
-  // The request is asynchronous and does not block the already-open menu.
-  startBackgroundArt()
+  void openingArtLoad.then(ready=>{
+    if(!ready)return
+    for(const url of openingFactionUrls)loadedImmediateFactionArtUrls.add(url)
+    artLoaded=true
+    artProgress.value=100;artProgressLabel.value='戰備就緒'
+    if(!lazyArtFailures.size)artLoading.classList.add('hidden')
+    startBackgroundArt()
+  })
   renderer.loadDeferredArt(retry,false)
+  return true
+}
+async function waitForOpeningArt(){
+  while(!artLoaded){
+    const pending=artPreload,ready=await pending
+    if(!ready)return false
+    if(artLoaded)return true
+    if(artPreload===pending)return false
+  }
   return true
 }
 async function ensureNuclearArtLoaded(retry=false,progressRange?:{start:number;end:number}){
@@ -222,7 +230,7 @@ async function ensureImmediateFactionArt(factions:readonly Faction[],includeAnti
     if(!ready)return false
   }
 }
-artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;bootRetryButton!.hidden=true;bootLoading?.removeAttribute('hidden');artPreload=prepareGameArt(true);void artPreload.then(ready=>{if(ready&&pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}})}})
+artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;bootRetryButton!.hidden=true;bootLoading?.removeAttribute('hidden');void prepareGameArt(true).then(ready=>{if(ready&&pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}})}})
 bootRetryButton?.addEventListener('click',()=>artRetryButton.click())
 const audio=new GameAudio()
 let audioUnlockPromise:Promise<void>|null=null
@@ -506,8 +514,8 @@ teamModeSelect.addEventListener('change',()=>{
 })
 document.getElementById('map-choice')!.addEventListener('change',e=>{chosenMap=(e.target as HTMLSelectElement).value as MapId})
 
-async function receiveStartCheckpoint(checkpoint:GameCheckpoint,message:string,gateId?:string,nextRoundId=roundId){const count=checkpoint?.state?.factions?.length;if(!Number.isInteger(count)||nextRoundId<roundId)return;const pending={checkpoint,message,gateId,roundId:nextRoundId};pendingStart=pending;if(!artLoaded)artLoading.classList.remove('hidden');await artPreload;if(pendingStart!==pending)return;if(!artLoaded||!network.role||network.role==='host'&&!network.authoritative)return;const checkpointFactions=checkpoint.state.factions as Faction[],checkpointHasAntiAir=checkpoint.state.units.some(unit=>unit.type==="aa-vehicle");if(!await ensureImmediateFactionArt(checkpointFactions,checkpointHasAntiAir)||pendingStart!==pending)return;if(nextRoundId>roundId)clearPendingRoundActions();clearRematch();roundId=nextRoundId;updateJoinRequest('',false);online=true;playerTeam=network.team as Team;beginMatch(count!,[]);const restored=Boolean(game?.restoreCheckpoint(checkpoint));if(restored){pendingStart=null;authorityCheckpoint=checkpoint;lastHostSnapshot=performance.now();if(gateId){battleGateId=gateId;if(document.visibilityState!=='hidden')network.send({type:'battle-ready',gateId,roundId})}else clearBattleGate();updateHud();status(gateId?'戰場已備妥，等待全軍就緒後開戰。':message)}}
-function beginMatch(count:number,aiTeams:Team[]){nuclearResultReadyAt=0;activeIslandWoodImport=0;checkpointImportToken++;replaySeekToken++;nuclearStrikePending=false;globalNuclearAlertUntil=0;lastP2PGlobalAlertAt=0;p2pGlobalAlertWasActive=false;clearBattleMessages();if(!artLoaded){artLoading.classList.remove('hidden');void artPreload.then(ready=>{if(ready)beginMatch(count,aiTeams)});return}const activeFactions=[...new Set<Faction>([chosen,'jianguo',...peerFactions.values()])];if(activeFactions.some(faction=>!loadedImmediateFactionArtUrls.has(IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]))){artLoading.classList.remove('hidden');void ensureImmediateFactionArt(activeFactions).then(ready=>{if(ready)beginMatch(count,aiTeams)});return}clearControlGroups();if(online&&!network.authoritative&&!matchmakingAiGame)holdBattleStart();else clearBattleGate();replayMode=false;replayPlaying=false;replayFinishNotified=false;authorityCheckpoint=null;const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='3v3'&&count===6?(team<3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap,!online&&aiTeams.length?aiDifficulty:'standard',nuclearEraEnabled);game.setPlayerName(playerTeam,playerNickname());canvas.dataset.playerName=game.playerNames[playerTeam];canvas.setAttribute('aria-label',`${game.playerNames[playerTeam]}的南海爭霸戰場`);for(const [peerId,seat] of hostHumans){game.setPlayerName(seat,peerNicknames.get(peerId)??`玩家 ${seat+1}`);const faction=peerFactions.get(peerId);if(faction)game.setFaction(seat,faction)}if(online&&!network.authoritative&&network.role==='host')game.enableReplayRecording();started=true;multiplayerReplayButton.classList.toggle('hidden',!(online&&(network.authoritative||network.role==='host'||network.role==='guest')));document.getElementById('game-root')!.append(chatDock);chatDock.classList.remove('in-lobby');chatDock.classList.add('in-match');paused=false;buildMode=null;renderer.buildGhost=null;readyButton.classList.add('hidden');startOnlineButton.classList.add('hidden');const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');const matchmakingToggle=document.getElementById('matchmaking-toggle')!;matchmakingToggle.classList.toggle('hidden',online&&!matchmakingAiGame||tutorialActive||replayMode);updateMatchmakingButton();updateChatHudClearance();document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);unlockAudio().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(tutorialActive?'練習戰場已開始；完成右側步驟即可熟悉基本操作。':`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
+async function receiveStartCheckpoint(checkpoint:GameCheckpoint,message:string,gateId?:string,nextRoundId=roundId){const count=checkpoint?.state?.factions?.length;if(!Number.isInteger(count)||nextRoundId<roundId)return;const pending={checkpoint,message,gateId,roundId:nextRoundId};pendingStart=pending;if(!artLoaded)artLoading.classList.remove('hidden');if(!await waitForOpeningArt())return;if(pendingStart!==pending)return;if(!artLoaded||!network.role||network.role==='host'&&!network.authoritative)return;const checkpointFactions=checkpoint.state.factions as Faction[],checkpointHasAntiAir=checkpoint.state.units.some(unit=>unit.type==="aa-vehicle");if(!await ensureImmediateFactionArt(checkpointFactions,checkpointHasAntiAir)||pendingStart!==pending)return;if(nextRoundId>roundId)clearPendingRoundActions();clearRematch();roundId=nextRoundId;updateJoinRequest('',false);online=true;playerTeam=network.team as Team;beginMatch(count!,[]);const restored=Boolean(game?.restoreCheckpoint(checkpoint));if(restored){pendingStart=null;authorityCheckpoint=checkpoint;lastHostSnapshot=performance.now();if(gateId){battleGateId=gateId;if(document.visibilityState!=='hidden')network.send({type:'battle-ready',gateId,roundId})}else clearBattleGate();updateHud();status(gateId?'戰場已備妥，等待全軍就緒後開戰。':message)}}
+function beginMatch(count:number,aiTeams:Team[]){nuclearResultReadyAt=0;activeIslandWoodImport=0;checkpointImportToken++;replaySeekToken++;nuclearStrikePending=false;globalNuclearAlertUntil=0;lastP2PGlobalAlertAt=0;p2pGlobalAlertWasActive=false;clearBattleMessages();if(!artLoaded){artLoading.classList.remove('hidden');void waitForOpeningArt().then(ready=>{if(ready)beginMatch(count,aiTeams)});return}const activeFactions=[...new Set<Faction>([chosen,'jianguo',...peerFactions.values()])];if(activeFactions.some(faction=>!loadedImmediateFactionArtUrls.has(IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]))){artLoading.classList.remove('hidden');void ensureImmediateFactionArt(activeFactions).then(ready=>{if(ready)beginMatch(count,aiTeams)});return}clearControlGroups();if(online&&!network.authoritative&&!matchmakingAiGame)holdBattleStart();else clearBattleGate();replayMode=false;replayPlaying=false;replayFinishNotified=false;authorityCheckpoint=null;const alliances=Array.from({length:count},(_,team)=>online&&teamMode==='2v2'&&count===4?(team===0||team===3?0:1):online&&teamMode==='3v3'&&count===6?(team<3?0:1):online&&teamMode==='4v4'&&count===8?(team<4?0:1):team);game=new RTSGame(chosen,'jianguo',aiTeams.length>0,count,aiTeams,alliances,chosenMap,!online&&aiTeams.length?aiDifficulty:'standard',nuclearEraEnabled);game.setPlayerName(playerTeam,playerNickname());canvas.dataset.playerName=game.playerNames[playerTeam];canvas.setAttribute('aria-label',`${game.playerNames[playerTeam]}的南海爭霸戰場`);for(const [peerId,seat] of hostHumans){game.setPlayerName(seat,peerNicknames.get(peerId)??`玩家 ${seat+1}`);const faction=peerFactions.get(peerId);if(faction)game.setFaction(seat,faction)}if(online&&!network.authoritative&&network.role==='host')game.enableReplayRecording();started=true;multiplayerReplayButton.classList.toggle('hidden',!(online&&(network.authoritative||network.role==='host'||network.role==='guest')));document.getElementById('game-root')!.append(chatDock);chatDock.classList.remove('in-lobby');chatDock.classList.add('in-match');paused=false;buildMode=null;renderer.buildGhost=null;readyButton.classList.add('hidden');startOnlineButton.classList.add('hidden');const home=game.buildings.find(building=>building.type==='hq'&&building.team===playerTeam);renderer.center(home?.x??WORLD.width/2,home?.y??WORLD.height/2);document.getElementById('intro')!.classList.add('hidden');document.getElementById('result')!.classList.add('hidden');document.getElementById('pause')!.classList.add('hidden');document.getElementById('top-hud')!.classList.remove('hidden');document.getElementById('bottom-hud')!.classList.remove('hidden');const matchmakingToggle=document.getElementById('matchmaking-toggle')!;matchmakingToggle.classList.toggle('hidden',online&&!matchmakingAiGame||tutorialActive||replayMode);updateMatchmakingButton();updateChatHudClearance();document.querySelector('.checkpoint-actions')!.classList.toggle('hidden',online);unlockAudio().catch(()=>toast('背景音樂無法播放，請檢查音訊檔或瀏覽器設定'));toast(tutorialActive?'練習戰場已開始；完成右側步驟即可熟悉基本操作。':`戰場：${MAPS[game.mapId].name}。工人採集後須運回主城或前哨；摧毀對手主城取得勝利！`);updateHud()}
 function start(){pendingStart=null;clearRematch();roundId=0;originalHumanSeats.clear();network.close();matchmakingAiGame=false;pendingChallengePeer=null;(document.getElementById('share-city') as HTMLInputElement).disabled=false;hostHumans.clear();peerFactions.clear();peerNicknames.clear();peerReady.clear();lobbyPlayers=[];roomReady=false;online=false;started=false;playerTeam=0;document.getElementById('start-online')!.classList.add('hidden');document.getElementById('ready-online')!.classList.add('hidden');beginMatch(matchSize,Array.from({length:matchSize-1},(_,i)=>i+1) as Team[])}
 function returnToMainMenu(){
   checkpointImportToken++;replaySeekToken++
