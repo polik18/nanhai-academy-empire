@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "scope": "ACTIVE_GAME_ART_ASSETS",
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "assets": [
     {
       "file": "nanhai-building-atlas-v3.webp",
       "sha256": "e3b73b36809390ec1122f45c87b76ad583f802a0da96dfacde695810ee635f72",
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated for this project with built-in OpenAI image generation; no external image input was used. Human visual review remains pending.",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation; no external image input was used. Rendered in-game appearance review remains outstanding.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -16,7 +16,7 @@
       "sha256": "aab9596695f0d0c9286acc5c09f1fb2529779a45ec88cda307bce72a35718ef5",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -24,7 +24,7 @@
       "sha256": "c83e29ed1433641ae6add4d80304d7924c0e4aad7ac25e3981546924245c8950",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -32,7 +32,7 @@
       "sha256": "2ff0f6eba00493aae3ca54de1bb90cac3802b1ec9595c43e40a177230830764e",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -47,7 +47,7 @@
       "sha256": "c52d0c0018124478f331c0e324c5bd64fc062f830f2356fb3b392c0275d60b5d",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -55,7 +55,7 @@
       "sha256": "d057fc519801f2e8733df1831112a09bb73c64f6adde8ccadb0ed70f0f304ef7",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -63,7 +63,7 @@
       "sha256": "fb41e681a922db3adce7b2fcec194c8527fdefe9373ccdd0046e578e76363f8b",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -71,7 +71,7 @@
       "sha256": "8f3fc419cfa87197f601cd8f5632012f7bed8e699bd0d1b92392cb9df70171fb",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -79,7 +79,7 @@
       "sha256": "b5e9f1973feb1d677ffa52752e13aca0f8c3fc7a2c5f32fcadb00696a59631ac",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -87,7 +87,7 @@
       "sha256": "1380e254cb3468c845e132b799026ab10fc37e2fdd44298b8b302df3d6a87b26",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -102,7 +102,7 @@
       "sha256": "1cafd369fc80364244dc12ee3d5d23b971d52caa5cbdd7703a830db883fb250f",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -110,7 +110,7 @@
       "sha256": "cab6dcc0909f240180d04f409aa5f4d0b9b5f31108a1fa6b19971a5e42ca89fb",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -118,7 +118,15 @@
       "sha256": "db2a540b26897e021323090b5c8af3457ac246537dc203079d41b7bd4c04f2c3",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-terrain-era-atlas-v1.webp",
+      "sha256": "01bc75310ba528645697469e96371e1b0d867a0503571a835bcccd590ab5a222",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original four-era top-down ground texture atlas generated for this project using only the in-repository terrain texture as visual reference; the renderer applies a narrow edge blend to each tile; manually reviewed in game-scale samples across all four eras and all three map types including a transition midpoint, with no prominent tile seams and terrain decoration/resources remaining readable.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -168,7 +176,7 @@
       "sha256": "3cbdb62e7a2897abd07110b7e5f6f3abb7dfd3d8bc061e27f5e610fba584fa26",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Repository history does not establish origin or rights; human source review remains required.",
+      "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -232,7 +240,23 @@
       "sha256": "f0834016bd5212821b9ab7e931c293835c398708ca0b91fd0c1c2fd261460f79",
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated with the existing in-repository B-2 sprite as a visual reference; no external image input was used. Human visual review remains pending.",
+      "reviewNote": "Generated with the existing in-repository B-2 sprite as a visual reference; no external image input was used. Rendered in-game appearance review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-sea-air-topdown-v1.png",
+      "sha256": "68e6ea070f8149a0cb0c1bd559f8e3505d3c739e12113aa97ae2bbaff3409161",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation and no external image input. Strict overhead ship and aircraft sprites replace angled sea/air atlas cells; rendered in-game appearance review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-sea-early-topdown-v1.png",
+      "sha256": "de1ed379ebc2f159314f598daa25078aaa80227a0c0960c3b66e9c98bfdfcf69",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation and no external image input. Strict overhead early-era wooden ships keep the same bow-up axis; rendered in-game appearance review remains outstanding.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -266,7 +290,7 @@
       "sha256": "841bc3b2a64af0d59f5e229e5eb620b5783c92516154379058cae383cb5e4646",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
+      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; origin, rights, and rendered in-game appearance remain unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -274,7 +298,7 @@
       "sha256": "62c225c1458a45a952f8333580b347928f0c90d72de1df1c0251edd3978ac441",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
-      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; human source and visual review remain pending.",
+      "reviewNote": "Supplied filename identifies a Gemini-generated image. Original prompt and rights details are not recorded; origin, rights, and rendered in-game appearance remain unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {

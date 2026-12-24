@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { RTSGame } from '../src/v2/sim.ts'
 
-const output = process.env.NUCLEAR_MATRIX_OUTPUT ?? 'docs/nuclear-progression-matrix-2026-12-23-after-ai-window.json'
+const output = process.env.NUCLEAR_MATRIX_OUTPUT ?? 'docs/nuclear-progression-matrix-2026-12-24-after-bootstrap-fix.json'
 const maps = ['strait', 'lowland', 'isles']
 const factions = ['jianguo', 'guoyu', 'shiyou']
 const difficulties = ['easy', 'standard', 'hard']

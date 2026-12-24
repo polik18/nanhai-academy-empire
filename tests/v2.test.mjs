@@ -140,9 +140,9 @@ test('同兵種雙擊只選取鏡頭內可見的己方同型單位', () => {
   assert.deepEqual([...game.selected], game.units.slice(0, 2).map(unit => unit.id))
 })
 
-test('海空圖集按素材實際朝向轉向，不再把東行單位旋反', () => {
-  assert.equal(unitFacingRotation('sea', 1, 0), -Math.PI * 3 / 4)
-  assert.equal(unitFacingRotation('air', 0, 1), -Math.PI / 4)
+test('海空俯視圖朝向與船首／機首航向一致', () => {
+  assert.equal(unitFacingRotation('sea', 1, 0), Math.PI / 2)
+  assert.equal(unitFacingRotation('air', 0, 1), Math.PI)
   assert.equal(unitFacingRotation('land', 1, 0), 0)
   assert.equal(fallbackUnitFacingRotation('sea', 1, 0), -Math.PI / 2, 'fallback ship silhouette points down before it turns east')
   assert.equal(fallbackUnitFacingRotation('sea', 0, 1), 0, 'fallback ship silhouette already points south')
@@ -1277,6 +1277,22 @@ test('核能房規的新能源時代 AI 提前擴充工人並採集能源',()=>{
   assert.ok(fuelWorkers.length>=2,'AI should allocate two workers to energy before entering the nuclear era')
 })
 
+test('核能 AI 會先完成鑄造所前置並以貿易脫離金屬短缺',()=>{
+  const prepare=()=>{
+    const game=new RTSGame('jianguo','jianguo',true,2,[1],[0,1],'strait','standard',true)
+    game.time=620;game.era[1]=4
+    game.technologies[1]=['logistics','ironwall','weapons','fortress']
+    game.wallets[1]={food:9000,wood:1700,stone:600,metal:270,fuel:1100}
+    return game
+  }
+  const construction=prepare();construction.aiTurn(1)
+  assert.ok(construction.buildings.some(building=>building.team===1&&building.type==='forge'&&building.progress<1),'核能研究需要的鑄造所不得被核工程金屬預留額擋住')
+  const trade=prepare(),hq=trade.buildings.find(building=>building.team===1&&building.type==='hq')
+  trade.spawnBuilding(1,'forge',hq.x-270,hq.y-205,true)
+  trade.aiTurn(1)
+  assert.equal(trade.researchQueue[1]?.tech,'trade','核工程金屬不足且區域貿易未研發時，AI 應優先解鎖以食物補金屬的市場交易')
+})
+
 test('B-2 近距離投彈核爆與防重複引爆可由 replay 重現並驗證 hash',()=>{
   const factions=['jianguo','guoyu','shiyou'],maps=['strait','lowland','isles']
   for(const mapId of maps)for(const attackerFaction of factions)for(const defenderFaction of factions)for(const attackerTeam of [0,1]){
@@ -2254,12 +2270,10 @@ test('船機朝向跟隨實際位移；受地圖邊界阻擋時不會原地轉�
   assert.ok(Math.abs(Math.atan2(Math.sin(actualHeading-aircraft.heading),Math.cos(actualHeading-aircraft.heading)))<1e-9,'aircraft heading should match its actual movement vector')
 })
 
-test('一般轟炸機朝向校準符合三勢力圖集',()=>{
-  const forwardDegrees={jianguo:163,guoyu:160,shiyou:164}
-  for(const [faction,degrees] of Object.entries(forwardDegrees)){
+test('共用俯視空軍圖集依船首／機首向上校準',()=>{
+  for(const faction of ['jianguo','guoyu','shiyou']){
     const actual=unitFacingRotation('air',1,0,faction,3,'bomber')
-    const expected=-degrees*Math.PI/180
-    assert.ok(Math.abs(Math.atan2(Math.sin(actual-expected),Math.cos(actual-expected)))<1e-9,`${faction} bomber sprite should align to its atlas nose axis`)
+    assert.equal(actual,Math.PI/2,`${faction} bomber sprite should point east when its heading is east`)
   }
 })
 

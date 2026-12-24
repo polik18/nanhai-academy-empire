@@ -1,7 +1,7 @@
 import type { Faction, UnitType } from './sim'
 
-// Aircraft and ship bows both point down-left, but their atlas axes differ.
-const SPRITE_FORWARD_ANGLE = { air: 135 * Math.PI / 180, sea: 150 * Math.PI / 180 } as const
+// Dedicated sea and air sprites are strict overhead views, nose/bow up-screen.
+const SPRITE_FORWARD_ANGLE = { air: -Math.PI / 2, sea: -Math.PI / 2 } as const
 
 const spriteForwardAngle = (domain: 'land' | 'sea' | 'air', _faction?: Faction, _era = 2, type?: UnitType) => {
   if (domain === 'land') return 0

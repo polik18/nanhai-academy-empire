@@ -13,10 +13,13 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-units-atlas-jianguo-modern-v1.webp',
   'nanhai-units-atlas-guoyu-modern-v1.webp',
   'nanhai-units-atlas-shiyou-modern-v1.webp',
+  'nanhai-sea-air-topdown-v1.png',
+  'nanhai-sea-early-topdown-v1.png',
   'nanhai-faction-portraits-v2.webp',
   'nanhai-resource-atlas-v1.webp',
   'nanhai-landscape-atlas-v1.webp',
   'nanhai-terrain-texture-v1.webp',
+  'nanhai-terrain-era-atlas-v1.webp',
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
@@ -62,6 +65,20 @@ export const UNIT_ATLAS_CELLS = {
   interceptor: 12,
   bomber: 13,
 } satisfies Record<Exclude<UnitType, 'aa-vehicle' | 'giant-mech' | 'b2'>, number>
+
+/** Purpose-built overhead art keeps sea and air silhouettes readable while turning. */
+export const SEA_AIR_ATLAS_CELLS = {
+  transport: 0,
+  gunboat: 1,
+  fastboat: 2,
+  warship: 3,
+  destroyer: 4,
+  armoredship: 5,
+  aircraft: 6,
+  interceptor: 7,
+  bomber: 8,
+} satisfies Partial<Record<UnitType, number>>
+export const EARLY_SEA_ATLAS_CELLS = { transport: 0, gunboat: 1, fastboat: 2 } satisfies Partial<Record<UnitType, number>>
 
 export const DEDICATED_UNIT_ART = {
   'aa-vehicle': {
@@ -122,10 +139,13 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-sea-air-topdown-v1.png', import.meta.url).href,
+  new URL('../assets/nanhai-sea-early-topdown-v1.png', import.meta.url).href,
   new URL('../assets/nanhai-faction-portraits-v2.webp', import.meta.url).href,
   new URL('../assets/nanhai-resource-atlas-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-landscape-atlas-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-terrain-texture-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-terrain-era-atlas-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-jianguo-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
@@ -180,7 +200,7 @@ const NUCLEAR_GAME_ART_FILES=new Set([
   'nanhai-tech-giant-mech-engineering-v1.webp',
   'nanhai-tech-strategic-nuclear-v1.webp',
 ])
-const FACTION_UNIT_ART_FILES=new Set([
+const LAZY_UNIT_ART_FILES=new Set([
   'nanhai-units-atlas-jianguo-v1.webp',
   'nanhai-units-atlas-guoyu-v1.webp',
   'nanhai-units-atlas-shiyou-v1.webp',
@@ -190,15 +210,17 @@ const FACTION_UNIT_ART_FILES=new Set([
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
+  'nanhai-sea-air-topdown-v1.png',
+  'nanhai-sea-early-topdown-v1.png',
 ])
 
 /** Assets needed to open an ordinary early-game battlefield. */
-function isCoreGameArt(file:string){return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(file)&&!isFactionUnitArt(file)}
+function isCoreGameArt(file:string){return !file.includes('nanhai-faction-portraits-v2')&&!isDeferredGameArt(file)&&!isLazyUnitArt(file)}
 export const CORE_GAME_ART_ASSETS = ACTIVE_GAME_ART_ASSETS.filter(isCoreGameArt)
 export const CORE_GAME_ART_URLS = ACTIVE_GAME_ART_URLS.filter(url=>isCoreGameArt(url.split('/').pop()??''))
 
-/** Faction unit sheets load only when units of that faction and era are shown. */
-function isFactionUnitArt(url:string){const file=url.split('/').pop()??'';return [...FACTION_UNIT_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
+/** Faction-specific and shared sea/air unit sheets load on first use. */
+function isLazyUnitArt(url:string){const file=url.split('/').pop()??'';return [...LAZY_UNIT_ART_FILES].some(asset=>file.includes(asset.replace(/\.(webp|png)$/,'')))}
 function isDeferredGameArt(url:string){const file=url.split('/').pop()??'';return [...DEFERRED_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
 function isNuclearGameArt(url:string){const file=url.split('/').pop()??'';return [...NUCLEAR_GAME_ART_FILES].some(asset=>file.includes(asset.replace(/\.webp$/,'')))}
 export const NUCLEAR_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(isNuclearGameArt)

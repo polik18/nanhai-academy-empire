@@ -141,8 +141,8 @@ try {
   assert.equal(await page.locator('#nuclear-era-enabled').isChecked(),true,'new matches should enable the nuclear era by default')
   const nuclearEraHelp=await page.locator('#nuclear-era-help').textContent()
   assert.match(nuclearEraHelp,/新戰局預設開啟核能時代規則.*逐級升到第五時代/,'the enabled room rule should be distinguished from entering the nuclear era')
-  assert.match(nuclearEraHelp,/先完成新能源時代.*完成核能升級/,'the prerequisite and paid nuclear-era upgrade should be explained before a match begins')
-  assert.equal(await page.locator('#nuclear-era-enabled').getAttribute('aria-describedby'),'nuclear-era-help','screen readers should associate the nuclear rule with its AI timing explanation')
+  assert.match(nuclearEraHelp,/先完成新能源時代.*720 食物.*260 石材.*480 金屬.*420 能源.*完成升級/,'the prerequisite and exact nuclear-era cost should be explained before a match begins')
+  assert.equal(await page.locator('#nuclear-era-enabled').getAttribute('aria-describedby'),'nuclear-era-help','screen readers should associate the nuclear rule with its progression explanation')
   await page.locator('#public-invite-list .public-invite-card').filter({ hasText: '海風玩家' }).waitFor()
   assert.match(await page.locator('#public-invite-list').textContent(), /A2BCDE.*尚餘 2 席/)
   assert.equal(await page.evaluate(() => {
@@ -171,6 +171,11 @@ try {
   assert.equal(await page.locator('#sfx-volume').inputValue(), '73', 'pre-room effects control should share the in-game preference')
   assert.equal(await page.locator('#sound').textContent(), '啟用聲音', 'changing a volume slider or turning sound off should not unexpectedly start playback')
   assert.equal(await page.locator('#intro-sound').textContent(), '試聽戰鬥音效並啟用聲音', 'the home screen should still offer an explicit audio preview')
+  await page.locator('#nuclear-era-enabled').focus()
+  await page.locator('#nuclear-era-enabled').press('Space')
+  assert.match(await page.locator('#nuclear-era-help').textContent(),/本局已關閉核能時代規則.*只能升級至新能源時代.*重新勾選/,'the opening explanation should describe the closed rule state')
+  await page.locator('#nuclear-era-enabled').press('Space')
+  assert.match(await page.locator('#nuclear-era-help').textContent(),/新戰局預設開啟核能時代規則.*720 食物.*420 能源/,'the opening explanation should restore the enabled rule state')
   await page.locator('#intro-sound').click()
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-music-enabled')), 'true', 'the sound preview should enable music when the player explicitly requests audio')
   assert.equal(await page.evaluate(() => localStorage.getItem('nanhai-v2-sfx-enabled')), 'true', 'the sound preview should enable effects when the player explicitly requests audio')
@@ -677,6 +682,13 @@ try {
     const drawImage=CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
       const transform=this.getTransform(),scale=devicePixelRatio||1
+      const isLiveryPreprocess=this.canvas instanceof HTMLCanvasElement&&this.canvas.dataset.seaAirPreprocess==='true'
+      const seaAtlas=image instanceof HTMLImageElement?image.currentSrc.match(/nanhai-sea-(air|early)-topdown-v1/):null
+      const liveryAtlas=image instanceof HTMLCanvasElement?image.dataset.seaAirLivery:null
+      if(!isLiveryPreprocess&&(seaAtlas&&args.length===8||liveryAtlas&&args.length===4)){
+        const source=seaAtlas?seaAtlas[1]:liveryAtlas,cell=seaAtlas?Math.round(args[1]/(image.naturalHeight/4))*4+Math.round(args[0]/(image.naturalWidth/4)):Number(image.dataset.seaAirCell),key=`sea-${source}-${cell}`
+        window.__headingTrace[key]??=[];window.__headingTrace[key].push({x:transform.e/scale,y:transform.f/scale,angle:Math.atan2(transform.b,transform.a)-Math.PI/2})
+      }
       const atlas=image instanceof HTMLImageElement?image.currentSrc.match(/nanhai-units-atlas-(jianguo|guoyu|shiyou)(-modern)?-v1/):null
       if(atlas&&args.length===8){
         const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,sx=args[0],sy=args[1]
@@ -702,20 +714,18 @@ try {
   await visualPage.waitForTimeout(1500)
   const visualTrace=await visualPage.evaluate(()=>window.__headingTrace)
   const cellTypes={5:'transport',6:'gunboat',7:'fastboat',8:'warship',9:'destroyer',10:'armoredship',11:'aircraft',12:'interceptor',13:'bomber'}
+  const spriteTraceKey={transport:'sea-early-0',gunboat:'sea-early-1',fastboat:'sea-early-2',warship:'sea-air-3',destroyer:'sea-air-4',armoredship:'sea-air-5',aircraft:'sea-air-6',interceptor:'sea-air-7',bomber:'sea-air-8'}
   const cellForType=Object.fromEntries(Object.entries(cellTypes).map(([cell,type])=>[type,cell]))
-  for(const key of ['classic-jianguo']){
-    const atlasTrace=visualTrace
-    for(let cell=5;cell<=13;cell++){
-    const samples=atlasTrace[`${key}-${cell}`]??[]
-    assert.ok(samples.length>12,`${key} cell ${cell} should render several interpolated movement frames`)
-    const unit=visualIds.units.find(value=>value.team===0&&value.type===cellTypes[cell])
-    assert.ok(unit,`${key} scenario should include ${cellTypes[cell]}`)
+  for(let cell=5;cell<=13;cell++){
+    const type=cellTypes[cell],samples=visualTrace[spriteTraceKey[type]]??[]
+    assert.ok(samples.length>12,`${type} should render several interpolated movement frames from its top-down sprite sheet`)
+    const unit=visualIds.units.find(value=>value.team===0&&value.type===type)
+    assert.ok(unit,`scenario should include ${type}`)
     const pose=await visualPage.evaluate(id=>window.__gameDebug?.visualUnitPose(id),unit.id)
-    assert.ok(pose&&Math.hypot(pose.worldX-unit.startX,pose.worldY-unit.startY)>2,`${key} ${cellTypes[cell]} should make progress toward its destination`)
+    assert.ok(pose&&Math.hypot(pose.worldX-unit.startX,pose.worldY-unit.startY)>2,`${type} should make progress toward its destination`)
     const frame=samples.reduce((closest,sample)=>Math.hypot(sample.x-pose.x,sample.y-pose.y)<Math.hypot(closest.x-pose.x,closest.y-pose.y)?sample:closest,samples[0])
     const delta=Math.atan2(Math.sin(frame.angle-pose.heading),Math.cos(frame.angle-pose.heading))
-    assert.ok(Math.abs(delta)<.65,`${key} cell ${cell} rendered nose should match the unit's actual interpolated heading; angle error ${delta}`)
-    }
+    assert.ok(Math.abs(delta)<.65,`${type} rendered nose should match the unit's actual interpolated heading; angle error ${delta}`)
   }
   const turningUnits=visualIds.units.filter(unit=>unit.team===0).map(unit=>({id:unit.id,type:unit.type,startY:unit.startY}))
   assert.equal(await visualPage.evaluate(ids=>window.__gameDebug?.turnSeaAirScenario(ids),turningUnits.map(unit=>unit.id)),true,'all nine ships and aircraft should receive a 90-degree northbound turn')
@@ -738,7 +748,7 @@ try {
   for(const unit of turningUnits){
     const pose=await visualPage.evaluate(id=>window.__gameDebug?.visualUnitPose(id),unit.id)
     assert.ok(pose&&pose.worldY<unit.startY-18,`${unit.type} should translate north after turning, not slide east while facing north (startY=${unit.startY}, pose=${JSON.stringify(pose)})`)
-    const frame=(turnedTrace[`classic-jianguo-${cellForType[unit.type]}`]??[]).reduce((closest,sample)=>!closest||Math.hypot(sample.x-pose.x,sample.y-pose.y)<Math.hypot(closest.x-pose.x,closest.y-pose.y)?sample:closest,undefined)
+    const frame=(turnedTrace[spriteTraceKey[unit.type]]??[]).reduce((closest,sample)=>!closest||Math.hypot(sample.x-pose.x,sample.y-pose.y)<Math.hypot(closest.x-pose.x,closest.y-pose.y)?sample:closest,undefined)
     assert.ok(frame,`${unit.type} should have a rendered transform near its turned position`)
     const renderedDelta=Math.atan2(Math.sin(frame.angle-pose.heading),Math.cos(frame.angle-pose.heading))
     assert.ok(Math.abs(renderedDelta)<.65,`${unit.type} rendered nose should track its curved interpolated path after the turn`)
@@ -771,6 +781,37 @@ try {
   b2Frames=(await visualPage.evaluate(()=>window.__headingTrace.b2)).filter(frame=>frame.row===3)
   assert.deepEqual([...new Set(b2Frames.map(frame=>frame.column))].sort(),[0,1,2,3],'B-2 destruction should play all four crash frames')
   await visualPage.close()
+  const christmasPage=await browser.newPage({viewport:{width:1024,height:800}})
+  await christmasPage.goto(`http://127.0.0.1:${port}/?test-christmas-date=2026-12-01`)
+  const christmasTrigger=christmasPage.locator('#christmas-easter-trigger')
+  assert.equal(await christmasTrigger.isVisible(),true,'the Christmas easter egg should appear starting December 1 in Taipei time')
+  await christmasPage.getByRole('dialog',{name:'聖誕補給，平安抵達！'}).waitFor({state:'visible'})
+  await christmasPage.getByRole('img',{name:'滿載禮物的聖誕補給船，航向亮著燈的南海小島'}).waitFor()
+  await mkdir('test-results',{recursive:true})
+  await christmasPage.screenshot({path:'test-results/christmas-surprise.png'})
+  assert.match(await christmasPage.locator('#christmas-copy').textContent(),/補給艇.*禮物.*南海/,'the surprise should present its seasonal story')
+  assert.equal(await christmasPage.locator('.christmas-scene').getAttribute('role'),'img','the surprise illustration should expose a named image to assistive technology')
+  await christmasPage.keyboard.press('Escape')
+  await christmasPage.locator('#christmas-surprise').waitFor({state:'hidden'})
+  assert.equal(await christmasTrigger.evaluate(element=>document.activeElement===element),true,'Escape should close the surprise and restore focus to its trigger')
+  await christmasTrigger.click()
+  await christmasPage.locator('#christmas-accept').click()
+  await christmasPage.locator('#christmas-surprise').waitFor({state:'hidden'})
+  assert.equal(await christmasTrigger.evaluate(element=>document.activeElement===element),true,'closing the surprise should restore focus to its trigger')
+  await christmasPage.close()
+  const christmasLastDayPage=await browser.newPage({viewport:{width:1024,height:800}})
+  await christmasLastDayPage.goto(`http://127.0.0.1:${port}/?test-christmas-date=2026-12-31`)
+  assert.equal(await christmasLastDayPage.locator('#christmas-easter-trigger').isVisible(),true,'the Christmas easter egg should remain available through December 31 in Taipei time')
+  await christmasLastDayPage.locator('#christmas-surprise').waitFor({state:'visible'})
+  await christmasLastDayPage.close()
+  const offSeasonPage=await browser.newPage({viewport:{width:1024,height:800}})
+  await offSeasonPage.goto(`http://127.0.0.1:${port}/?test-christmas-date=2026-11-30`)
+  assert.equal(await offSeasonPage.locator('#christmas-easter-trigger').isVisible(),false,'the Christmas easter egg should remain hidden through November 30 in Taipei time')
+  await offSeasonPage.close()
+  const newYearPage=await browser.newPage({viewport:{width:1024,height:800}})
+  await newYearPage.goto(`http://127.0.0.1:${port}/?test-christmas-date=2027-01-01`)
+  assert.equal(await newYearPage.locator('#christmas-easter-trigger').isVisible(),false,'the Christmas easter egg should be hidden starting January 1 in Taipei time')
+  await newYearPage.close()
   console.log('V2 E2E PASS：桌面、多地圖、手機觸控選取／移動／建造，以及平板觸控選取成功')
 } catch (error) {
   await mkdir('test-results', { recursive: true })

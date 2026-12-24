@@ -156,9 +156,9 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
   b2: { era: 4, domain: 'air', home: 'airfield', cost: cost({ metal: 520, fuel: 420 }), hp: 680, damage: 0, range: 300, speed: 110, cooldown: 1, pop: 9 }
 }
 const NAVAL_COMBAT_TYPES: UnitType[] = ['gunboat', 'fastboat', 'warship', 'destroyer', 'armoredship']
-const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['archer','cannon','aa-vehicle','giant-mech'])
+const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['aa-vehicle'])
 const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  transport:280,gunboat:260,fastboat:280,warship:360,destroyer:380,armoredship:420,
+  transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,
   aircraft:180,interceptor:180,bomber:210,b2:200
 }
 export const TRAIN_TIME: Record<UnitType,number> = { worker:3, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
@@ -470,7 +470,7 @@ export class RTSGame {
 
   private fairOrder<T>(items:T[]):T[]{return this.tick%2===0?[...items].reverse():items}
 
-  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'easy', nuclearEraEnabled = true) {
+  constructor(faction: Faction, enemy: Faction = 'jianguo', aiEnabled = true, playerCount = 2, aiTeams?: Team[], alliances?: number[], mapId: MapId = 'strait', aiDifficulty: AIDifficulty = 'easy', nuclearEraEnabled = false) {
     const count = Math.max(2, Math.min(8, Number.isFinite(playerCount) ? Math.trunc(playerCount) : 2))
     this.mapId = mapId in MAPS ? mapId : 'strait'
     this.nuclearEraEnabled = nuclearEraEnabled === true
@@ -851,7 +851,7 @@ export class RTSGame {
     }
   }
   isAlly(a: Team, b: Team) { return this.alliances[a] === this.alliances[b] }
-  private nuclearShockFactor(point:Point) { return this.nuclearShockZones.some(zone=>zone.remaining>0&&D(zone,point)<=zone.radius)?NUCLEAR_SHOCK_EFFICIENCY:1 }
+  private nuclearShockFactor(point:Point,timeOffset=0) { return this.nuclearShockZones.some(zone=>zone.remaining>timeOffset&&D(zone,point)<=zone.radius)?NUCLEAR_SHOCK_EFFICIENCY:1 }
   didWin(team: Team) { return !this.draw && this.winner !== null && this.isAlly(team, this.winner) }
   surrender(team: Team) {
     if (this.winner !== null || this.draw || !Number.isInteger(team) || team < 0 || team >= this.factions.length) return false
@@ -973,8 +973,8 @@ export class RTSGame {
     const stat = UNIT[type], hp = stat.hp * this.faction(team).armor * (NAVAL_COMBAT_TYPES.includes(type) && this.hasTech(team, 'naval') ? 1.2 : stat.domain === 'air' && this.hasTech(team, 'aviation') ? 1.18 : 1)
     const spawn=this.safeSpawnPoint(type,{x,y})
     const inward = Math.atan2(WORLD.height / 2 - spawn.y, WORLD.width / 2 - spawn.x)
-    const seaHeading=stat.domain==='sea'&&!MAPS[this.mapId].islands.length?Math.PI/2:inward
-    const unit: UnitState = { id: this.id++, type, team, x:spawn.x, y:spawn.y, hp, maxHp: hp, heading: seaHeading, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null, behavior: 'attack', attackMove: false }
+    const initialHeading=stat.domain==='sea'&&!MAPS[this.mapId].islands.length?Math.PI/2:inward
+    const unit: UnitState = { id: this.id++, type, team, x:spawn.x, y:spawn.y, hp, maxHp: hp, heading: initialHeading, target: null, targetId: null, harvestId: null, attackTimer: 0, carrying: 0, carryResource: null, embarkedOn: null, boardTargetId: null, behavior: 'attack', attackMove: false }
     this.units.push(unit); return unit
   }
   private spawnBuilding(team: Team, type: BuildingType, x: number, y: number, ready = false) {
@@ -1269,9 +1269,13 @@ export class RTSGame {
     ship.target=null
     return true
   }
+  private movementSpeed(u:UnitState,speedMultiplier=1,timeOffset=0){
+    const stat=UNIT[u.type],wading=u.type==='giant-mech'&&!isLandAt(this.mapId,u.x,u.y),shockFactor=this.nuclearShockFactor(u,timeOffset),urgentShockCompensation=speedMultiplier>1?speedMultiplier/shockFactor:speedMultiplier
+    return stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)*urgentShockCompensation*(wading?.48:1)*shockFactor
+  }
   private move(u: UnitState,p:Point,dt:number,gap:number,speedMultiplier=1) {
-    const destinationDistance=D(u,p);if(destinationDistance<=gap+1){this.movementRoutes.delete(u.id);return true}
-    const stat=UNIT[u.type],wading=u.type==='giant-mech'&&!isLandAt(this.mapId,u.x,u.y),shockFactor=this.nuclearShockFactor(u),urgentShockCompensation=speedMultiplier>1?speedMultiplier/shockFactor:speedMultiplier,speed=stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)*urgentShockCompensation*(wading?.48:1)*shockFactor
+    const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
+    if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);return true}
     const start={x:u.x,y:u.y}
     const hasIslands=MAPS[this.mapId].islands.length>0
     const blockedByFallout=(point:Point)=>this.inFallout(point)
@@ -1282,7 +1286,7 @@ export class RTSGame {
         if(u.type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
         return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
       }
-      if(stat.domain==='sea')return hasIslands?!isLandAt(this.mapId,point.x,point.y):point.y>=coastlineAt(this.mapId,point.x)+35
+      if(stat.domain==='sea')return hasIslands&&!isLandAt(this.mapId,point.x,point.y)?coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7:!hasIslands&&point.y>=coastlineAt(this.mapId,point.x)+35
       return true
     }
     const blockedByBuilding=(point:Point,from=start)=>{
@@ -1313,17 +1317,18 @@ export class RTSGame {
     let route=this.movementRoutes.get(u.id)
     if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);route=undefined}
     else if(route)route.goal={...p}
-    if(route&&D(u,route.waypoints[route.index])<18){route.index++;if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);route=undefined}}
+    const routeCaptureRadius=stat.domain==='sea'?Math.max(24,Math.min(56,turnRadius*.16)):18
+    if(route&&D(u,route.waypoints[route.index])<routeCaptureRadius){route.index++;if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);route=undefined}}
     let movementTarget=route?.waypoints[route.index]??p
     let d=D(u,movementTarget), desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x), angle=desiredAngle
     const steered=stat.domain==='sea'||stat.domain==='air'
-    const previousHeading=u.heading??desiredAngle,turnBudget=steered?Math.min(Math.PI,speed/(UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230))*dt):0
+    const previousHeading=u.heading??desiredAngle,navigationDistance=route?D(u,route.waypoints[route.index]):destinationDistance,navigationGap=route?routeCaptureRadius:arrivalGap,approachSpan=Math.max(72,turnRadius*1.25),approachFactor=stat.domain==='sea'?clamp((navigationDistance-navigationGap)/approachSpan,.28,1):1,stepSpeed=speed*approachFactor,turnBudget=steered?Math.min(Math.PI,speed/turnRadius*dt*(stat.domain==='sea'?1+(1-approachFactor)*1.8:1)):0
     const steerToward=(targetAngle:number)=>{
       const delta=Math.atan2(Math.sin(targetAngle-previousHeading),Math.cos(targetAngle-previousHeading))
       angle=previousHeading+Math.max(-turnBudget,Math.min(turnBudget,delta))
     }
     const stepToward=(target:Point,targetGap:number,direction:number)=>{
-      const maxStep=speed*dt,dx=target.x-u.x,dy=target.y-u.y,forward=dx*Math.cos(direction)+dy*Math.sin(direction),lateralSquared=Math.max(0,dx*dx+dy*dy-forward*forward)
+      const maxStep=stepSpeed*dt,dx=target.x-u.x,dy=target.y-u.y,forward=dx*Math.cos(direction)+dy*Math.sin(direction),lateralSquared=Math.max(0,dx*dx+dy*dy-forward*forward)
       if(forward>0&&lateralSquared<targetGap*targetGap){
         const stopDistance=forward-Math.sqrt(targetGap*targetGap-lateralSquared)
         return Math.min(maxStep,Math.max(0,stopDistance))
@@ -1337,8 +1342,8 @@ export class RTSGame {
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
     if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
-    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||(u.type==='giant-mech'&&!validTerrain(next)))){
-      const grid=36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
+    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next)))){
+      const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
       const cellPoint=(id:number):Point=>({x:WORLD.width/2+((id%columns)-centerColumn)*grid,y:Math.floor(id/columns)*grid+grid/2})
       const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.round((point.x-WORLD.width/2)/grid+centerColumn)))
       const startCell=cellAt(start), costs=new Float64Array(total), previous=new Int32Array(total), closed=new Uint8Array(total)
@@ -1358,7 +1363,7 @@ export class RTSGame {
       }
       const heuristic=(id:number)=>Math.max(0,D(cellPoint(id),p)-gap)/grid
       push(startCell,heuristic(startCell));let reached=-1,expansions=0
-      while(heapIds.length&&expansions++<Math.min(total,1200)){
+      while(heapIds.length&&expansions++<Math.min(total,stat.domain==='sea'?1800:1200)){
         const current=pop();if(closed[current])continue;closed[current]=1
         if(D(cellPoint(current),p)<=gap+grid*.65){reached=current;break}
         const cx=current%columns,cy=Math.floor(current/columns)
@@ -1440,7 +1445,7 @@ export class RTSGame {
     if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=Math.atan2(u.y-start.y,u.x-start.x)
-    return D(u,p)<=gap+.05
+    return D(u,p)<=arrivalGap+.05
   }
   private landSite(point:Point,clearance:number):Point {
     if(!MAPS[this.mapId].islands.length)return{x:clamp(point.x,45,WORLD.width-45),y:clamp(point.y,45,coastlineAt(this.mapId,point.x)-clearance)}
@@ -1485,7 +1490,7 @@ export class RTSGame {
     const target=this.units.find(unit=>unit.embarkedOn===null&&!this.isAlly(unit.team,team)&&D(unit,{x,y})<28)
     if(!target||!this.isVisible(team,target)||UNIT[target.type].domain!=='air')return undefined
     const rejected=this.units.filter(unit=>unitIds.includes(unit.id)&&unit.team===team&&!unit.healer&&unit.embarkedOn===null&&!unit.buildingId&&!this.canAttackUnit(unit.type,target.type)).length
-    return rejected?`${rejected} 個不能對空的單位已略過；請改用弓兵、野戰炮、防空砲車、巨神兵、艦艇或空軍。`:undefined
+    return rejected?`${rejected} 個不能對空的單位已略過；地面請改用防空砲車，或派艦艇、空軍迎擊；防禦塔會自動攻擊進入射程的敵機。`:undefined
   }
   private damage(target: UnitState|BuildingState, amount:number, type:UnitType|'tower', team:Team) {
     if(!('queue'in target)&&!this.canAttackUnit(type,target.type))return
@@ -1528,16 +1533,32 @@ export class RTSGame {
     const activeIds=new Set(activeBombers.map(unit=>unit.id))
     const interceptorDefenders=defenders.filter(unit=>unit.type==='interceptor')
     const interceptorAssignments=new Map<number,number>(activeBombers.map(unit=>[unit.id,0] as const))
+    const previouslyCommittedGroups=new Set(activeBombers.filter(unit=>unit.nuclearDefenseGroupCommitted).map(unit=>unit.id))
+    const reachabilityCache=new Map<string,boolean>()
     const canCloseWithinWarning=(defender:UnitState,target:UnitState,speedMultiplier=1)=>{
-      const defenderStat=UNIT[defender.type],warningTime=Math.max(0,target.nuclearCountdown??10),gap=D(defender,target)-this.attackRange(defender)-60
-      if(gap<=0)return true
-      const bearing=Math.atan2(target.y-defender.y,target.x-defender.x)
-      const targetRadialSpeed=target.heading===undefined?0:UNIT.b2.speed*MAP_SCALE*this.faction(target.team).mobility*this.nuclearShockFactor(target)*Math.cos(target.heading-bearing)
-      const defenderShock=this.nuclearShockFactor(defender),defenderSpeed=defenderStat.speed*MAP_SCALE*this.faction(defender.team).mobility*(speedMultiplier>1?speedMultiplier:speedMultiplier*defenderShock)
-      const closingSpeed=defenderSpeed-targetRadialSpeed
-      const turnRadius=UNIT_TURN_RADIUS[defender.type]??0,turnAngle=turnRadius&&defender.heading!==undefined?Math.abs(Math.atan2(Math.sin(bearing-defender.heading),Math.cos(bearing-defender.heading))):0
-      const turnTime=defenderSpeed>0?turnAngle*turnRadius/defenderSpeed:0,turnProgress=turnAngle>1e-6?Math.sin(turnAngle)/turnAngle:1,turnLoss=defenderSpeed*turnTime*(1-turnProgress)
-      return closingSpeed>0&&gap+turnLoss<=closingSpeed*warningTime
+      const cacheKey=`${defender.id}:${target.id}:${speedMultiplier}`,cached=reachabilityCache.get(cacheKey)
+      if(cached!==undefined)return cached
+      const cache=(reachable:boolean)=>{reachabilityCache.set(cacheKey,reachable);return reachable}
+      const warningTime=Math.max(0,target.nuclearCountdown??10),attackDistance=this.attackRange(defender)+60
+      if(D(defender,target)<=attackDistance)return cache(true)
+      const stepSeconds=.05
+      if(warningTime<=0||this.movementSpeed(defender,speedMultiplier)<=0)return cache(false)
+      const steered=UNIT[defender.type].domain==='sea'||UNIT[defender.type].domain==='air',turnRadius=UNIT_TURN_RADIUS[defender.type]??(UNIT[defender.type].domain==='sea'?190:230)
+      const targetDestination=target.target, targetTurnRadius=UNIT_TURN_RADIUS.b2??200
+      let x=defender.x,y=defender.y,targetX=target.x,targetY=target.y,heading=defender.heading??Math.atan2(targetY-y,targetX-x),targetHeading=target.heading??0,elapsed=0
+      const simulatedDefender={...defender},simulatedTarget={...target}
+      while(elapsed<warningTime){
+        const dt=Math.min(stepSeconds,warningTime-elapsed),futureTick=elapsed+dt
+        simulatedDefender.x=x;simulatedDefender.y=y;simulatedTarget.x=targetX;simulatedTarget.y=targetY
+        const defenderSpeed=this.movementSpeed(simulatedDefender,speedMultiplier,futureTick),targetSpeed=this.movementSpeed(simulatedTarget,1,futureTick),bearing=Math.atan2(targetY-y,targetX-x)
+        if(steered){const delta=Math.atan2(Math.sin(bearing-heading),Math.cos(bearing-heading)),turnBudget=Math.min(Math.PI,defenderSpeed/turnRadius*dt);heading+=Math.max(-turnBudget,Math.min(turnBudget,delta))}
+        else heading=bearing
+        x+=Math.cos(heading)*defenderSpeed*dt;y+=Math.sin(heading)*defenderSpeed*dt
+        if(targetDestination&&D({x:targetX,y:targetY},targetDestination)>6){const targetBearing=Math.atan2(targetDestination.y-targetY,targetDestination.x-targetX),targetDelta=Math.atan2(Math.sin(targetBearing-targetHeading),Math.cos(targetBearing-targetHeading)),targetTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt);targetHeading+=Math.max(-targetTurnBudget,Math.min(targetTurnBudget,targetDelta));targetX+=Math.cos(targetHeading)*targetSpeed*dt;targetY+=Math.sin(targetHeading)*targetSpeed*dt}
+        elapsed+=dt
+        if(Math.hypot(targetX-x,targetY-y)<=attackDistance)return cache(true)
+      }
+      return cache(false)
     }
     const canInterceptorReach=(defender:UnitState,target:UnitState)=>canCloseWithinWarning(defender,target,1.2)
     const orderedInterceptors=[...interceptorDefenders].sort((a,b)=>{
@@ -1549,15 +1570,25 @@ export class RTSGame {
       if(assigned&&canInterceptorReach(defender,assigned))interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
       else defender.targetId=null
     }
-    // A six-interceptor group owns its first warning target. New bombers draw
-    // from a reserve group; refill damaged groups before committing a new group.
+    // An established six-interceptor group keeps its target while any member
+    // remains assigned. Reserves form groups for new warnings instead of
+    // stripping a later defense line to refill a depleted earlier group.
     const interceptorCapacity=6
     for(const bomber of activeBombers)bomber.nuclearDefenseGroupCommitted=(interceptorAssignments.get(bomber.id)??0)>0
     for(const defender of orderedInterceptors){
       if(activeIds.has(defender.targetId??-1))continue
-      const target=activeBombers.filter(unit=>canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity&&(!unit.nuclearDefenseGroupCommitted||(interceptorAssignments.get(unit.id)??0)>0)).sort((a,b)=>Number((interceptorAssignments.get(b.id)??0)>0)-Number((interceptorAssignments.get(a.id)??0)>0)||(interceptorAssignments.get(b.id)??0)-(interceptorAssignments.get(a.id)??0)||D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
+      const target=activeBombers.filter(unit=>canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity&&!previouslyCommittedGroups.has(unit.id)).sort((a,b)=>D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
       if(!target)continue
       defender.targetId=target.id;defender.target=null;defender.attackMove=false;target.nuclearDefenseGroupCommitted=true;interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
+    }
+    // Preserve established targets while reserving enough units for every new
+    // warning. Once those new groups are formed, spare interceptors can refill
+    // surviving groups that took losses instead of leaving them permanently thin.
+    for(const defender of orderedInterceptors){
+      if(activeIds.has(defender.targetId??-1))continue
+      const target=activeBombers.filter(unit=>previouslyCommittedGroups.has(unit.id)&&canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||a.id-b.id)[0]
+      if(!target)continue
+      defender.targetId=target.id;defender.target=null;defender.attackMove=false;interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
     }
     while(true){
       const overloaded=activeBombers.filter(unit=>(interceptorAssignments.get(unit.id)??0)>interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(b.id)??0)-(interceptorAssignments.get(a.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
@@ -1810,7 +1841,7 @@ export class RTSGame {
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
   private aiNuclearDevelopmentPending(team:Team){return this.nuclearEraEnabled&&(this.era[team]<4||!this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.aiNuclearGoalCost(team)!==null)}
-  private aiShouldAssault(team:Team){const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840;return this.era[team]>=1&&this.time>difficultyTime+(this.aiNuclearDevelopmentPending(team)?600:0)}
+  private aiShouldAssault(team:Team){const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840;return this.era[team]>=1&&this.time>difficultyTime+(this.aiNuclearDevelopmentPending(team)?300:0)}
   private aiNuclearThreatensTeam(team:Team,bomber:UnitState){
     if(bomber.nuclearTargetTeam!==undefined)return this.isAlly(team,bomber.nuclearTargetTeam)
     if(bomber.targetId!==null){
@@ -1839,7 +1870,7 @@ export class RTSGame {
     const hq=this.buildings.find(building=>building.team===team&&building.type==='hq')
     if(!hq)return false
     const homeRegion=landRegionAt(this.mapId,hq.x,hq.y)
-    if(this.buildings.some(building=>building.team===team&&building.type==='outpost'&&building.progress>=1&&landRegionAt(this.mapId,building.x,building.y)!==homeRegion))return false
+    if(this.buildings.some(building=>building.team===team&&building.type==='outpost'&&building.hp>0&&landRegionAt(this.mapId,building.x,building.y)!==homeRegion))return false
     return MAPS[this.mapId].islands.some((_,region)=>region!==homeRegion&&this.nodes.some(node=>landRegionAt(this.mapId,node.x,node.y)===region&&(node.amount>0||this.isNaturalRegrowthNode(node))&&!this.inFallout(node))&&!this.buildings.some(building=>building.type==='hq'&&!this.isAlly(team,building.team)&&landRegionAt(this.mapId,building.x,building.y)===region))
   }
   private aiNuclearGoalCost(team:Team,includeFleetReserve=false):Wallet|null{
@@ -1861,17 +1892,20 @@ export class RTSGame {
     if(!this.units.some(unit=>unit.team===team&&unit.type==='b2'))return b2Count<1?UNIT.b2.cost:null
     return includeFleetReserve&&this.nuclearWarheads[team]>0&&b2Count<AI_NUCLEAR_B2_FLEET_TARGET?UNIT.b2.cost:null
   }
-  private aiNavalWoodReserve(team:Team){
-    let reserve=this.era[team]>=1&&!this.buildings.some(building=>building.team===team&&building.type==='dock')?BUILDING.dock.cost.wood:0
+  private aiNeedsArmyTransport(team:Team){
+    if(!this.aiShouldLandOnIsles(team)||this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport))return false
+    const count=this.units.filter(unit=>unit.team===team&&unit.type==='transport').length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type==='transport').length,0)
+    return count<2
+  }
+  private aiNavalWoodReserve(team:Team,ignoreDock=false,queuedType?:UnitType){
+    let reserve=!ignoreDock&&this.era[team]>=1&&!this.buildings.some(building=>building.team===team&&building.type==='dock')?BUILDING.dock.cost.wood:0
     if(this.era[team]<1)return reserve
-    const targets:Array<[UnitType,number]>=[
-      ['transport',this.aiShouldLandOnIsles(team)?2:1],
-      ['gunboat',2],['fastboat',2],
-      ['warship',this.era[team]>=2?3:0],
-      ['destroyer',this.era[team]>=3?1:0],['armoredship',this.era[team]>=3?1:0]
-    ]
+    // Keep the dock and the first resource transport affordable. Reserving the
+    // whole future combat fleet here starves housing and era buildings before
+    // naval production runs; combat ships use the wood left after core growth.
+    const targets:Array<[UnitType,number]>=[['transport',1]]
     for(const [type,target] of targets){
-      const count=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
+      const count=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)+(queuedType===type?1:0)
       reserve+=Math.max(0,target-count)*UNIT[type].cost.wood
     }
     return reserve
@@ -1887,21 +1921,29 @@ export class RTSGame {
     return this.aiBuildBuilding(team,type,origin)
   }
   private aiBuildingReserve(team:Team,type:BuildingType):Wallet{
-    const dockUnderway=this.buildings.some(building=>building.team===team&&building.type==='dock')
     const reserve:Wallet=empty()
     const nextEra=this.era[team]+1
     const nuclearGoal=this.aiNuclearGoalCost(team,true)
     const nuclearGoalBuilding=(type==='nuclear-plant'&&this.hasTech(team,'nuclear-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='nuclear-plant'&&building.progress>=1))||(type==='mech-yard'&&this.hasTech(team,'giant-mech-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='mech-yard'&&building.progress>=1))
     const nuclearResourceBuilding=!!nuclearGoal&&((type==='quarry'&&this.wallets[team].stone<nuclearGoal.stone)||(type==='mine'&&this.wallets[team].metal<nuclearGoal.metal)||(type==='windfarm'&&this.wallets[team].fuel<nuclearGoal.fuel))
-    const nuclearPriorityBuilding=nuclearGoalBuilding||nuclearResourceBuilding
+    const populationHousing=type==='house'
+    reserve.wood+=this.aiNavalWoodReserve(team,type==='dock'||type==='outpost'||populationHousing)
+    // The forge is a prerequisite for nuclear engineering. Do not reserve its
+    // metal cost and leave the AI unable to unlock the market when natural
+    // metal nodes have run dry.
+    const nuclearForgePrerequisite=type==='forge'&&this.nuclearEraEnabled&&this.era[team]>=4&&!this.hasTech(team,'nuclear-engineering')
+    const nuclearPriorityBuilding=nuclearGoalBuilding||nuclearResourceBuilding||nuclearForgePrerequisite||populationHousing
     if(this.nuclearEraEnabled&&nextEra<=this.maxEra&&!nuclearPriorityBuilding)for(const resource of Object.keys(ERA_COST[nextEra]) as Resource[])reserve[resource]+=ERA_COST[nextEra][resource]
-    if(type!=='dock'&&type!=='outpost'&&this.era[team]>=1&&!dockUnderway)for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
     const airfieldReserved=this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield')
     if(type!=='airfield'&&type!=='outpost'&&airfieldReserved)for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
-    const armyTransportReserve=type!=='outpost'&&this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport'))
+    const armyTransportReserve=type!=='outpost'&&!populationHousing&&this.aiNeedsArmyTransport(team)
     if(type!=='dock'&&armyTransportReserve)for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
-    if(type!=='outpost'&&this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])reserve[resource]+=BUILDING.outpost.cost[resource]
-    if(nuclearGoal&&!nuclearPriorityBuilding)for(const resource of Object.keys(nuclearGoal) as Resource[])reserve[resource]+=nuclearGoal[resource]
+    if(type!=='outpost'&&!populationHousing&&this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])reserve[resource]+=BUILDING.outpost.cost[resource]
+    if(nuclearGoal&&!nuclearGoalBuilding&&!nuclearForgePrerequisite&&!populationHousing)for(const resource of Object.keys(nuclearGoal) as Resource[]){
+      const resourceProduced=type==='mine'&&resource==='metal'||type==='quarry'&&resource==='stone'||type==='windfarm'&&resource==='fuel'
+      if(nuclearResourceBuilding&&resourceProduced)continue
+      reserve[resource]+=nuclearGoal[resource]
+    }
     return reserve
   }
   private aiCanAffordBuilding(team:Team,type:BuildingType){
@@ -1985,19 +2027,23 @@ export class RTSGame {
     const nuclearGoal=this.aiNuclearGoalCost(team,true)
     const eraAdvanceGoal=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360?ERA_COST[4]:null
     const developmentGoal=nuclearGoal??eraAdvanceGoal
+    const islandFootholdGoal=this.aiNeedsIslandFoothold(team)?BUILDING.outpost.cost:empty()
+    const targetWood=(developmentGoal?.wood??0)+islandFootholdGoal.wood
+    const targetStone=(developmentGoal?.stone??0)+islandFootholdGoal.stone
     const needsGoalFood=!!developmentGoal&&this.wallets[team].food<developmentGoal.food
-    const needsGoalWood=!!developmentGoal&&this.wallets[team].wood<developmentGoal.wood
-    const needsGoalStone=!!developmentGoal&&this.wallets[team].stone<developmentGoal.stone
+    const needsGoalWood=targetWood>this.wallets[team].wood
+    const needsGoalStone=targetStone>this.wallets[team].stone
     const needsGoalMetal=!!developmentGoal&&this.wallets[team].metal<developmentGoal.metal
     const needsGoalFuel=!!developmentGoal&&this.wallets[team].fuel<developmentGoal.fuel
-    const woodGoalDeficit=developmentGoal?Math.max(0,developmentGoal.wood-this.wallets[team].wood)/Math.max(1,developmentGoal.wood):0
-    const stoneGoalDeficit=developmentGoal?Math.max(0,developmentGoal.stone-this.wallets[team].stone)/Math.max(1,developmentGoal.stone):0
+    const woodGoalDeficit=Math.max(0,targetWood-this.wallets[team].wood)/Math.max(1,targetWood)
+    const stoneGoalDeficit=Math.max(0,targetStone-this.wallets[team].stone)/Math.max(1,targetStone)
     const metalGoalDeficit=developmentGoal?Math.max(0,developmentGoal.metal-this.wallets[team].metal)/Math.max(1,developmentGoal.metal):0
     const fuelGoalDeficit=developmentGoal?Math.max(0,developmentGoal.fuel-this.wallets[team].fuel)/Math.max(1,developmentGoal.fuel):0
     const prioritizeWoodGoal=needsGoalWood&&woodGoalDeficit>=Math.max(stoneGoalDeficit,metalGoalDeficit,fuelGoalDeficit)
     const navalWoodReserve=this.aiNavalWoodReserve(team)
+    const armyTransportWoodReserve=this.aiNeedsArmyTransport(team)?UNIT.transport.cost.wood:0
     const prepareNuclearFuel=this.nuclearEraEnabled&&this.era[team]===3&&this.time>360
-    const woodReserveDeficit=Math.max(0,navalWoodReserve+(developmentGoal?.wood??0)-this.wallets[team].wood)
+    const woodReserveDeficit=Math.max(0,navalWoodReserve+armyTransportWoodReserve+targetWood-this.wallets[team].wood)
     const baseResourceForRole=(role:number):Resource=>this.era[team]>=3?(role===0?'food':role===1||role===2&&prioritizeWoodGoal?'wood':role===2?'stone':role===3&&(needsGoalFuel||prepareNuclearFuel)?'fuel':role===workers.length-1?'fuel':role===workers.length-2&&needsGoalFood?'food':'metal'):this.era[team]>=2&&role===workers.length-1?'fuel':role<2?'food':role===2?'wood':role===3?'stone':'metal'
     const extraWoodLimit=developmentGoal&&(needsGoalStone||needsGoalMetal||needsGoalFuel)&&!prioritizeWoodGoal?1:2
     const extraWoodCount=Math.min(extraWoodLimit,Math.ceil(woodReserveDeficit/360))
@@ -2030,21 +2076,23 @@ export class RTSGame {
       const node=candidates.sort((a,b)=>spreadCost(a)-spreadCost(b)||a.id-b.id)[0];if(node){u.harvestId=node.id;plannedHarvesters.set(node.id,(plannedHarvesters.get(node.id)??0)+1)}
     }
     this.aiExpandIsland(team,workers,workerResourceTargets)
-    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false)=>{
+    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false,priorityFuelProduction=false)=>{
       if(!this.canAfford(team,spend))return false
-      const populationCost=Object.values(UNIT).find(spec=>spec.cost===spend)?.pop??0
+      const purchasingUnit=Object.entries(UNIT).find(([,spec])=>spec.cost===spend)?.[0] as UnitType|undefined
+      const populationCost=purchasingUnit?UNIT[purchasingUnit].pop:0
       const queuedPopulation=this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.reduce((queued,item)=>queued+UNIT[item.type].pop,0),0)
       const queuedMechs=this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type==='giant-mech').length,0)
       const nuclearMechReserve=this.nuclearEraEnabled&&this.era[team]>=4&&this.hasTech(team,'giant-mech-engineering')&&!this.units.some(unit=>unit.team===team&&unit.type==='giant-mech')&&queuedMechs===0?UNIT['giant-mech'].pop:0
       if(populationCost>0&&!priorityNuclear&&this.population(team)+queuedPopulation+populationCost+nuclearMechReserve>this.populationCap(team))return false
       const nextEra=this.era[team]+1
       const reserve=nextEra<=this.maxEra&&!emergencyNuclearDefense?{...ERA_COST[nextEra]}:empty()
-      if(this.era[team]>=1&&!this.buildings.some(building=>building.team===team&&building.type==='dock'))for(const resource of Object.keys(BUILDING.dock.cost) as Resource[])reserve[resource]+=BUILDING.dock.cost[resource]
+      if(priorityFuelProduction&&this.nuclearEraEnabled&&this.era[team]===3)reserve.fuel=0
       if(!priorityTransport&&this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield'))for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]
-      if(!priorityTransport&&this.aiShouldLandOnIsles(team)&&!this.units.some(unit=>unit.team===team&&unit.type==='transport'&&unit.aiArmyTransport)&&!this.buildings.filter(building=>building.team===team).some(building=>building.queue.some(item=>item.type==='transport')))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
+      if(!priorityTransport&&this.aiNeedsArmyTransport(team))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
       if(this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])reserve[resource]+=BUILDING.outpost.cost[resource]
       const nuclearGoal=this.aiNuclearGoalCost(team,true)
-      if(!priorityNuclear&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[])reserve[resource]+=nuclearGoal[resource]
+      if(!priorityNuclear&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[])if(!(priorityFuelProduction&&resource==='fuel'))reserve[resource]+=nuclearGoal[resource]
+      reserve.wood+=this.aiNavalWoodReserve(team,false,purchasingUnit)
       if(nextEra>3&&!priorityTransport&&!priorityNuclear&&!priorityAirforce){
         for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
           const current=this.units.filter(unit=>unit.team===team&&unit.type===type).length+this.buildings.filter(building=>building.team===team).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
@@ -2076,8 +2124,18 @@ export class RTSGame {
       }
     }
     let techOrder=Object.keys(TECHNOLOGIES) as TechId[]
-    if(this.nuclearEraEnabled&&this.era[team]>=4){const nuclearPriority:TechId[]=['nuclear-engineering','giant-mech-engineering','strategic-nuclear-weapons'];techOrder=[...nuclearPriority,...techOrder.filter(tech=>!nuclearPriority.includes(tech))]}
-    for(const tech of techOrder){const spec=TECHNOLOGIES[tech],priorityNuclear=tech==='nuclear-engineering'||tech==='strategic-nuclear-weapons'||tech==='giant-mech-engineering';if(spec.faction&&spec.faction!==this.factions[team])continue;if(this.era[team]>=spec.era&&!this.hasTech(team,tech)&&this.buildings.some(b=>b.team===team&&b.type===spec.building&&b.progress>=1)&&canSpendWithoutBlockingEra(spec.cost,false,priorityNuclear))this.research(tech,team)}
+    let nuclearPriority:TechId[]=[]
+    let bootstrapTrade:TechId[]=[]
+    let bootstrapRenewables:TechId[]=[]
+    if(this.nuclearEraEnabled&&this.era[team]>=4){
+      nuclearPriority=['nuclear-engineering','giant-mech-engineering','strategic-nuclear-weapons']
+      bootstrapTrade=nuclearGoal&&this.wallets[team].metal<nuclearGoal.metal&&!this.hasTech(team,'trade')?['trade']:[]
+    }
+    bootstrapRenewables=this.nuclearEraEnabled&&this.era[team]>=3&&developmentGoal&&this.wallets[team].fuel<developmentGoal.fuel&&!this.hasTech(team,'renewables')?['renewables']:[]
+    if(nuclearPriority.length||bootstrapTrade.length||bootstrapRenewables.length){
+      techOrder=[...nuclearPriority,...bootstrapTrade,...bootstrapRenewables,...techOrder.filter(tech=>!nuclearPriority.includes(tech)&&!bootstrapTrade.includes(tech)&&!bootstrapRenewables.includes(tech))]
+    }
+    for(const tech of techOrder){const spec=TECHNOLOGIES[tech],priorityNuclear=tech==='nuclear-engineering'||tech==='strategic-nuclear-weapons'||tech==='giant-mech-engineering'||bootstrapTrade.includes(tech),priorityFuelProduction=bootstrapRenewables.includes(tech);if(spec.faction&&spec.faction!==this.factions[team])continue;if(this.era[team]>=spec.era&&!this.hasTech(team,tech)&&this.buildings.some(b=>b.team===team&&b.type===spec.building&&b.progress>=1)&&canSpendWithoutBlockingEra(spec.cost,false,priorityNuclear,false,false,priorityFuelProduction))this.research(tech,team)}
     const difficultyDelay=this.aiDifficulty==='easy'?90:0
     const keepsIslandFoothold=(cost:Wallet)=>!this.aiNeedsIslandFoothold(team)||(Object.keys(BUILDING.outpost.cost) as Resource[]).every(resource=>this.wallets[team][resource]-cost[resource]>=BUILDING.outpost.cost[resource])
     if(this.time>65+difficultyDelay&&this.era[team]<1&&keepsIslandFoothold(ERA_COST[1]))this.advance(team)
@@ -2100,6 +2158,9 @@ export class RTSGame {
     }
     const farms=this.buildings.filter(b=>b.team===team&&b.type==='farm').length
     if(farms<2)this.aiMaintainBuilding(team,'farm',{x:hq.x-direction*(130+farms*115),y:hq.y+180+farms*55})
+    // Preserve the newly unlocked cavalry producer before optional early-era
+    // barracks/range expansion spends the wood reserved for the dock.
+    if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.aiMaintainBuilding(team,'stable',{x:hq.x+direction*260,y:hq.y+35})
     if(!this.buildings.some(building=>building.team===team&&building.type==='barracks'))this.aiMaintainBuilding(team,'barracks',{x:hq.x+direction*165,y:hq.y-115})
     if(!this.buildings.some(building=>building.team===team&&building.type==='range'))this.aiMaintainBuilding(team,'range',{x:hq.x+direction*155,y:hq.y+105})
     const mineTarget=Math.max(300,(nuclearGoal?.metal??0)-BUILDING.mine.cost.metal)
@@ -2115,7 +2176,6 @@ export class RTSGame {
       for(const deposit of deposits)if(this.aiMaintainBuilding(team,'quarry',deposit))break
     }
     if(ai.length<24){if(canSpendWithoutBlockingEra(UNIT.infantry.cost))this.train('infantry',team);if(this.tick%3===0&&canSpendWithoutBlockingEra(UNIT.archer.cost))this.train('archer',team)}
-    if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='stable'))this.aiMaintainBuilding(team,'stable',{x:hq.x+direction*260,y:hq.y+35})
     if(this.era[team]>=1&&ai.length<30&&canSpendWithoutBlockingEra(UNIT.cavalry.cost))this.train('cavalry',team)
     if(this.era[team]>=2&&!this.buildings.some(b=>b.team===team&&b.type==='forge'))this.aiMaintainBuilding(team,'forge',{x:hq.x+direction*270,y:hq.y-205})
     if(this.hasTech(team,'renewables')&&this.buildings.filter(b=>b.team===team&&b.type==='windfarm').length<2){const count=this.buildings.filter(b=>b.team===team&&b.type==='windfarm').length;this.aiMaintainBuilding(team,'windfarm',{x:hq.x-direction*(300+count*85),y:hq.y-255-count*50})}
@@ -2154,7 +2214,8 @@ export class RTSGame {
       tradeReserve.wood+=this.aiNavalWoodReserve(team)
       if(this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield'))for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])tradeReserve[resource]+=BUILDING.airfield.cost[resource]
       if(this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])tradeReserve[resource]+=BUILDING.outpost.cost[resource]
-      if(marketUnlocked&&this.wallets[team].metal<metalReserve&&this.wallets[team].food-180>=Math.max(420,tradeReserve.food))this.trade('food-metal',team)
+      const foodMetalReserve=nuclearGoal?tradeReserve.food:Math.max(420,tradeReserve.food)
+      if(marketUnlocked&&this.wallets[team].metal<metalReserve&&this.wallets[team].food-180>=foodMetalReserve)this.trade('food-metal',team)
       if(marketUnlocked&&this.wallets[team].fuel<fuelReserve&&this.wallets[team].wood-180>=tradeReserve.wood)this.trade('wood-energy',team)
       const woodImportCost=marketUnlocked?160:240,woodImportAmount=marketUnlocked?100:120
       if(this.wallets[team].wood<tradeReserve.wood+woodImportAmount&&this.wallets[team].metal-woodImportCost>=Math.max(tradeReserve.metal,metalReserve))this.trade('metal-wood',team)

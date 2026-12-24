@@ -114,7 +114,7 @@ export class V2Multiplayer {
     return true
   }
 
-  async createAuthoritative(capacity: 2 | 4 | 6 | 8, map: string, mode: 'ffa' | '2v2' | '3v3' | '4v4', faction: string, nuclearEraEnabled = false) {
+  async createAuthoritative(capacity: 2 | 4 | 6 | 8, map: string, mode: 'ffa' | '2v2' | '3v3' | '4v4', faction: string, nuclearEraEnabled = true) {
     await this.openAuthority('host', { type: 'create', capacity, map, mode, faction, nuclearEraEnabled, clientId: this.clientId })
   }
 
@@ -183,7 +183,7 @@ export class V2Multiplayer {
         } else if (message.type === 'room-status') {
           this.authorityConnected = Number(message.connected) || 0
           this.onStatus(`房間代碼：${this.code} · 真人已連線 ${this.authorityConnected}/${this.capacity} 人${message.started ? ' · 戰局進行中' : ''}`)
-          if (Array.isArray(message.players)) this.onLobby(message.players.filter((player): player is V2LobbyPlayer => player && Number.isInteger(player.team) && typeof player.connected === 'boolean' && typeof player.ready === 'boolean' && typeof player.faction === 'string'), message.mode === '2v2' || message.mode === '3v3' || message.mode === '4v4' ? message.mode : 'ffa', message.nuclearEraEnabled === true)
+          if (Array.isArray(message.players)) this.onLobby(message.players.filter((player): player is V2LobbyPlayer => player && Number.isInteger(player.team) && typeof player.connected === 'boolean' && typeof player.ready === 'boolean' && typeof player.faction === 'string'), message.mode === '2v2' || message.mode === '3v3' || message.mode === '4v4' ? message.mode : 'ffa', typeof message.nuclearEraEnabled === 'boolean' ? message.nuclearEraEnabled : undefined)
         } else if (message.type === 'pong' && Number.isFinite(message.nonce)) {
           const milliseconds = Math.max(0, Date.now() - Number(message.nonce))
           this.onLatency('權威伺服器', milliseconds)
@@ -332,7 +332,7 @@ export class V2Multiplayer {
         } else if (message.type === 'room-status') {
           this.authorityConnected = Number(message.connected) || 0
           this.onStatus(`房間代碼：${this.code} · 真人已連線 ${this.authorityConnected}/${this.capacity} 人${message.started ? ' · 戰局進行中' : ''}`)
-          if (Array.isArray(message.players)) this.onLobby(message.players.filter((player): player is V2LobbyPlayer => player && Number.isInteger(player.team) && typeof player.connected === 'boolean' && typeof player.ready === 'boolean' && typeof player.faction === 'string'), message.mode === '2v2' || message.mode === '3v3' || message.mode === '4v4' ? message.mode : 'ffa', message.nuclearEraEnabled === true)
+          if (Array.isArray(message.players)) this.onLobby(message.players.filter((player): player is V2LobbyPlayer => player && Number.isInteger(player.team) && typeof player.connected === 'boolean' && typeof player.ready === 'boolean' && typeof player.faction === 'string'), message.mode === '2v2' || message.mode === '3v3' || message.mode === '4v4' ? message.mode : 'ffa', typeof message.nuclearEraEnabled === 'boolean' ? message.nuclearEraEnabled : undefined)
         } else if (message.type === 'pong' && Number.isFinite(message.nonce)) {
           const milliseconds = Math.max(0, Date.now() - Number(message.nonce))
           this.onLatency('權威伺服器', milliseconds)

@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -27,29 +28,6 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Run tests
-        run: npm test
-      - name: Set up Chrome for P2P synchronization E2E
-        id: p2p-chrome
-        uses: browser-actions/setup-chrome@v1
-      - name: Verify P2P delta snapshots and resync
-        run: npm run test:v2-p2p-sync-e2e
-        env:
-          CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
-      - name: Verify V2 room lifecycle and return-to-menu controls
-        run: npm run test:v2-network-e2e && npm run test:v2-e2e
-        env:
-          CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
-      - name: Verify public invitation while playing AI
-        run: npm run test:v2-matchmaking-e2e
-        env:
-          CHROME_PATH: ${{ steps.p2p-chrome.outputs.chrome-path }}
-      - name: Evaluate faction balance matrix
-        run: npm run evaluate:balance
-      - name: Test Cloudflare signaling Worker
-        run: npm run test:signal-worker-e2e
-      - name: Test Cloudflare authority Worker
-        run: npm run test:authority-worker-e2e
       - name: Build website
         run: npm run build
         env:

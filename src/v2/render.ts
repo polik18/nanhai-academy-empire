@@ -1,16 +1,44 @@
 import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, islandBoundaryRadius, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 import { minimapRectForViewport } from './layout'
 import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientation'
-import { BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from './art-manifest'
+import { BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_HOUSE_ART, SEA_AIR_ATLAS_CELLS, UNIT_ATLAS_CELLS } from './art-manifest'
 
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
+const FACTION_LIVERY:Record<Faction,{base:string;accent:string;light:string}>={jianguo:{base:'#176f9f',accent:'#f1d38b',light:'#65c5ed'},guoyu:{base:'#58316f',accent:'#f6e9c7',light:'#d4a7df'},shiyou:{base:'#267b75',accent:'#f2a878',light:'#f6df9b'}}
+const ERA_GROUND_STYLES=[
+  {lowland:['#71814e','#596d43','#485d3e'],coast:['#537451','#3e684c','#315643'],trail:'#bbab7a',decoration:'none'},
+  {lowland:['#756f49','#605f3e','#4b5037'],coast:['#5e704a','#455d42','#354c3b'],trail:'#b4a47a',decoration:'sepia(.1) saturate(.88)'},
+  {lowland:['#68794f','#526e48','#406043'],coast:['#557a52','#41704b','#31563f'],trail:'#9da77c',decoration:'saturate(1.08)'},
+  {lowland:['#82904f','#66814b','#4a6b3e'],coast:['#638254','#4b7548','#365b3b'],trail:'#a4b17c',decoration:'saturate(1.18) hue-rotate(-7deg)'},
+  {lowland:['#61765b','#4a6050','#354a43'],coast:['#506c59','#3e594d','#2d4743'],trail:'#8c9a83',decoration:'saturate(.78) hue-rotate(11deg)'}
+] as const
 const R=(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,color:string)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 const T=(ctx:CanvasRenderingContext2D,v:string,x:number,y:number,size:number,color:string,bold=700)=>{ctx.fillStyle=color;ctx.font=`${bold} ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v,x,y)}
+const drawFactionInsignia=(ctx:CanvasRenderingContext2D,faction:Faction,x:number,y:number,r:number)=>{
+  const {base,accent,light}=FACTION_LIVERY[faction],scale=Math.max(3.2,Math.min(6.4,r))
+  ctx.save();ctx.translate(x,y);ctx.lineWidth=Math.max(1,scale*.2);ctx.strokeStyle='#17252b';ctx.fillStyle=base
+  ctx.beginPath();ctx.arc(0,0,scale,0,Math.PI*2);ctx.fill();ctx.stroke()
+  if(faction==='jianguo'){
+    ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,-scale*.68);ctx.lineTo(scale*.49,-scale*.22);ctx.lineTo(scale*.35,scale*.43);ctx.lineTo(0,scale*.7);ctx.lineTo(-scale*.35,scale*.43);ctx.lineTo(-scale*.49,-scale*.22);ctx.closePath();ctx.fill()
+    ctx.strokeStyle='#246b91';ctx.lineWidth=Math.max(.8,scale*.14);ctx.beginPath();ctx.moveTo(-scale*.18,-scale*.16);ctx.lineTo(scale*.18,-scale*.16);ctx.lineTo(scale*.18,scale*.27);ctx.lineTo(-scale*.18,scale*.27);ctx.stroke()
+  }else if(faction==='guoyu'){
+    ctx.fillStyle=accent;ctx.beginPath();ctx.arc(0,0,scale*.55,-Math.PI*.72,Math.PI*.72);ctx.fill()
+    ctx.fillStyle=base;ctx.beginPath();ctx.arc(scale*.22,-scale*.1,scale*.47,0,Math.PI*2);ctx.fill()
+    ctx.fillStyle=accent;ctx.beginPath();ctx.arc(-scale*.32,scale*.12,scale*.1,0,Math.PI*2);ctx.arc(-scale*.12,scale*.3,scale*.1,0,Math.PI*2);ctx.arc(-scale*.52,scale*.3,scale*.1,0,Math.PI*2);ctx.fill()
+  }else{
+    ctx.fillStyle=accent
+    for(let petal=0;petal<5;petal++){ctx.beginPath();ctx.arc(Math.cos(petal*Math.PI*.4)*scale*.35,Math.sin(petal*Math.PI*.4)*scale*.35,scale*.2,0,Math.PI*2);ctx.fill()}
+    ctx.fillStyle=light;ctx.beginPath();ctx.arc(0,0,scale*.16,0,Math.PI*2);ctx.fill()
+  }
+  ctx.restore()
+}
 type UnitMotion={x:number;y:number;targetX:number;targetY:number;stateX:number;stateY:number;heading:number;targetHeading:number;stateHeading:number;start:number;duration:number;lastUpdate:number}
 const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const AA_VEHICLE_URL:Record<Faction,string>=Object.fromEntries(Object.entries(DEDICATED_UNIT_ART['aa-vehicle']).map(([faction,asset])=>[faction,new URL(`../assets/${asset}`,import.meta.url).href])) as Record<Faction,string>
 const MODERN_UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
+const SEA_AIR_ATLAS_URL=new URL('../assets/nanhai-sea-air-topdown-v1.png',import.meta.url).href
+const EARLY_SEA_ATLAS_URL=new URL('../assets/nanhai-sea-early-topdown-v1.png',import.meta.url).href
 
 export class Renderer {
   onLazyArtLoaded:(url:string)=>void=()=>{}
@@ -44,12 +72,15 @@ export class Renderer {
   private fogGame:RTSGame|null=null
   private fogTick=-1
   private fogTeam:Team=-1 as Team
-  private terrainCache=new Map<MapId,HTMLCanvasElement>()
+  private terrainCache=new Map<string,HTMLCanvasElement>()
+  private terrainEraTransition:{from:number;to:number;started:number}|null=null
+  private terrainTargetEra:number|null=null
   private commandMarkers:Array<{x:number;y:number;started:number;mode:'move'|'attack-move'|'patrol'|'rally'}>=[]
   private buildingAtlases:HTMLImageElement[]=[new Image(),new Image(),new Image(),new Image(),new Image()]
   private keyedBuildingAtlas:HTMLCanvasElement|null=null
   private eraHouseImages:HTMLImageElement[]=[new Image(),new Image(),new Image()]
   private terrainAtlas=new Image()
+  private terrainEraAtlas=new Image()
   private landscapeAtlas=new Image()
   private resourceAtlas=new Image()
   private mineImage=new Image()
@@ -63,9 +94,13 @@ export class Renderer {
   private b2Image=new Image()
   private ruinsImage=new Image()
   private terrainTiles:{sea:HTMLCanvasElement;land:HTMLCanvasElement}|null=null
+  private terrainEraLandTiles:HTMLCanvasElement[]=[]
   private aaVehicleImages:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
   private unitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
+  private seaAirLiverySprites=new Map<string,HTMLCanvasElement>()
   private modernUnitAtlases:Record<Faction,HTMLImageElement>={jianguo:new Image(),guoyu:new Image(),shiyou:new Image()}
+  private seaAirAtlas:HTMLImageElement=new Image()
+  private earlySeaAtlas:HTMLImageElement=new Image()
   private fogCanvas:HTMLCanvasElement
   private fogCtx:CanvasRenderingContext2D
   private fogVisibleCanvas!:HTMLCanvasElement
@@ -90,9 +125,13 @@ export class Renderer {
     this.startImage(this.buildingAtlases[0],buildingUrl,retry)
     this.terrainAtlas.onload=()=>{const size=Math.floor(this.terrainAtlas.naturalHeight/2),sea=document.createElement('canvas'),land=document.createElement('canvas');sea.width=land.width=size;sea.height=land.height=size;sea.getContext('2d')!.drawImage(this.terrainAtlas,0,0,this.terrainAtlas.naturalWidth,size,0,0,size,size);land.getContext('2d')!.drawImage(this.terrainAtlas,0,size,this.terrainAtlas.naturalWidth,this.terrainAtlas.naturalHeight-size,0,0,size,size);this.terrainTiles={sea,land};this.terrainCache.clear()}
     this.startImage(this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href,retry)
+    this.terrainEraAtlas.onload=()=>{const cellWidth=this.terrainEraAtlas.naturalWidth/2,cellHeight=this.terrainEraAtlas.naturalHeight/2;this.terrainEraLandTiles=Array.from({length:4},(_,era)=>{const tile=document.createElement('canvas');tile.width=Math.ceil(cellWidth);tile.height=Math.ceil(cellHeight);tile.getContext('2d')!.drawImage(this.terrainEraAtlas,era%2*cellWidth,Math.floor(era/2)*cellHeight,cellWidth,cellHeight,0,0,tile.width,tile.height);this.seamBlendGroundTile(tile);return tile});this.terrainCache.clear()}
+    this.startImage(this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href,retry)
     this.landscapeAtlas.onload=()=>this.terrainCache.clear();this.startImage(this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href,retry)
     this.startImage(this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href,retry)
     if(retry)for(const [image,url] of [
+      [this.seaAirAtlas,SEA_AIR_ATLAS_URL],
+      [this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],
       [this.mineImage,new URL(`../assets/${DEDICATED_BUILDING_ART.mine}`,import.meta.url).href],
       [this.quarryImage,new URL(`../assets/${DEDICATED_BUILDING_ART.quarry}`,import.meta.url).href],
       [this.shelterImage,new URL(`../assets/${DEDICATED_BUILDING_ART.shelter}`,import.meta.url).href],
@@ -102,6 +141,7 @@ export class Renderer {
     ] as Array<[HTMLImageElement,string]>)if(image.src)this.startImage(image,url,true)
     if(retry)for(const faction of Object.keys(UNIT_ATLAS_URL) as Faction[])if(this.unitAtlases[faction].src)this.startImage(this.unitAtlases[faction],UNIT_ATLAS_URL[faction],true)
   }
+  private seamBlendGroundTile(tile:HTMLCanvasElement){const context=tile.getContext('2d',{willReadFrequently:true});if(!context)return;const {width,height}=tile,source=context.getImageData(0,0,width,height),horizontal=context.createImageData(width,height),output=context.createImageData(width,height),band=Math.max(1,Math.min(40,Math.floor(Math.min(width,height)/8)));for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(x,width-1-x),weight=edge<band?(1-edge/band)*.5:0,oppositeX=width-1-x,index=(y*width+x)*4,opposite=(y*width+oppositeX)*4;for(let channel=0;channel<4;channel++)horizontal.data[index+channel]=source.data[index+channel]*(1-weight)+source.data[opposite+channel]*weight}for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(y,height-1-y),weight=edge<band?(1-edge/band)*.5:0,oppositeY=height-1-y,index=(y*width+x)*4,opposite=(oppositeY*width+x)*4;for(let channel=0;channel<4;channel++)output.data[index+channel]=horizontal.data[index+channel]*(1-weight)+horizontal.data[opposite+channel]*weight}context.putImageData(output,0,0)}
   loadDeferredArt(retry=false,includeNuclear=false){
     if(retry){
       for(let era=1;era<=3;era++){
@@ -161,21 +201,24 @@ export class Renderer {
   minimapContains(x:number,y:number){const r=this.minimapRect();return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}
   minimapPanTo(x:number,y:number){const r=this.minimapRect();x=clamp(x,r.x,r.x+r.w);y=clamp(y,r.y,r.y+r.h);this.center((x-r.x)/r.w*WORLD.width,(y-r.y)/r.h*WORLD.height)}
   minimapClick(x:number,y:number){if(!this.minimapContains(x,y))return false;this.minimapPanTo(x,y);return true}
-  private terrainBase(mapId:MapId){const c=this.ctx
+  private terrainBase(mapId:MapId,era:number){const c=this.ctx,style=ERA_GROUND_STYLES[clamp(era,0,4)],palette=mapId==='lowland'?style.lowland:style.coast
     const sea=c.createLinearGradient(0,0,0,WORLD.height);sea.addColorStop(0,'#276277');sea.addColorStop(1,'#153e5e');c.fillStyle=sea;c.fillRect(0,0,WORLD.width,WORLD.height);if(this.terrainTiles){c.save();c.globalAlpha=.52;const water=c.createPattern(this.terrainTiles.sea,'repeat');if(water){c.fillStyle=water;c.fillRect(0,0,WORLD.width,WORLD.height)}c.restore()}
-    if(MAPS[mapId].islands.length){for(const island of MAPS[mapId].islands){c.fillStyle='#b5a078';this.islandPath(c,island,1.08);c.fill();c.fillStyle='#476f50';this.islandPath(c,island,.94);c.fill()}this.paintLandTexture(mapId)}
+    if(MAPS[mapId].islands.length){for(const island of MAPS[mapId].islands){c.fillStyle=era===0?'#b5a078':style.trail;this.islandPath(c,island,1.08);c.fill();c.fillStyle=era===0?'#476f50':palette[0];this.islandPath(c,island,.94);c.fill()}this.paintLandTexture(mapId,era)}
     else{
-      const land=c.createLinearGradient(0,0,0,WORLD.height);land.addColorStop(0,mapId==='lowland'?'#71814e':'#537451');land.addColorStop(.65,mapId==='lowland'?'#596d43':'#3e684c');land.addColorStop(1,mapId==='lowland'?'#485d3e':'#315643');c.fillStyle=land;c.beginPath();c.moveTo(0,0);c.lineTo(WORLD.width,0);for(let x=WORLD.width;x>=0;x-=18)c.lineTo(x,coastlineAt(mapId,x));c.closePath();c.fill()
+      const land=c.createLinearGradient(0,0,0,WORLD.height);land.addColorStop(0,palette[0]);land.addColorStop(.65,palette[1]);land.addColorStop(1,palette[2]);c.fillStyle=land;c.beginPath();c.moveTo(0,0);c.lineTo(WORLD.width,0);for(let x=WORLD.width;x>=0;x-=18)c.lineTo(x,coastlineAt(mapId,x));c.closePath();c.fill()
       // Soft, uneven ground cover replaces the old 80px checkerboard tiles.
       c.save();for(let y=35;y< WORLD.height;y+=47)for(let x=26;x<WORLD.width;x+=53){if(!isLandAt(mapId,x,y))continue;const n=Math.sin(x*.037+y*.021)+Math.cos(x*.019-y*.043);if(n<.55)continue;c.globalAlpha=.035+Math.min(.045,(n-.55)*.035);c.fillStyle=(Math.sin(x*.011+y*.029)>0)?'#d4c884':'#172f35';c.beginPath();c.ellipse(x,y,13+Math.abs(Math.sin(x*.03))*14,7+Math.abs(Math.cos(y*.02))*8,Math.sin(x+y)*.6,0,Math.PI*2);c.fill()}c.restore()
-      c.fillStyle='#837957';c.beginPath();c.moveTo(0,coastlineAt(mapId,0)-48);for(let x=0;x<=WORLD.width;x+=24)c.lineTo(x,coastlineAt(mapId,x)-42);for(let x=WORLD.width;x>=0;x-=24)c.lineTo(x,coastlineAt(mapId,x)+42);c.closePath();c.fill()
-      this.paintLandTexture(mapId)
+      c.fillStyle=style.trail;c.beginPath();c.moveTo(0,coastlineAt(mapId,0)-48);for(let x=0;x<=WORLD.width;x+=24)c.lineTo(x,coastlineAt(mapId,x)-42);for(let x=WORLD.width;x>=0;x-=24)c.lineTo(x,coastlineAt(mapId,x)+42);c.closePath();c.fill()
+      this.paintLandTexture(mapId,era)
     }
-    if(this.landscapeAtlas.complete&&this.landscapeAtlas.naturalWidth){const cellWidth=this.landscapeAtlas.naturalWidth/4,cellHeight=this.landscapeAtlas.naturalHeight/2;for(const d of this.decorations){if(!isLandAt(mapId,d.x,d.y))continue;const size=d.size*(d.kind<=2?5.2:4.6);c.drawImage(this.landscapeAtlas,(d.kind%4)*cellWidth,Math.floor(d.kind/4)*cellHeight,cellWidth,cellHeight,d.x-size/2,d.y-size*.87,size,size)}}
-    if(!MAPS[mapId].islands.length){c.fillStyle='#645b43';c.globalAlpha=.38;c.beginPath();c.moveTo(290,720);c.bezierCurveTo(700,680,700,500,1100,420);c.bezierCurveTo(1500,500,1500,680,1910,720);c.lineWidth=70;c.strokeStyle='#bbab7a';c.stroke();c.globalAlpha=1}
+    if(this.landscapeAtlas.complete&&this.landscapeAtlas.naturalWidth){const cellWidth=this.landscapeAtlas.naturalWidth/4,cellHeight=this.landscapeAtlas.naturalHeight/2;c.save();c.filter=style.decoration;for(const d of this.decorations){if(!isLandAt(mapId,d.x,d.y))continue;const size=d.size*(d.kind<=2?5.2:4.6);c.drawImage(this.landscapeAtlas,(d.kind%4)*cellWidth,Math.floor(d.kind/4)*cellHeight,cellWidth,cellHeight,d.x-size/2,d.y-size*.87,size,size)}c.restore()}
+    if(!MAPS[mapId].islands.length){c.fillStyle='#645b43';c.globalAlpha=.38;c.beginPath();c.moveTo(290,720);c.bezierCurveTo(700,680,700,500,1100,420);c.bezierCurveTo(1500,500,1500,680,1910,720);c.lineWidth=70;c.strokeStyle=style.trail;c.stroke();c.globalAlpha=1}
   }
-  private paintLandTexture(mapId:MapId){const tiles=this.terrainTiles,c=this.ctx;if(!tiles)return;c.save();c.globalAlpha=.56;const pattern=c.createPattern(tiles.land,'repeat');if(pattern){c.fillStyle=pattern;if(MAPS[mapId].islands.length){for(const island of MAPS[mapId].islands){this.islandPath(c,island,.94);c.fill()}}else{c.beginPath();c.moveTo(0,0);c.lineTo(WORLD.width,0);for(let x=WORLD.width;x>=0;x-=18)c.lineTo(x,coastlineAt(mapId,x));c.closePath();c.fill()}}c.restore()}
-  private terrain(time:number,mapId:MapId){let cached=this.terrainCache.get(mapId);if(!cached){cached=document.createElement('canvas');cached.width=WORLD.width;cached.height=WORLD.height;const visibleCtx=this.ctx;this.ctx=cached.getContext('2d')!;this.terrainBase(mapId);this.ctx=visibleCtx;this.terrainCache.set(mapId,cached)}this.ctx.drawImage(cached,0,0);const c=this.ctx;c.strokeStyle='#ffffff16';c.lineWidth=2;for(let y=45;y<WORLD.height;y+=52)for(let x=30;x<WORLD.width;x+=120){if(isLandAt(mapId,x,y))continue;c.beginPath();const offset=Math.sin(time*1.2+x*.01+y*.03)*10;c.moveTo(x+offset,y);c.quadraticCurveTo(x+36+offset,y-5,x+67+offset,y);c.stroke()}}
+  private paintLandTexture(mapId:MapId,era:number){const tiles=this.terrainTiles,c=this.ctx;if(!tiles)return;const patternTile=era>0?this.terrainEraLandTiles[era-1]??tiles.land:tiles.land;c.save();c.globalAlpha=era===0?.56:.68;const pattern=c.createPattern(patternTile,'repeat');if(pattern){c.fillStyle=pattern;if(MAPS[mapId].islands.length){for(const island of MAPS[mapId].islands){this.islandPath(c,island,.94);c.fill()}}else{c.beginPath();c.moveTo(0,0);c.lineTo(WORLD.width,0);for(let x=WORLD.width;x>=0;x-=18)c.lineTo(x,coastlineAt(mapId,x));c.closePath();c.fill()}}c.restore()}
+  private majorityTerrainEra(eras:readonly number[]){const sorted=eras.map(era=>clamp(Math.trunc(Number.isFinite(era)?era:0),0,4)).sort((a,b)=>a-b);if(!sorted.length)return 0;const counts=new Map<number,number>();for(const era of sorted)counts.set(era,(counts.get(era)??0)+1);const maxVotes=Math.max(...counts.values());if(maxVotes>1)return Math.min(...[...counts].filter(([,votes])=>votes===maxVotes).map(([era])=>era));return sorted[Math.floor((sorted.length-1)/2)]}
+  private terrainEraAt(time:number){const transition=this.terrainEraTransition;if(!transition)return this.terrainTargetEra??0;const progress=clamp((time-transition.started)/2.6,0,1);if(progress>=1){this.terrainEraTransition=null;return transition.to}return transition.from+(transition.to-transition.from)*progress}
+  private terrainLayer(mapId:MapId,era:number){const key=`${mapId}:${era}`;let cached=this.terrainCache.get(key);if(!cached){cached=document.createElement('canvas');cached.width=WORLD.width;cached.height=WORLD.height;const visibleCtx=this.ctx;this.ctx=cached.getContext('2d')!;this.terrainBase(mapId,era);this.ctx=visibleCtx;this.terrainCache.set(key,cached)}return cached}
+  private terrain(time:number,mapId:MapId,participantEras:readonly number[]=[]){const target=this.majorityTerrainEra(participantEras);if(this.terrainTargetEra===null)this.terrainTargetEra=target;else if(target!==this.terrainTargetEra){const from=this.terrainEraAt(time);this.terrainEraTransition={from,to:target,started:time};this.terrainTargetEra=target}const era=this.terrainEraAt(time),low=Math.floor(era),high=Math.ceil(era),blend=era-low,c=this.ctx,needed=new Set([low,high]);c.drawImage(this.terrainLayer(mapId,low),0,0);if(high!==low){c.save();c.globalAlpha=blend;c.drawImage(this.terrainLayer(mapId,high),0,0);c.restore()}const prefix=`${mapId}:`;for(const key of this.terrainCache.keys())if(!key.startsWith(prefix)||!needed.has(Number(key.slice(prefix.length))))this.terrainCache.delete(key);c.strokeStyle='#ffffff16';c.lineWidth=2;for(let y=45;y<WORLD.height;y+=52)for(let x=30;x<WORLD.width;x+=120){if(isLandAt(mapId,x,y))continue;c.beginPath();const offset=Math.sin(time*1.2+x*.01+y*.03)*10;c.moveTo(x+offset,y);c.quadraticCurveTo(x+36+offset,y-5,x+67+offset,y);c.stroke()}}
   private territories(game:RTSGame,team:Team){const c=this.ctx;for(const b of game.buildings){if(b.progress<1||!['hq','outpost'].includes(b.type))continue;const r=b.type==='hq'?420:320;c.fillStyle=game.isAlly(b.team,team)?'#87d5d008':'#ef8d7e08';c.strokeStyle=game.isAlly(b.team,team)?'#87d5d025':'#ef8d7e25';c.lineWidth=2;c.beginPath();c.arc(b.x,b.y,r,0,Math.PI*2);c.fill();c.stroke()}}
   private resources(game:RTSGame,team:Team){
     const c=this.ctx
@@ -418,6 +461,19 @@ export class Renderer {
   }
   private hpBar(x:number,y:number,w:number,value:number,max:number,team:Team,perspective:Team=0){const c=this.ctx;R(c,x-w/2,y,w,5,2,'#18272d');R(c,x-w/2,y,w*clamp(value/max,0,1),5,2,team===perspective?'#8fe2b2':'#ec8778')}
   private meleeCue(u:UnitState,game:RTSGame){if(UNIT[u.type].range>50&&u.type!=='giant-mech'||u.attackTimer<=0)return;const target=this.unitsById.get(u.targetId??-1)??this.buildingsById.get(u.targetId??-1);if(!target)return;const p=this.unitPositions.get(u.id)??u,d=Math.hypot(target.x-p.x,target.y-p.y);if(d>UNIT[u.type].range+55)return;const c=this.ctx,angle=Math.atan2(p.y-target.y,p.x-target.x),life=clamp(u.attackTimer/UNIT[u.type].cooldown,0,1);c.save();c.globalAlpha=Math.sin(life*Math.PI)*.85;c.strokeStyle='#fff0b7';c.lineWidth=3;c.beginPath();c.arc(target.x,target.y,15,angle-.8,angle+.8);c.stroke();c.restore()}
+  private seaAirLiverySprite(image:HTMLImageElement,cell:number,faction:Faction,source:string){
+    const key=`${source}:${faction}:${cell}`,cached=this.seaAirLiverySprites.get(key)
+    if(cached)return cached
+    const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,canvas=document.createElement('canvas')
+    canvas.width=Math.ceil(cellWidth);canvas.height=Math.ceil(cellHeight)
+    canvas.dataset.seaAirLivery=source;canvas.dataset.seaAirCell=String(cell);canvas.dataset.seaAirFaction=faction;canvas.dataset.seaAirPreprocess='true'
+    const context=canvas.getContext('2d')
+    if(!context)return null
+    context.drawImage(image,cell%4*cellWidth,Math.floor(cell/4)*cellHeight,cellWidth,cellHeight,0,0,canvas.width,canvas.height)
+    context.globalCompositeOperation='source-atop';context.globalAlpha=.22;context.fillStyle=FACTION_LIVERY[faction].base;context.fillRect(0,0,canvas.width,canvas.height)
+    this.seaAirLiverySprites.set(key,canvas)
+    return canvas
+  }
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0){
     if(u.type==='b2'){
       const image=this.b2Image;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
@@ -425,6 +481,8 @@ export class Renderer {
       c.save();c.globalAlpha=.22;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.36,r*1.5,r*.42,0,0,Math.PI*2);c.fill();c.restore()
       const frame=Math.max(0,Math.min(3,poseFrame)),release=u.nuclearCountdown!==undefined&&10-u.nuclearCountdown<1,row=pose==='death'?3:pose==='hit'?2:pose==='attack'||release?1:0
       c.save();c.translate(x,y+bob-attackLift);c.rotate(unitFacingRotation('air',Math.cos(heading),Math.sin(heading),faction,era,u.type));c.drawImage(image,frame*cellWidth,row*cellHeight,cellWidth,cellHeight,-width/2,-height/2,width,height)
+      const factionMarkX=width*.18,factionMarkY=-width*.06,factionMarkSize=width*.075
+      drawFactionInsignia(c,faction,-factionMarkX,factionMarkY,factionMarkSize);drawFactionInsignia(c,faction,factionMarkX,factionMarkY,factionMarkSize)
       if(u.nuclearBombLoaded&&u.nuclearCountdown===undefined){
         const bombY=height*.13,bombWidth=Math.max(4,r*.34),bombLength=Math.max(9,r*.72)
         c.save();c.shadowColor='#ffd978';c.shadowBlur=Math.max(5,r*.42);c.fillStyle='#f3cc70';c.strokeStyle='#202c31';c.lineWidth=Math.max(1,r*.07);c.beginPath();c.moveTo(0,bombY-bombLength*.54);c.quadraticCurveTo(bombWidth*.48,bombY-bombLength*.34,bombWidth*.43,bombY+bombLength*.3);c.lineTo(bombWidth*.68,bombY+bombLength*.48);c.lineTo(bombWidth*.24,bombY+bombLength*.4);c.lineTo(0,bombY+bombLength*.54);c.lineTo(-bombWidth*.24,bombY+bombLength*.4);c.lineTo(-bombWidth*.68,bombY+bombLength*.48);c.lineTo(-bombWidth*.43,bombY+bombLength*.3);c.quadraticCurveTo(-bombWidth*.48,bombY-bombLength*.34,0,bombY-bombLength*.54);c.fill();c.stroke();c.strokeStyle='#fff1bd';c.lineWidth=Math.max(.8,r*.045);c.beginPath();c.moveTo(0,bombY-bombLength*.35);c.lineTo(0,bombY+bombLength*.32);c.stroke();c.restore()
@@ -447,18 +505,29 @@ export class Renderer {
       c.restore();return true
     }
     if(u.type==='aa-vehicle'){const image=this.aaVehicleImages[faction];this.startLazyArt(image,AA_VEHICLE_URL[faction]);if(!image.complete||image.naturalWidth===0)return false;const c=this.ctx;c.save();c.globalAlpha=.24;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.48,r*1.28,r*.44,0,0,Math.PI*2);c.fill();c.restore();c.save();c.translate(x,y+bob-attackLift);c.drawImage(image,-r*2.15,-r*1.72,r*4.3,r*3.44);c.restore();return true}
-    const image=era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
-    this.startLazyArt(image,era>=2?MODERN_UNIT_ATLAS_URL[faction]:UNIT_ATLAS_URL[faction])
+    const topDownSeaAir=domain==='sea'||domain==='air'
+    const earlySea=domain==='sea'&&era<2&&u.type in EARLY_SEA_ATLAS_CELLS
+    const image=earlySea?this.earlySeaAtlas:topDownSeaAir?this.seaAirAtlas:era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
+    this.startLazyArt(image,earlySea?EARLY_SEA_ATLAS_URL:topDownSeaAir?SEA_AIR_ATLAS_URL:era>=2?MODERN_UNIT_ATLAS_URL[faction]:UNIT_ATLAS_URL[faction])
     if(!image.complete||image.naturalWidth<4)return false
-    const spriteIndex:Partial<Record<UnitType,number>>=UNIT_ATLAS_CELLS
+    const spriteIndex:Partial<Record<UnitType,number>>=earlySea?EARLY_SEA_ATLAS_CELLS:topDownSeaAir?SEA_AIR_ATLAS_CELLS:UNIT_ATLAS_CELLS
     const unitCell=spriteIndex[u.type]
     if(unitCell===undefined)return false
     const cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4,index=unitCell,size=r*3.45,c=this.ctx
     c.save();c.globalAlpha=.22;c.fillStyle=col;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.fill();c.globalAlpha=.96;c.strokeStyle='#18252b';c.lineWidth=4;c.beginPath();c.ellipse(x,y+r*.5,r*1.08,r*.42,0,0,Math.PI*2);c.stroke();c.strokeStyle=col;c.lineWidth=2;c.stroke();c.restore()
     c.save();c.translate(x,y+bob-attackLift)
     if(domain==='sea'||domain==='air'){const dx=Math.cos(heading),dy=Math.sin(heading);c.rotate(unitFacingRotation(domain,dx,dy,faction,era,u.type))}
-    c.filter=era===1?'sepia(.13) saturate(1.16)':era>=3?'saturate(1.25) hue-rotate(9deg)':'none';c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size);c.filter='none'
-    // Faction trim reinforces each distinct atlas when unit sprites are small.
+    c.filter=era===1?'sepia(.13) saturate(1.16)':era>=3?'saturate(1.25) hue-rotate(9deg)':'none'
+    const liverySprite=topDownSeaAir?this.seaAirLiverySprite(image,index,faction,earlySea?'early':'modern'):null
+    if(liverySprite)c.drawImage(liverySprite,-size/2,-size/2,size,size)
+    else c.drawImage(image,index%4*cellWidth,Math.floor(index/4)*cellHeight,cellWidth,cellHeight,-size/2,-size/2,size,size)
+    c.filter='none'
+    // Compact faction emblems restore clear livery identity on the shared overhead fleet atlas.
+    if(domain==='sea')drawFactionInsignia(c,faction,0,size*.02,size*.105)
+    else if(domain==='air'){
+      const badgeX=size*.205,badgeY=size*.025,badgeSize=size*.078
+      drawFactionInsignia(c,faction,-badgeX,badgeY,badgeSize);drawFactionInsignia(c,faction,badgeX,badgeY,badgeSize)
+    }
     c.save();c.globalAlpha=.96;c.lineWidth=1.5;c.lineJoin='round'
     if(domain==='land'&&u.type!=='worker'){
       if(faction==='jianguo'){
@@ -470,9 +539,9 @@ export class Renderer {
         c.fillStyle='#b99ae8';c.strokeStyle='#253141';c.beginPath();c.roundRect(-14,0,7,11,3);c.fill();c.stroke();c.fillStyle='#73d8d0';c.beginPath();c.arc(-10,-5,3,0,Math.PI*2);c.fill();c.fillStyle='#ffd978';c.beginPath();c.arc(9,-4,2.5,0,Math.PI*2);c.fill()
       }
     }else if(domain==='sea'){
-      c.strokeStyle=faction==='jianguo'?'#60b8e8':faction==='guoyu'?'#f0ca82':'#b99ae8';c.lineWidth=3;c.beginPath();c.moveTo(6,-4);c.lineTo(6,-17);c.stroke();c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(7,-17);c.lineTo(15,-14);c.lineTo(7,-10);c.closePath();c.fill()
+      c.strokeStyle=faction==='shiyou'?FACTION_LIVERY[faction].accent:FACTION_LIVERY[faction].light;c.lineWidth=3;c.beginPath();c.moveTo(6,-4);c.lineTo(6,-17);c.stroke();c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(7,-17);c.lineTo(15,-14);c.lineTo(7,-10);c.closePath();c.fill()
     }else if(domain==='air'){
-      c.fillStyle=faction==='jianguo'?'#60b8e8':faction==='guoyu'?'#f0ca82':'#b99ae8';c.globalAlpha=.9;c.fillRect(-size*.25,-2,size*.5,3);c.fillRect(-size*.3,4,size*.6,2)
+      c.fillStyle=faction==='shiyou'?FACTION_LIVERY[faction].accent:FACTION_LIVERY[faction].light;c.globalAlpha=.9;c.fillRect(-size*.25,-2,size*.5,3);c.fillRect(-size*.3,4,size*.6,2)
     }
     c.restore()
     c.restore();return true
@@ -701,11 +770,23 @@ export class Renderer {
     c.strokeRect(r.x+this.camera.x/WORLD.width*r.w,r.y+this.camera.y/WORLD.height*r.h,this.width/this.camera.zoom/WORLD.width*r.w,this.height/this.camera.zoom/WORLD.height*r.h)
     T(c,ERAS[game.era[team]],r.x+r.w/2,r.y-17,12,'#f5dda4')
   }
-  private sampleSeaAirMotion(motion:UnitMotion,progress:number){
-    // Keep the actual short simulator segment for position and interpolate the
-    // saved turn from its previous to current heading so sprites do not snap.
-    const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,heading=motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
-    return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading}
+  private sampleSeaAirMotion(motion:UnitMotion,progress:number,mapId:MapId,domain:'sea'|'air'){
+    // Interpolate along the same forward turn as the sprite. A straight chord
+    // makes ships and aircraft appear to slide sideways while their nose turns.
+    const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,chord=Math.hypot(deltaX,deltaY)
+    const turn=angleDelta(motion.heading,motion.targetHeading),fallbackHeading=motion.heading+turn*progress
+    if(chord<1e-5)return {position:{x:motion.x,y:motion.y},heading:fallbackHeading}
+    if(Math.abs(turn)<1e-4)return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading:Math.atan2(deltaY,deltaX)}
+    const startTangent={x:Math.cos(motion.heading)*chord,y:Math.sin(motion.heading)*chord}
+    const endTangent={x:Math.cos(motion.targetHeading)*chord,y:Math.sin(motion.targetHeading)*chord}
+    const t2=progress*progress,t3=t2*progress,h00=2*t3-3*t2+1,h10=t3-2*t2+progress,h01=-2*t3+3*t2,h11=t3-t2
+    let position={x:h00*motion.x+h10*startTangent.x+h01*motion.targetX+h11*endTangent.x,y:h00*motion.y+h10*startTangent.y+h01*motion.targetY+h11*endTangent.y}
+    const dh00=6*t2-6*progress,dh10=3*t2-4*progress+1,dh01=-dh00,dh11=3*t2-2*progress
+    const tangentX=dh00*motion.x+dh10*startTangent.x+dh01*motion.targetX+dh11*endTangent.x
+    const tangentY=dh00*motion.y+dh10*startTangent.y+dh01*motion.targetY+dh11*endTangent.y
+    let heading=Math.hypot(tangentX,tangentY)>1e-5?Math.atan2(tangentY,tangentX):fallbackHeading
+    if(domain==='sea'&&(position.x<20||position.x>WORLD.width-20||position.y<20||position.y>WORLD.height-20||isLandAt(mapId,position.x,position.y))){position={x:motion.x+deltaX*progress,y:motion.y+deltaY*progress};heading=chord>1e-5?Math.atan2(deltaY,deltaX):fallbackHeading}
+    return {position,heading}
   }
   private interpolateUnits(game:RTSGame,time:number){
     this.unitPositions=new Map();
@@ -715,13 +796,13 @@ export class Renderer {
       if(!motion){motion={x:u.x,y:u.y,targetX:u.x,targetY:u.y,stateX:u.x,stateY:u.y,heading:simHeading,targetHeading:simHeading,stateHeading:simHeading,start:time,duration:.05,lastUpdate:time};this.unitMotion.set(u.id,motion)}
       else if(motion.stateX!==u.x||motion.stateY!==u.y||motion.stateHeading!==simHeading){
         // Continue from the displayed curve sample; a chord reset here makes every simulation tick look like a sidestep.
-        const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress):null
+        const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress,game.mapId,steeredDomain):null
         const currentX=sample?.position.x??motion.x+(motion.targetX-motion.x)*progress,currentY=sample?.position.y??motion.y+(motion.targetY-motion.y)*progress
         const currentHeading=sample?.heading??motion.heading+angleDelta(motion.heading,motion.targetHeading)*progress
         const jump=Math.hypot(u.x-motion.stateX,u.y-motion.stateY)>260
         motion.x=jump?u.x:currentX;motion.y=jump?u.y:currentY;motion.targetX=u.x;motion.targetY=u.y;motion.stateX=u.x;motion.stateY=u.y;motion.heading=jump?simHeading:currentHeading;motion.targetHeading=simHeading;motion.stateHeading=simHeading;motion.start=time;motion.duration=clamp(time-motion.lastUpdate,.05,.18);motion.lastUpdate=time
       }
-      const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress):null
+      const progress=clamp((time-motion.start)/motion.duration,0,1),sample=steeredDomain?this.sampleSeaAirMotion(motion,progress,game.mapId,steeredDomain):null
       const position=sample?.position??{x:motion.x+(motion.targetX-motion.x)*progress,y:motion.y+(motion.targetY-motion.y)*progress}
       if(sample)this.unitVisualHeading.set(u.id,sample.heading)
       else this.unitVisualHeading.set(u.id,u.heading??this.unitVisualHeading.get(u.id)??(u.target?Math.atan2(u.target.y-u.y,u.target.x-u.x):0))
@@ -729,6 +810,6 @@ export class Renderer {
     }
     const alive=new Set(game.units.map(unit=>unit.id));for(const id of this.unitVisualHeading.keys())if(!alive.has(id))this.unitVisualHeading.delete(id)
   }
-  render(game:RTSGame|null,time:number,team:Team=0){const c=this.ctx;if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.motionGame=game}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom,-this.camera.y*this.dpr*this.camera.zoom);this.terrain(time,game?.mapId??'strait');if(game){for(const zone of game.nuclearShockZones){const fade=zone.remaining/zone.duration;c.save();c.fillStyle=`rgba(198,111,57,${.035+.035*fade})`;c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle=`rgba(255,190,124,${.25+.25*fade})`;c.lineWidth=7;c.setLineDash([28,20]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}for(const zone of game.falloutZones){c.save();c.fillStyle='rgba(42,32,30,.72)';c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle='rgba(196,139,92,.7)';c.lineWidth=4;c.setLineDash([12,9]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}this.territories(game,team);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.building(b,game,team);this.constructionFx(b,time/1000)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.building(remembered.building,game,team,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.building(remembered.building,game,team,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.fx(game,time/1000);this.fog(game,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team)}else{this.miniEmpty()}}
+  render(game:RTSGame|null,time:number,team:Team=0){const c=this.ctx;if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.motionGame=game;this.terrainEraTransition=null;this.terrainTargetEra=null}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom,-this.camera.y*this.dpr*this.camera.zoom);this.terrain(time,game?.mapId??'strait',game?.era??[]);if(game){for(const zone of game.nuclearShockZones){const fade=zone.remaining/zone.duration;c.save();c.fillStyle=`rgba(198,111,57,${.035+.035*fade})`;c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle=`rgba(255,190,124,${.25+.25*fade})`;c.lineWidth=7;c.setLineDash([28,20]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}for(const zone of game.falloutZones){c.save();c.fillStyle='rgba(42,32,30,.72)';c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.fill();c.strokeStyle='rgba(196,139,92,.7)';c.lineWidth=4;c.setLineDash([12,9]);c.beginPath();c.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);c.stroke();c.restore()}this.territories(game,team);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.building(b,game,team);this.constructionFx(b,time/1000)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.building(remembered.building,game,team,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.building(remembered.building,game,team,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.fx(game,time/1000);this.fog(game,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team)}else{this.miniEmpty()}}
   private miniEmpty(){const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);T(c,'南海爭霸',this.width/2,this.height/2,55,'#f0ddb6')}
 }
