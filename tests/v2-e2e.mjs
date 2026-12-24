@@ -201,6 +201,8 @@ try {
   assert.ok(factionPortraits.every(portrait=>portrait.src.includes('nanhai-faction-portraits-v2')&&portrait.loaded),'all three factions should use the new documented transparent original portrait sheet')
   await page.locator('#top-hud').waitFor({ state: 'visible' })
   assert.equal(await page.locator('#resource-hud svg').count(), 0, 'resource cards should use illustrated art rather than geometric SVG pictograms')
+  assert.equal(await page.locator('#top-hud .mark svg').count(), 0, 'the battle HUD brand should use raster artwork instead of SVG')
+  assert.match(await page.locator('#top-hud .mark img').getAttribute('src'), /favicon\.png$/, 'the battle HUD brand should use the published PNG emblem')
   assert.match(await page.locator('#resource-hud .resource-art').first().getAttribute('style'), /nanhai-resource-atlas-v1/, 'resource cards should load the illustrated resource atlas')
   assert.equal(await page.locator('#tutorial-next').isDisabled(), true, 'tutorial step should require an in-game action')
   await page.locator('[data-tab="train"]').click()
