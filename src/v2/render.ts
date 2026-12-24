@@ -181,6 +181,14 @@ export class Renderer {
     for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
+  prepareGiantMechArtImages(){
+    const images:Array<readonly [HTMLImageElement,string]>=[
+      [this.giantMechImage,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href],
+      [this.giantMechWalkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href],
+    ]
+    for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
+  }
   prepareBackgroundWorldArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[
       [this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href],
@@ -265,19 +273,21 @@ export class Renderer {
       for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
         const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
         const redArtifact=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
-        const warmFringe=red>155&&green>88&&blue<165&&red-green>28&&red>blue*1.3
+        // The generated atlas contains opaque yellow pixels in the outer halo,
+        // not only the translucent red pixels handled by the old threshold.
+        const warmFringe=red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16
         if(alpha>=220&&!redArtifact&&!warmFringe)bodyMask[y*canvas.width+x]=1
       }
       for(let y=0;y<canvas.height;y++){
         for(let x=0;x<canvas.width;x++){
           const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
           const saturatedRed=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
-          const warmFringe=alpha>0&&alpha<224&&red>155&&green>88&&blue<165&&red-green>28&&red>blue*1.3
+          const warmFringe=alpha>0&&red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16
           const attackRow=Math.floor(y/(canvas.height/4))===1
           const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
           const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
           let attachedToArmor=false
-          if(warmFringe&&!keepFlashCore)for(let dy=-3;dy<=3&&!attachedToArmor;dy++)for(let dx=-3;dx<=3;dx++){
+          if(warmFringe&&!keepFlashCore)for(let dy=-7;dy<=7&&!attachedToArmor;dy++)for(let dx=-7;dx<=7;dx++){
             const bx=x+dx,by=y+dy
             if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx]){attachedToArmor=true;break}
           }

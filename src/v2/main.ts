@@ -174,11 +174,12 @@ async function prepareGameArt(retry=false){
     // together now, so the user does not wait through serial background waves.
     const includeNuclear=nuclearEraEnabled
     if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:0,end:30}))return
+    if(!includeNuclear){const giantMechImages=renderer.prepareGiantMechArtImages();if(!await loadGameArt([...giantMechImages.keys()],'background',giantMechImages,{start:0,end:12},'high'))return}
     const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages()
-    const earlySeaAirStart=includeNuclear?30:0,earlySeaAirEnd=includeNuclear?45:15
+    const earlySeaAirStart=includeNuclear?30:12,earlySeaAirEnd=includeNuclear?45:27
     if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high'))return
     const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages()
-    const unitProgressStart=earlySeaAirEnd,unitProgressEnd=includeNuclear?70:60
+    const unitProgressStart=earlySeaAirEnd,unitProgressEnd=includeNuclear?70:72
     if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd}))return
     const backgroundWorldImages=renderer.prepareBackgroundWorldArtImages()
     const worldProgressStart=unitProgressEnd
