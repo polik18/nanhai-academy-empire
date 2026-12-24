@@ -1,7 +1,7 @@
 import type { BattleEvent } from './sim'
 
 type EngineDomain='vehicle'|'sea'|'air'
-type EngineLoop={source:AudioBufferSourceNode;gain:GainNode}
+type EngineLoop={source:AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode}
 
 const BASE_URL=import.meta.env?.BASE_URL??'/'
 
@@ -125,11 +125,12 @@ export class GameAudio {
       if(this.engineLoops.has(domain))continue
       const buffer=this.battleSamples.get(domain==='air'?'aircraftEngine':'vehicleEngine')
       if(!buffer)continue
-      const source=this.ctx.createBufferSource(),gain=this.ctx.createGain()
+      const source=this.ctx.createBufferSource(),gain=this.ctx.createGain(),filter=domain==='sea'?this.ctx.createBiquadFilter():undefined
       source.buffer=buffer;source.loop=true;source.playbackRate.value=domain==='air'?1.16:domain==='sea'?.76:.94
+      if(filter){filter.type='lowpass';filter.frequency.setValueAtTime(720,at);filter.Q.setValueAtTime(.72,at);source.connect(filter);filter.connect(gain)}else source.connect(gain)
       gain.gain.setValueAtTime(.0001,at);gain.gain.setTargetAtTime(domain==='air'?.075:.055,at,.16)
-      source.connect(gain);gain.connect(this.output);source.start(at)
-      this.engineLoops.set(domain,{source,gain})
+      gain.connect(this.output);source.start(at)
+      this.engineLoops.set(domain,{source,gain,filter})
     }
   }
   private playSample(name:string,rate=1,level=.34,duration?:number){
