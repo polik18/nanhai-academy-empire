@@ -1382,7 +1382,10 @@ export class RTSGame {
         const point=cellPoint(id);if(!validTerrain(point))return false
         if(D(point,p)<=gap+grid*.65||stat.domain==='air')return true
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
-        for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[])if(D(point,building)<BUILDING[building.type].radius+25)return false
+        for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
+          const clearance=BUILDING[building.type].radius+25,pointDistance=D(point,building),startDistance=D(start,building)
+          if(pointDistance<clearance&&!(startDistance<clearance&&pointDistance>startDistance))return false
+        }
         return true
       }
       const heuristic=(id:number)=>Math.max(0,D(cellPoint(id),p)-gap)/grid
