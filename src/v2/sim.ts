@@ -1419,7 +1419,7 @@ export class RTSGame {
           const waypoint=route.waypoints[candidate],dx=waypoint.x-u.x,dy=waypoint.y-u.y
           if(Math.hypot(dx,dy)>lookaheadDistance||dx*headingX+dy*headingY<routeCaptureRadius)continue
           const bearing=Math.atan2(dy,dx),turnAngle=Math.abs(Math.atan2(Math.sin(bearing-heading),Math.cos(bearing-heading)))
-          if(turnAngle>.34)continue
+          if(turnRadius*(1-Math.cos(turnAngle))>10)continue
           if(clearDirectSegment(start,waypoint)){lookaheadIndex=candidate;break}
         }
         route.index=lookaheadIndex
