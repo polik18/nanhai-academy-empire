@@ -281,7 +281,8 @@ test('海空單位繞障或改向時每 tick 的轉舵角受限，不會瞬間�
     }
     if(item.domain==='sea'){
       for(let tick=0;tick<1200&&Math.hypot(unit.x-target.x,unit.y-target.y)>80;tick++)game.update(.05)
-      assert.ok(Math.hypot(unit.x-target.x,unit.y-target.y)<80,'a ship should finish the obstacle route instead of circling a missed A* waypoint')
+      const remainingDistance=Math.hypot(unit.x-target.x,unit.y-target.y)
+      assert.ok(remainingDistance<80,`a ship should finish the obstacle route instead of circling a missed A* waypoint; remaining=${remainingDistance.toFixed(1)}, position=${unit.x.toFixed(1)},${unit.y.toFixed(1)}, heading=${unit.heading?.toFixed(3)}`)
     }
   }
 })
@@ -1910,7 +1911,7 @@ test('核能規則替 AI 保留十分鐘額外發展時間且仍依難度排序�
   prepared.spawnUnit(1,'giant-mech',WORLD.width-800,1000)
   prepared.spawnUnit(1,'b2',WORLD.width-800,1150).nuclearBombLoaded=true
   prepared.nuclearWarheads[1]=1
-  assert.equal(prepared.aiNuclearGoalCost(1),null,'已具備核能攻擊編制時不再延後總攻')
+  assert.equal(prepared.aiNuclearGoalReserve(1),null,'已具備核能攻擊編制時不再延後總攻')
   assert.equal(prepared.aiShouldAssault(1),true,'核能軍備完成後沿用原難度總攻時程')
   const standard=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',false)
   standard.era[1]=1;standard.time=840.1
@@ -2345,18 +2346,20 @@ test('採集物必須運回主城才入帳，火器紀前不可採集燃料', ()
 
   g.selected = new Set([worker.id])
   const fuelNode=g.nodes.find(node=>node.type==='fuel')
+  const initialFuel=fuelNode.amount
   assert.equal(g.command(fuelNode.x,fuelNode.y),false,'時代未解鎖時不能假裝採油命令成功')
   assert.match(g.drainEvents().find(event=>event.type==='warning')?.message??'',/現代時代.*不能採油/,'採油失敗必須立即回傳清楚原因')
   for (let i = 0; i < 500; i++) g.update(.05)
   assert.equal(g.wallets[0].fuel, 0)
-  assert.equal(fuelNode.amount, 800)
+  assert.ok(fuelNode.amount>=initialFuel,'未解鎖能源採集時自然燃料節點只能再生，不應被消耗')
 
   g.era[0] = 2
   g.selected = new Set([worker.id])
+  const fuelBeforeHarvest=fuelNode.amount
   g.command(fuelNode.x,fuelNode.y)
   for (let i = 0; i < 600; i++) g.update(.05)
   assert.ok(g.wallets[0].fuel > 0)
-  assert.ok(fuelNode.amount < 800)
+  assert.ok(fuelNode.amount < fuelBeforeHarvest)
 })
 
 test('領土建造與主城殲滅勝利，不存在旗台計時勝利', () => {

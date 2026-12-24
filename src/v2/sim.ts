@@ -1330,12 +1330,15 @@ export class RTSGame {
       else if(stat.domain==='sea'){
         // Ships need room to turn. Advance along a safe, clear lookahead segment
         // instead of orbiting a tight A* corner waypoint they can no longer hit.
-        const lookaheadDistance=Math.max(routeCaptureRadius*2,Math.min(turnRadius*1.35,420))
+        const lookaheadDistance=Math.max(routeCaptureRadius*2,Math.min(turnRadius*2.2,560))
+        const heading=u.heading??Math.atan2(route.waypoints[route.index].y-u.y,route.waypoints[route.index].x-u.x)
+        const headingX=Math.cos(heading),headingY=Math.sin(heading)
         let lookaheadIndex=route.index
         const lastCandidate=Math.min(route.waypoints.length-1,route.index+24)
         for(let candidate=lastCandidate;candidate>route.index;candidate--){
-          if(D(u,route.waypoints[candidate])>lookaheadDistance)continue
-          if(clearDirectSegment(start,route.waypoints[candidate])){lookaheadIndex=candidate;break}
+          const waypoint=route.waypoints[candidate],dx=waypoint.x-u.x,dy=waypoint.y-u.y
+          if(Math.hypot(dx,dy)>lookaheadDistance||dx*headingX+dy*headingY<routeCaptureRadius)continue
+          if(clearDirectSegment(start,waypoint)){lookaheadIndex=candidate;break}
         }
         route.index=lookaheadIndex
       }
