@@ -863,6 +863,7 @@ export class Renderer {
     const releaseProgress=u.type==='b2'&&u.nuclearCountdown!==undefined?10-u.nuclearCountdown:Infinity
     const frame=u.type==='b2'?pose==='hit'?Math.min(3,Math.floor(Math.max(0,time-hitTime)*16)):u.nuclearCountdown!==undefined&&releaseProgress<1?Math.min(3,Math.floor(releaseProgress*4)):Math.floor(time*2.4+u.id)%4:pose==='hit'?Math.floor((time-hitTime)*8)%2:pose==='attack'?Math.max(0,Math.min(1,Math.floor((1-u.attackTimer/Math.max(.01,stat.cooldown))*2))):poseFrame
     const drawX=x+Math.cos(heading)*(giantLunge-weaponRecoil),drawY=y+Math.sin(heading)*(giantLunge-weaponRecoil)
+    this.damageFx(u,x,y,r,time)
     if(!this.unitSprite(u,r,drawX,drawY,bob,attackLift,goal,stat.domain,col,game.factions[u.team],game.era[u.team],heading,u.type==='giant-mech'&&!isLandAt(game.mapId,x,y),pose,frame)){
     c.fillStyle='#14212488';c.beginPath();c.ellipse(x,y+12,r+3,7,0,0,Math.PI*2);c.fill()
     c.save();c.translate(x,y+bob-attackLift);c.scale(1.15,1.15)
@@ -920,6 +921,22 @@ export class Renderer {
     if(u.hp<u.maxHp||u.team!==0)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,game.isAlly(u.team,team)?team:(team===0?1:0),team)
     this.teamBadge(x+r*1.28,y-r-15,u.team,clamp(r*.34,9,14),true,col)
     if(game.selected.has(u.id)){c.strokeStyle='#ffe6a4';c.lineWidth=2;c.beginPath();c.ellipse(x,y,r+8,r+5,0,0,Math.PI*2);c.stroke()}
+  }
+  private damageFx(u:UnitState,x:number,y:number,r:number,time:number){
+    if(UNIT[u.type].domain!=='air'&&!['cannon','aa-vehicle','giant-mech','carrier','warship','destroyer','armoredship','gunboat'].includes(u.type))return
+    const health=clamp(u.hp/Math.max(1,u.maxHp),0,1)
+    if(health>.58)return
+    const severity=clamp((.58-health)/.58,0,1),c=this.ctx
+    c.save();c.globalCompositeOperation='source-over'
+    for(let puff=0;puff<3;puff++){
+      const phase=(time*.43+u.id*.137+puff*.34)%1.25,rise=phase/1.25,px=x+Math.sin(time*.82+u.id+puff*2.1)*r*.38,py=y-r*.35-rise*r*1.55,radius=r*(.17+rise*.2+severity*.13)
+      c.globalAlpha=(.12+severity*.18)*(1-rise*.52);c.fillStyle=puff===1?'#393c3a':'#514b43';c.beginPath();c.arc(px,py,radius,0,Math.PI*2);c.fill()
+    }
+    if(health<.22){
+      const flicker=(Math.sin(time*19+u.id*3.1)+1)*.5,angle=time*2.7+u.id*.61,distance=r*.48,px=x+Math.cos(angle)*distance,py=y+Math.sin(angle)*distance*.58
+      c.globalCompositeOperation='screen';c.globalAlpha=.24+flicker*.42;c.shadowColor='#ff8b36';c.shadowBlur=r*.24;c.fillStyle=flicker>.35?'#ffd77a':'#ff7c36';c.beginPath();c.arc(px,py,Math.max(1.2,r*(.045+flicker*.035)),0,Math.PI*2);c.fill()
+    }
+    c.restore()
   }
   private fx(game:RTSGame,time:number){
     const c=this.ctx
