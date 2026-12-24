@@ -1590,15 +1590,8 @@ export class RTSGame {
       if(!target)continue
       defender.targetId=target.id;defender.target=null;defender.attackMove=false;target.nuclearDefenseGroupCommitted=true;interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
     }
-    // Preserve established targets while reserving enough units for every new
-    // warning. Once those new groups are formed, spare interceptors can refill
-    // surviving groups that took losses instead of leaving them permanently thin.
-    for(const defender of orderedInterceptors){
-      if(activeIds.has(defender.targetId??-1))continue
-      const target=activeBombers.filter(unit=>previouslyCommittedGroups.has(unit.id)&&canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||a.id-b.id)[0]
-      if(!target)continue
-      defender.targetId=target.id;defender.target=null;defender.attackMove=false;interceptorAssignments.set(target.id,(interceptorAssignments.get(target.id)??0)+1)
-    }
+    // Keep unassigned reserves for later warnings. Refilling an older group
+    // during its live countdown can leave the next incoming bomber uncovered.
     while(true){
       const overloaded=activeBombers.filter(unit=>(interceptorAssignments.get(unit.id)??0)>interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(b.id)??0)-(interceptorAssignments.get(a.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
       const underloaded=activeBombers.filter(unit=>(interceptorAssignments.get(unit.id)??0)<interceptorCapacity).sort((a,b)=>(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
