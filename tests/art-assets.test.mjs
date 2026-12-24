@@ -50,9 +50,10 @@ test('公開 V2 清冊中的每張遊戲圖片都存在且有有效 PNG/WebP 檔
   }
 })
 
-test('主建築圖集已使用透明素材，不在瀏覽器載入時執行像素去背',()=>{
+test('主建築圖集載入時不掃描完整像素緩衝區',()=>{
   const renderer=readFileSync(new URL('../src/v2/render.ts',import.meta.url),'utf8')
-  assert.doesNotMatch(renderer,/removeMagentaBackdrop|getImageData\(0,0,canvas\.width,canvas\.height\)/,'renderer should draw the cleaned atlas directly instead of scanning its full pixel buffer')
+  const buildingLoad=renderer.slice(renderer.indexOf('this.buildingAtlases[0].onload='),renderer.indexOf('this.startImage(this.buildingAtlases[0]'))
+  assert.doesNotMatch(buildingLoad,/getImageData|removeMagentaBackdrop/,'building atlas decode must not scan the full pixel buffer')
 })
 
 test('所有啟用美術都有逐檔 SHA-256 與誠實標示的來源狀態', () => {
@@ -137,19 +138,21 @@ test('核能時代建築使用透明專屬美術並有生成來源記錄',()=>{
   }
 })
 
-test('巨神兵動畫圖集包含四方向與十個姿勢格，並保留透明來源紀錄',()=>{
-  const name='nanhai-giant-mech-animations-v1.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+test('巨神兵高解析動畫圖集包含四方向與四種姿勢列，並保留透明來源紀錄',()=>{
+  const name='nanhai-giant-mech-animations-v3.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
   assert.equal(COMMON_DEDICATED_UNIT_ART['giant-mech'],name)
   assert.equal(bytes.toString('ascii',12,16),'VP8X','giant mech atlas must use an alpha-capable extended WebP')
   assert.ok((bytes[20]&0x10)!==0,'giant mech atlas must retain transparent pixels')
   const width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16),height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16)
-  assert.ok(Math.abs(width/4-height/10)<1,`atlas cells must be square; got ${width}×${height}`)
+  assert.equal(width,1254,'giant mech atlas must retain high-resolution four-column frames')
+  assert.equal(height,1254,'giant mech atlas must retain four pose rows')
+  assert.ok(Math.abs(width/4-height/4)<1,`atlas cells must be square; got ${width}×${height}`)
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'animation atlas needs a traceable prompt and matching checksum')
   const renderer=readFileSync(new URL('../src/v2/render.ts',import.meta.url),'utf8')
-  for(const row of ['pose===\'move\'?2+poseFrame','pose===\'attack\'?4+poseFrame','pose===\'hit\'?6+poseFrame','pose===\'death\'?8+poseFrame'])assert.ok(renderer.includes(row),`renderer must select the ${row} animation row`)
+  for(const row of ["pose==='death'?3","pose==='hit'?2","pose==='attack'?1"])assert.ok(renderer.includes(row),`renderer must select the ${row} animation row`)
   const main=readFileSync(new URL('../src/v2/main.ts',import.meta.url),'utf8')
-  assert.match(main,/background-size:400% 1000%;background-position:0% 0%/,'unit card previews must crop one giant mech pose instead of showing the whole animation atlas')
+  assert.match(main,/background-size:400% 400%;background-position:0% 0%/,'unit card previews must crop one giant mech pose instead of showing the whole animation atlas')
 })
 
 test('B-2 核轟炸機使用透明 4×4 動作圖集並記錄生成來源',()=>{

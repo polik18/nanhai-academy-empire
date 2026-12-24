@@ -104,7 +104,7 @@ renderer.onLazyArtLoaded=url=>{
 async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battlefield'|'deferred'|'background',existingImages?:ReadonlyMap<string,HTMLImageElement>,progressRange:{start:number;end:number}={start:0,end:100}){
   const progressTitle=stage==='menu'?'載入首頁必要圖片':stage==='priority'?'載入本局勢力與首幀戰場素材':stage==='background'?'背景補齊其他戰場素材':stage==='deferred'?'載入後續時代與專用素材':'載入戰場核心素材'
   if(stage!=='background'&&stage!=='deferred'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgressLabel!.value=`${progressTitle} · 0 / ${urls.length}`;bootStatus!.textContent='目前先處理立即會出現在畫面上的素材；其他圖像會在戰場開放後背景載入。'}
-  if(stage!=='deferred'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在集結…':stage==='priority'?'載入本局陣營部隊與首幀戰場素材…':'正在載入戰場地形與共用圖像…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在召集指揮官':stage==='priority'?'正在整備開局素材與戰場':'正在整備戰場';artProgress.value=0;artProgressLabel.value='0%'}
+  if(stage!=='deferred'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在集結…':stage==='priority'?'載入本局陣營與首屏海空素材…':'正在載入戰場地形與共用圖像…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在召集指揮官':stage==='priority'?'正在整備開局素材與戰場':'正在整備戰場';artProgress.value=0;artProgressLabel.value='0%'}
   if(stage==='background'&&progressRange.start===0){artLoading.classList.add('art-background-loading');artLoading.classList.remove('hidden');artStatus.textContent='戰場已開放；先補齊部隊圖像，再載入其他戰場素材。';artLoading.querySelector('strong')!.textContent='補齊戰場圖像';artProgress.value=0;artProgressLabel.value='0%'}
   const results=await preloadImageUrls(urls,url=>existingImages?.get(url)??new Image(),(completed,total)=>{
     if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start));artProgress.value=percent;artProgressLabel.value=`${completed}/${total} · ${Math.floor(percent)}%`;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${completed} / ${total} · ${Math.floor(percent)}%`}}
@@ -437,7 +437,7 @@ const quarryImageUrl=new URL('../assets/nanhai-quarry-v1.webp',import.meta.url).
 const shelterImageUrl=new URL('../assets/nanhai-shelter-v1.webp',import.meta.url).href
 const mechYardImageUrl=new URL('../assets/nanhai-mech-yard-v1.webp',import.meta.url).href
 const nuclearPlantImageUrl=new URL('../assets/nanhai-nuclear-plant-v1.webp',import.meta.url).href
-const giantMechImageUrl=new URL('../assets/nanhai-giant-mech-animations-v2.webp',import.meta.url).href
+const giantMechImageUrl=new URL('../assets/nanhai-giant-mech-animations-v3.webp',import.meta.url).href
 const giantMechWalkImageUrl=new URL('../assets/nanhai-giant-mech-walk-v2.webp',import.meta.url).href
 const b2ImageUrl=new URL('../assets/nanhai-b2-animations-v1.webp',import.meta.url).href
 const carrierImageUrl=new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href

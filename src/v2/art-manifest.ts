@@ -102,9 +102,10 @@ export const IMMEDIATE_FACTION_UNIT_ART_URLS:Record<Faction,readonly string[]>={
 export const COMMON_DEDICATED_UNIT_ART = {
   'giant-mech': 'nanhai-giant-mech-animations-v3.webp',
   b2: 'nanhai-b2-animations-v1.webp',
-} satisfies Record<Extract<UnitType, 'giant-mech' | 'b2'>, string>
+  carrier: 'nanhai-aircraft-carrier-v1.webp',
+} satisfies Record<Extract<UnitType, 'giant-mech' | 'b2' | 'carrier'>, string>
 export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v2.webp'
-export const AIRCRAFT_CARRIER_ART = 'nanhai-aircraft-carrier-v1.webp'
+export const AIRCRAFT_CARRIER_ART = COMMON_DEDICATED_UNIT_ART.carrier
 
 /** Dedicated illustrations for the three nuclear-era research cards. */
 export const TECHNOLOGY_ART_URLS = {
@@ -242,6 +243,11 @@ const OPENING_CORE_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-v3.webp',
   'nanhai-resource-atlas-v1.webp',
   'nanhai-terrain-texture-v1.webp',
+  // Sea and air units can appear immediately in a fresh match. Decode their
+  // true silhouettes before removing the opening cover, instead of showing
+  // the renderer's geometric fallback while background loading catches up.
+  'nanhai-sea-air-topdown-v1.png',
+  'nanhai-sea-early-topdown-v1.png',
 ])
 export const OPENING_CORE_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(url=>OPENING_CORE_GAME_ART_FILES.has(url.split('/').pop()??''))
 

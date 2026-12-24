@@ -215,13 +215,6 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
-      "file": "nanhai-giant-mech-animations-v1.webp",
-      "sha256": "74a19bdc832c0f2fb56595b69ee4d8895854a5107970553110229d31ad7f4522",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
       "file": "nanhai-mech-yard-v1.webp",
       "sha256": "a7adfd6f39f0c3d84a9ff205cf272e0301abab7033fb1cf3b46309ff0ef0c897",
       "sourceStatus": "documented-original-generation",
@@ -297,14 +290,6 @@
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Original transparent raster sprite atlas generated with built-in OpenAI image generation for December battlefield dressing. Converted to WebP quality 90; contains decorated trees, gift parcels, a lantern, harbor buoy, garland, and star topper. No SVG or external image input.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-giant-mech-animations-v2.webp",
-      "sha256": "2a05493e16ebb82abe3801b332a9a87016e24fdb70a6b39612f2a848e2f8cc72",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated for this project with built-in OpenAI image generation, using only project-owned generated mech art as references. High-resolution 4x4 pose atlas; dimensions preserved and encoded as WebP quality 92 to reduce transfer size. Rendered appearance review remains pending.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
