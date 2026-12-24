@@ -2606,13 +2606,13 @@ export class RTSGame {
       if(objective){enemyFleetAssignments.set(ship.id,objective);enemyFleetAssignedCounts.set(objective.id,(enemyFleetAssignedCounts.get(objective.id)??0)+1)}
     }
     const navalRally=this.aiSeaRallyPoint(team)
-    const navalObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['dock','airfield','tower','hq'].includes(building.type)).sort((a,b)=>{
-      const priority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='tower'?2:3
+    const navalObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['dock','airfield','nuclear-plant','mech-yard','tower','hq'].includes(building.type)).sort((a,b)=>{
+      const priority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='tower'?4:5
       return priority(a.type)-priority(b.type)||D(navalRally,a)-D(navalRally,b)||a.id-b.id
     })[0]
-    const navalObjectives=this.buildings.filter(building=>!this.isAlly(building.team,team)&&building.hp>0&&this.isVisible(team,building)&&['dock','airfield','tower','hq'].includes(building.type))
+    const navalObjectives=this.buildings.filter(building=>!this.isAlly(building.team,team)&&building.hp>0&&this.isVisible(team,building)&&['dock','airfield','nuclear-plant','mech-yard','tower','hq'].includes(building.type))
     const navalTargetAssignments=new Map<number,number>(),navalTargetsByUnit=new Map<number,BuildingState>()
-    const navalTargetPriority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='tower'?2:3
+    const navalTargetPriority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='tower'?4:5
     for(const unit of [...navalFleet].sort((a,b)=>a.id-b.id)){
       const objective=navalObjectives.map(building=>{
         const assigned=navalTargetAssignments.get(building.id)??0,required=Math.max(1,Math.ceil(building.hp/Math.max(1,UNIT[unit.type].damage*4)))
@@ -2636,13 +2636,13 @@ export class RTSGame {
       const threat=[...baseThreats].sort((a,b)=>(threatAssignments.get(a.id)??0)-(threatAssignments.get(b.id)??0)||D(defender,a)-D(defender,b)||(threatSiteDistance.get(a.id)??Infinity)-(threatSiteDistance.get(b.id)??Infinity)||a.id-b.id)[0]
       if(threat){defenseTargets.set(defender.id,threat);threatAssignments.set(threat.id,(threatAssignments.get(threat.id)??0)+1)}
     }
-    const armyObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['tower','airfield','barracks','range','stable','forge','dock'].includes(building.type)).sort((a,b)=>{
-      const priority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='barracks'?2:type==='range'?3:type==='stable'?4:type==='forge'?5:6
+    const armyObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['tower','airfield','nuclear-plant','mech-yard','barracks','range','stable','forge','dock'].includes(building.type)).sort((a,b)=>{
+      const priority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='barracks'?4:type==='range'?5:type==='stable'?6:type==='forge'?7:8
       return priority(a.type)-priority(b.type)||D(assaultFocus,a)-D(assaultFocus,b)||a.id-b.id
     })[0]
-    const assaultTargets=[...new Map([...this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&building.hp>0&&['tower','airfield','barracks','range','stable','forge','dock'].includes(building.type)),...(target?[target]:[])].map(building=>[building.id,building] as const)).values()]
+    const assaultTargets=[...new Map([...this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&building.hp>0&&['tower','airfield','nuclear-plant','mech-yard','barracks','range','stable','forge','dock'].includes(building.type)),...(target?[target]:[])].map(building=>[building.id,building] as const)).values()]
     const assaultAssignments=new Map<number,number>(),landAssaultTargets=new Map<number,BuildingState>()
-    const assaultPriority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='barracks'?2:type==='range'?3:type==='stable'?4:type==='forge'?5:type==='dock'?6:7
+    const assaultPriority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='barracks'?4:type==='range'?5:type==='stable'?6:type==='forge'?7:type==='dock'?8:9
     for(const unit of landStrikeUnits.filter(unit=>unit.type!=='aa-vehicle'&&!defenseTargets.has(unit.id)).sort((a,b)=>a.id-b.id)){
       const objective=assaultTargets.map(building=>{
         const assigned=assaultAssignments.get(building.id)??0,required=Math.max(1,Math.ceil(building.hp/Math.max(1,UNIT[unit.type].damage*4)))
@@ -2655,14 +2655,14 @@ export class RTSGame {
       const visibleAirUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='air'&&unit.type!=='b2'&&!(unit.type==='interceptor'&&unit.guardPoint)).sort((a,b)=>a.id-b.id)
       const visibleAirTargets:Array<UnitState|BuildingState>=[
         ...this.units.filter(enemy=>enemy.hp>0&&enemy.embarkedOn===null&&enemy.type!=='worker'&&enemy.type!=='transport'&&!this.isAlly(enemy.team,team)&&this.isVisible(team,enemy)),
-        ...this.buildings.filter(building=>building.hp>0&&['barracks','range','stable','forge','dock','airfield','tower'].includes(building.type)&&!this.isAlly(building.team,team)&&this.isVisible(team,building)),
+        ...this.buildings.filter(building=>building.hp>0&&['barracks','range','stable','forge','dock','airfield','nuclear-plant','mech-yard','tower'].includes(building.type)&&!this.isAlly(building.team,team)&&this.isVisible(team,building)),
       ].sort((a,b)=>a.id-b.id)
       for(const aircraft of visibleAirUnits){
         const objective=visibleAirTargets.map(candidate=>{
           const counter='queue'in candidate?1:(COUNTERS[aircraft.type][candidate.type]??1)
           const required=Math.max(1,Math.ceil(candidate.hp/Math.max(1,UNIT[aircraft.type].damage*counter*4)))
           const assigned=airAssignedCounts.get(candidate.id)??0
-          const buildingPriority='queue'in candidate?(candidate.type==='tower'?0:candidate.type==='airfield' ? .08 : .16):0
+          const buildingPriority='queue'in candidate?(candidate.type==='tower'?0:candidate.type==='nuclear-plant' ? .04:candidate.type==='airfield' ? .08:candidate.type==='mech-yard' ? .12:.16):0
           return{candidate,score:assigned/required+buildingPriority+D(aircraft,candidate)/25000}
         }).sort((a,b)=>a.score-b.score||a.candidate.id-b.candidate.id)[0]?.candidate
         if(objective){airTargetAssignments.set(aircraft.id,objective);airAssignedCounts.set(objective.id,(airAssignedCounts.get(objective.id)??0)+1)}
