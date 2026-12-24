@@ -1843,7 +1843,7 @@ export class RTSGame {
     if (this.replayPlayback && this.tick >= this.replayPlayback.endTick) this.finishReplay()
   }
   private aiNuclearDevelopmentPending(team:Team){return this.nuclearEraEnabled&&(this.era[team]<4||!this.units.some(unit=>unit.team===team&&unit.type==='b2'&&unit.nuclearBombLoaded===true)||this.aiNuclearGoalCost(team)!==null)}
-  private aiShouldAssault(team:Team){const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840;return this.era[team]>=1&&this.time>difficultyTime+(this.aiNuclearDevelopmentPending(team)?300:0)}
+  private aiShouldAssault(team:Team){const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840;/* Mainland nuclear matrix matches ended within about 25 seconds of the old five-minute extension, starving the late tech chain. */const nuclearDevelopmentWindow=this.aiNuclearDevelopmentPending(team)?600:0;return this.era[team]>=1&&this.time>difficultyTime+nuclearDevelopmentWindow}
   private aiNuclearThreatensTeam(team:Team,bomber:UnitState){
     if(bomber.nuclearTargetTeam!==undefined)return this.isAlly(team,bomber.nuclearTargetTeam)
     if(bomber.targetId!==null){
