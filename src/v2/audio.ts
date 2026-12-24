@@ -286,18 +286,18 @@ export class GameAudio {
     const unitType=typeof event==='string'?undefined:event.unitType
     const workKind=typeof event==='string'?undefined:event.workKind
     const navalWeapon=unitType==='gunboat'||unitType==='fastboat'||unitType==='warship'||unitType==='destroyer'||unitType==='armoredship'||unitType==='carrier'
-    const recordedCannon=navalWeapon||unitType==='cannon'
-    const navalImpact=eventType==='blast'&&recordedCannon&&typeof event!=='string'&&event.targetDomain==='sea'
-    const throttleKey=eventType==='shot'&&recordedCannon?'heavy-shot':navalImpact?'heavy-hit':eventType
+    const heavyWeapon=navalWeapon||unitType==='cannon'
+    const navalImpact=eventType==='blast'&&heavyWeapon&&typeof event!=='string'&&event.targetDomain==='sea'
+    const throttleKey=eventType==='shot'&&navalWeapon?'heavy-shot':eventType==='shot'&&unitType==='cannon'?'field-cannon-shot':navalImpact?'heavy-hit':eventType
     const now = performance.now()
-    const minGap = throttleKey==='heavy-shot'?1450:throttleKey==='heavy-hit'?1150:eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
+    const minGap = throttleKey==='heavy-shot'?1450:throttleKey==='heavy-hit'?1150:throttleKey==='field-cannon-shot'?420:eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
     if (this.last[throttleKey]!==undefined&&now-this.last[throttleKey]<minGap)return
     this.last[throttleKey] = now
     const variation = this.soundVariation++ % 4
     const sample=eventType==='nuclear-explosion'?'nuclearExplosion':
       eventType==='blast'&&(unitType==='bomber'||unitType==='carrier')?'heavyExplosion':
       eventType==='blast'&&(unitType==='cannon'||unitType==='giant-mech')?'heavyMetalImpact':
-      eventType==='shot'&&recordedCannon?'navalCannon':
+      eventType==='shot'&&navalWeapon?'navalCannon':
       navalImpact?'navalHit':
       eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
       eventType==='shot'&&unitType==='archer'?'bowRelease':
