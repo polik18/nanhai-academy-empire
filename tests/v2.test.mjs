@@ -280,9 +280,16 @@ test('海空單位繞障或改向時每 tick 的轉舵角受限，不會瞬間�
       previousHeading=unit.heading
     }
     if(item.domain==='sea'){
-      for(let tick=0;tick<1200&&Math.hypot(unit.x-target.x,unit.y-target.y)>80;tick++)game.update(.05)
+      let bestDistance=Math.hypot(unit.x-target.x,unit.y-target.y),stallTicks=0,longestStallTicks=0
+      for(let tick=0;tick<1200&&Math.hypot(unit.x-target.x,unit.y-target.y)>80;tick++){
+        game.update(.05)
+        const distance=Math.hypot(unit.x-target.x,unit.y-target.y)
+        if(distance<bestDistance-.1){bestDistance=distance;stallTicks=0}else{stallTicks++;longestStallTicks=Math.max(longestStallTicks,stallTicks)}
+      }
       const remainingDistance=Math.hypot(unit.x-target.x,unit.y-target.y)
-      assert.ok(remainingDistance<80,`a ship should finish the obstacle route instead of circling a missed A* waypoint; remaining=${remainingDistance.toFixed(1)}, position=${unit.x.toFixed(1)},${unit.y.toFixed(1)}, heading=${unit.heading?.toFixed(3)}`)
+      const route=game.movementRoutes.get(unit.id),waypoint=route?.waypoints[route.index],retry=game.movementRetryAt.get(unit.id)
+      const routeState=route?`${route.index}/${route.waypoints.length}, wp=${waypoint?.x.toFixed(1)},${waypoint?.y.toFixed(1)}`:'none'
+      assert.ok(remainingDistance<80,`a ship should finish the obstacle route instead of circling a missed A* waypoint; remaining=${remainingDistance.toFixed(1)}, best=${bestDistance.toFixed(1)}, stall=${longestStallTicks}, position=${unit.x.toFixed(1)},${unit.y.toFixed(1)}, heading=${unit.heading?.toFixed(3)}, route=${routeState}, retry=${retry?.tick??'none'}`)
     }
   }
 })
