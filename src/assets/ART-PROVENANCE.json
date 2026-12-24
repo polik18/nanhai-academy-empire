@@ -282,6 +282,14 @@
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Generated for this project with built-in OpenAI image generation using only in-repository original artwork as visual reference; generated result visually inspected, card integration remains unverified.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-christmas-surprise-v1.webp",
+      "sha256": "d9960188179b54ea16e69924bbec1e9e53405e2030dc142d6215d53ea18f4b1c",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original seasonal illustration generated with built-in OpenAI image generation for the South China Sea Christmas surprise; converted to WebP quality 90. Raster artwork; no SVG or external image input.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ],
   "marketingAssets": [

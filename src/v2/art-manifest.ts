@@ -39,6 +39,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-house-industrial-v1.webp',
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
+  'nanhai-christmas-surprise-v1.webp',
 ] as const
 
 /** Distinct residential silhouettes from the industrial era onward. */
@@ -189,6 +190,7 @@ const DEFERRED_GAME_ART_FILES=new Set([
   'nanhai-house-industrial-v1.webp',
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
+  'nanhai-christmas-surprise-v1.webp',
 ])
 const NUCLEAR_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-nuclear-v1.webp',

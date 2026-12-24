@@ -1,3 +1,7 @@
+## 南海聖誕補給驚喜插畫（2026-12-24）
+
+- `nanhai-christmas-surprise-v1.webp` — 為首頁十二月聖誕驚喜製作的原創 1672×941 節慶場景插畫，由內建 OpenAI imagegen 生成，沒有外部圖像輸入；以 WebP quality 90 編碼。畫面包含滿載禮物的補給船、亮燈南海島嶼與夜間煙火，供首頁節慶彈窗使用。非 SVG 向量素材。SHA-256：`d9960188179b54ea16e69924bbec1e9e53405e2030dc142d6215d53ea18f4b1c`。
+
 # Artwork provenance
 
 ## 逐時代地面紋理（2026-12-24）
