@@ -259,8 +259,9 @@ export class Renderer {
       }
       for(let y=0;y<canvas.height;y++){
         for(let x=0;x<canvas.width;x++){
-          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2]
+          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
           const saturatedRed=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
+          const translucentWarmFringe=alpha>0&&alpha<=112&&red>160&&green>105&&blue<125&&red-green>28&&red>blue*1.5
           const attackRow=Math.floor(y/(canvas.height/4))===1
           const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
           const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
@@ -269,7 +270,7 @@ export class Renderer {
             const bx=x+dx,by=y+dy
             if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx]){attachedToArmor=true;break}
           }
-          if((saturatedRed||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
+          if((saturatedRed||translucentWarmFringe||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
         }
       }
       context.putImageData(image,0,0);return canvas
