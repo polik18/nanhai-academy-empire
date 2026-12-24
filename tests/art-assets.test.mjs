@@ -55,7 +55,7 @@ test('所有啟用美術都有逐檔 SHA-256 與誠實標示的來源狀態', ()
     } else {
       assert.equal(asset.sourceStatus, 'unverified-origin', `${asset.file} must use a recognized source status`)
       assert.equal(asset.rightsStatus, 'unverified')
-      assert.match(asset.reviewNote, /human source review remains required/)
+      assert.match(asset.reviewNote, /source and rights status remains unverified/)
     }
   }
 })

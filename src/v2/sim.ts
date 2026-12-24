@@ -1274,6 +1274,7 @@ export class RTSGame {
     return stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)*urgentShockCompensation*(wading?.48:1)*shockFactor
   }
   private move(u: UnitState,p:Point,dt:number,gap:number,speedMultiplier=1) {
+    if(p.x<20||p.x>WORLD.width-20||p.y<20||p.y>WORLD.height-20)return false
     const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
     if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);return true}
     const start={x:u.x,y:u.y}
@@ -1322,7 +1323,7 @@ export class RTSGame {
     let movementTarget=route?.waypoints[route.index]??p
     let d=D(u,movementTarget), desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x), angle=desiredAngle
     const steered=stat.domain==='sea'||stat.domain==='air'
-    const previousHeading=u.heading??desiredAngle,navigationDistance=route?D(u,route.waypoints[route.index]):destinationDistance,navigationGap=route?routeCaptureRadius:arrivalGap,approachSpan=Math.max(72,turnRadius*1.25),approachFactor=stat.domain==='sea'?clamp((navigationDistance-navigationGap)/approachSpan,.28,1):1,stepSpeed=speed*approachFactor,turnBudget=steered?Math.min(Math.PI,speed/turnRadius*dt*(stat.domain==='sea'?1+(1-approachFactor)*1.8:1)):0
+    const previousHeading=u.heading??desiredAngle,navigationDistance=route?D(u,route.waypoints[route.index]):destinationDistance,navigationGap=route?routeCaptureRadius:arrivalGap,approachSpan=Math.max(72,turnRadius*1.25),approachFactor=stat.domain==='sea'?clamp((navigationDistance-navigationGap)/approachSpan,.28,1):1,stepSpeed=speed*approachFactor,turnBudget=steered?Math.min(Math.PI,stepSpeed/turnRadius*dt):0
     const steerToward=(targetAngle:number)=>{
       const delta=Math.atan2(Math.sin(targetAngle-previousHeading),Math.cos(targetAngle-previousHeading))
       angle=previousHeading+Math.max(-turnBudget,Math.min(turnBudget,delta))
@@ -1567,7 +1568,7 @@ export class RTSGame {
     })
     for(const defender of orderedInterceptors){
       const assigned=activeBombers.find(unit=>unit.id===defender.targetId)
-      if(assigned&&canInterceptorReach(defender,assigned))interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
+      if(assigned&&(assigned.nuclearDefenseGroupCommitted||canInterceptorReach(defender,assigned)))interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
       else defender.targetId=null
     }
     // An established six-interceptor group keeps its target while any member
@@ -1932,7 +1933,8 @@ export class RTSGame {
     // metal cost and leave the AI unable to unlock the market when natural
     // metal nodes have run dry.
     const nuclearForgePrerequisite=type==='forge'&&this.nuclearEraEnabled&&this.era[team]>=4&&!this.hasTech(team,'nuclear-engineering')
-    const nuclearPriorityBuilding=nuclearGoalBuilding||nuclearResourceBuilding||nuclearForgePrerequisite||populationHousing
+    const islandFootholdPriority=type==='outpost'&&this.aiNeedsIslandFoothold(team)
+    const nuclearPriorityBuilding=nuclearGoalBuilding||nuclearResourceBuilding||nuclearForgePrerequisite||populationHousing||islandFootholdPriority
     if(this.nuclearEraEnabled&&nextEra<=this.maxEra&&!nuclearPriorityBuilding)for(const resource of Object.keys(ERA_COST[nextEra]) as Resource[])reserve[resource]+=ERA_COST[nextEra][resource]
     const airfieldReserved=this.era[team]>=3&&!this.buildings.some(building=>building.team===team&&building.type==='airfield')
     if(type!=='airfield'&&type!=='outpost'&&airfieldReserved)for(const resource of Object.keys(BUILDING.airfield.cost) as Resource[])reserve[resource]+=BUILDING.airfield.cost[resource]

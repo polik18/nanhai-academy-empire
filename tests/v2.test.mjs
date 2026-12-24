@@ -169,7 +169,7 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
 })
 
 test('各海空兵種依轉彎半徑逐步改向，不會原地急轉後側滑',()=>{
-  const radii={transport:280,gunboat:260,fastboat:280,warship:360,destroyer:380,armoredship:420,aircraft:180,interceptor:180,bomber:210,b2:200}
+  const radii={transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,aircraft:180,interceptor:180,bomber:210,b2:200}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
@@ -597,7 +597,7 @@ test('核工程解鎖核電廠，核電廠供應能源且研究與建築可存�
   assert.equal(restored.buildings.some(building=>building.type==='nuclear-plant'),true)
 })
 
-test('巨神兵需核電廠研究與機甲工坊，能涉淺水並以近身攻擊陸海空目標',()=>{
+test('巨神兵需核電廠研究與機甲工坊，能涉淺水並以近身攻擊陸海目標',()=>{
   const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'strait','easy',true)
   game.era[0]=4
   game.wallets[0]={food:6000,wood:6000,stone:6000,metal:6000,fuel:6000}
@@ -680,7 +680,8 @@ test('巨神兵需核電廠研究與機甲工坊，能涉淺水並以近身攻�
     const enemy=combat.spawnUnit(1,type,point.x,point.y),hp=enemy.hp
     combatMech.targetId=enemy.id;combatMech.attackTimer=0
     combat.update(.1)
-    assert.equal(enemy.hp,hp-Math.round(UNIT['giant-mech'].damage*(COUNTERS['giant-mech'][type]??1)),`giant mech should strike nearby ${type} with a hand attack`)
+    const expectedHp=type==='aircraft'?hp:hp-Math.round(UNIT['giant-mech'].damage*(COUNTERS['giant-mech'][type]??1))
+    assert.equal(enemy.hp,expectedHp,`giant mech should ${type==='aircraft'?'not strike':'strike'} nearby ${type} with a hand attack`)
   }
 })
 
@@ -1845,9 +1846,9 @@ test('核能規則替 AI 保留額外發展時間且仍依難度排序總攻',()
   for(const difficulty of ['easy','standard','hard']){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait',difficulty,true)
     game.era[1]=1
-    game.time=attackTimes[difficulty]+599.9
+    game.time=attackTimes[difficulty]+299.9
     assert.equal(game.aiShouldAssault(1),false,`${difficulty}: 核能軍備時間未到前不應總攻`)
-    game.time=attackTimes[difficulty]+600.1
+    game.time=attackTimes[difficulty]+300.1
     assert.equal(game.aiShouldAssault(1),true,`${difficulty}: 保留難度排序後仍須發動總攻`)
   }
   const prepared=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',true)
@@ -2109,7 +2110,7 @@ test('蒼穹紀防空驅逐艦反制空軍、可被轟炸機反制並受海軍�
   assert.equal(COUNTERS.interceptor.destroyer,.6)
 })
 
-test('一般短程地面兵不能攻擊空中單位，遠程兵、防空砲車與巨神兵可以',()=>{
+test('地面只有防空砲車能攻擊空中單位',()=>{
   const game=new RTSGame('jianguo','guoyu',false,2,[],[0,1],'lowland','easy',true)
   game.era[0]=4
   game.technologies[0]=['giant-mech-engineering']
@@ -2128,10 +2129,10 @@ test('一般短程地面兵不能攻擊空中單位，遠程兵、防空砲車�
   cavalry.attackMove=true
   archer.targetId=aircraft.id
   game.update(.05)
-  assert.equal(archer.targetId,aircraft.id,'遠程兵仍可依其射程攻擊空中目標')
+  assert.equal(archer.targetId,null,'遠程地面兵也不能取得空中攻擊目標')
   const beforeArcherHit=aircraft.hp
   game.damage(aircraft,UNIT.archer.damage,'archer',0)
-  assert.ok(aircraft.hp<beforeArcherHit,'遠程兵對空傷害仍可生效')
+  assert.equal(aircraft.hp,beforeArcherHit,'遠程地面兵的對空傷害必須被拒絕')
   archer.attackMove=true
   antiAir.targetId=aircraft.id
   for(let tick=0;tick<20;tick++)game.update(.05)
@@ -2140,7 +2141,7 @@ test('一般短程地面兵不能攻擊空中單位，遠程兵、防空砲車�
   aircraft.hp=aircraft.maxHp
   const afterAntiAir=aircraft.hp
   game.damage(aircraft,UNIT['giant-mech'].damage,'giant-mech',0)
-  assert.ok(aircraft.hp<afterAntiAir,'巨神兵保留既有對空攻擊能力')
+  assert.equal(aircraft.hp,afterAntiAir,'巨神兵不能取代專職防空砲車攻擊空軍')
   const afterLegalHits=aircraft.hp
   game.damage(aircraft,100,'infantry',0)
   assert.equal(aircraft.hp,afterLegalHits,'傷害入口也要拒絕一般地面兵對空造成傷害')
