@@ -661,13 +661,13 @@ export class Renderer {
   }
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0){
     if(u.type==='carrier'){
-      const image=this.carrierImage;this.startLazyArt(image,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
+      const image=this.carrierImage;this.startLazyArt(image,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return this.unitSprite({...u,type:'warship'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
       const width=r*3.25,height=width*image.naturalHeight/image.naturalWidth,c=this.ctx
       c.save();c.globalAlpha=.23;c.fillStyle='#07161b';c.beginPath();c.ellipse(x,y+height*.18,width*.56,height*.5,0,0,Math.PI*2);c.fill();c.restore()
       c.save();c.translate(x,y+bob-attackLift);c.rotate(unitFacingRotation('sea',Math.cos(heading),Math.sin(heading),faction,era,u.type));c.drawImage(image,-width/2,-height/2,width,height);c.restore();return true
     }
     if(u.type==='b2'){
-      const image=this.b2Image;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return false
+      const image=this.b2Image;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return this.unitSprite({...u,type:'bomber'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
       const c=this.ctx,width=r*4.4,height=width,cellWidth=image.naturalWidth/4,cellHeight=image.naturalHeight/4
       c.save();c.globalAlpha=.22;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.36,r*1.5,r*.42,0,0,Math.PI*2);c.fill();c.restore()
       const frame=Math.max(0,Math.min(3,poseFrame)),release=u.nuclearCountdown!==undefined&&10-u.nuclearCountdown<1,row=pose==='death'?3:pose==='hit'?2:pose==='attack'||release?1:0
@@ -681,7 +681,7 @@ export class Renderer {
       c.restore();return true
     }
     if(u.type==='giant-mech'){
-      const baseSource=this.giantMechImage;this.startLazyArt(baseSource,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href);if(!baseSource.complete||baseSource.naturalWidth===0)return false
+      const baseSource=this.giantMechImage;this.startLazyArt(baseSource,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href);if(!baseSource.complete||baseSource.naturalWidth===0)return this.unitSprite({...u,type:'cannon'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
       const walkImage=this.giantMechWalkImage
       if(pose==='move')this.startLazyArt(walkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href)
       const walking=pose==='move'&&walkImage.complete&&walkImage.naturalWidth>0
@@ -702,7 +702,7 @@ export class Renderer {
       c.beginPath();c.moveTo(-width*.19,-height*.38);c.lineTo(-width*.12,-height*.41);c.lineTo(-width*.1,-height*.31);c.lineTo(-width*.18,-height*.29);c.closePath();c.fill();c.stroke()
       c.restore();return true
     }
-    if(u.type==='aa-vehicle'){const image=this.aaVehicleImages[faction];this.startLazyArt(image,AA_VEHICLE_URL[faction]);if(!image.complete||image.naturalWidth===0)return false;const c=this.ctx;c.save();c.globalAlpha=.24;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.48,r*1.28,r*.44,0,0,Math.PI*2);c.fill();c.restore();c.save();c.translate(x,y+bob-attackLift);c.drawImage(image,-r*2.15,-r*1.72,r*4.3,r*3.44);c.restore();return true}
+    if(u.type==='aa-vehicle'){const image=this.aaVehicleImages[faction];this.startLazyArt(image,AA_VEHICLE_URL[faction]);if(!image.complete||image.naturalWidth===0)return this.unitSprite({...u,type:'cannon'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame);const c=this.ctx;c.save();c.globalAlpha=.24;c.fillStyle='#091419';c.beginPath();c.ellipse(x,y+r*.48,r*1.28,r*.44,0,0,Math.PI*2);c.fill();c.restore();c.save();c.translate(x,y+bob-attackLift);c.drawImage(image,-r*2.15,-r*1.72,r*4.3,r*3.44);c.restore();return true}
     const topDownSeaAir=domain==='sea'||domain==='air'
     const earlySea=domain==='sea'&&era<2&&u.type in EARLY_SEA_ATLAS_CELLS
     const preferredImage=earlySea?this.earlySeaAtlas:topDownSeaAir?this.seaAirAtlas:era>=2?this.modernUnitAtlases[faction]:this.unitAtlases[faction]
