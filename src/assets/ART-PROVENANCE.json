@@ -290,6 +290,14 @@
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Original seasonal illustration generated with built-in OpenAI image generation for the South China Sea Christmas surprise; converted to WebP quality 90. Raster artwork; no SVG or external image input.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-christmas-world-atlas-v1.webp",
+      "sha256": "4b637667897c81cfd7fcc752aeaebd8b5b72c489690b7bc14d3e8a8afd44176a",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent raster sprite atlas generated with built-in OpenAI image generation for December battlefield dressing. Converted to WebP quality 90; contains decorated trees, gift parcels, a lantern, harbor buoy, garland, and star topper. No SVG or external image input.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ],
   "marketingAssets": [

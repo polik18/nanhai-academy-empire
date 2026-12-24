@@ -40,6 +40,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
   'nanhai-christmas-surprise-v1.webp',
+  'nanhai-christmas-world-atlas-v1.webp',
 ] as const
 
 /** Distinct residential silhouettes from the industrial era onward. */
