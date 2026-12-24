@@ -88,12 +88,18 @@ export function landRegionAt(mapId: MapId, x: number, y: number) {
 }
 export function coastDistance(mapId: MapId, x: number, y: number) {
   const islands = MAPS[mapId].islands
-  if (!islands.length) return Math.abs(y-coastlineAt(mapId,x))
+  if (!islands.length) {
+    const x0=clamp(x,25,WORLD.width-25),left=coastlineAt(mapId,Math.max(25,x0-1)),right=coastlineAt(mapId,Math.min(WORLD.width-25,x0+1)),slope=(right-left)/Math.max(1,Math.min(WORLD.width-25,x0+1)-Math.max(25,x0-1))
+    return Math.abs(y-coastlineAt(mapId,x0))/Math.hypot(1,slope)
+  }
   return Math.min(...islands.map(island=>{const p=islandCoordinates(island,x,y);return Math.abs(p.radius-islandBoundaryRadius(island,p.angle))*Math.min(island.rx,island.ry)}))
 }
 export function coastalPoint(mapId: MapId, point: Point, domain: 'land'|'sea', margin = 40): Point {
   const islands = MAPS[mapId].islands
-  if (!islands.length) return {x:clamp(point.x,25,WORLD.width-25),y:domain==='land'?coastlineAt(mapId,point.x)-margin:coastlineAt(mapId,point.x)+margin}
+  if (!islands.length) {
+    const x=clamp(point.x,25,WORLD.width-25),left=coastlineAt(mapId,Math.max(25,x-1)),right=coastlineAt(mapId,Math.min(WORLD.width-25,x+1)),slope=(right-left)/Math.max(1,Math.min(WORLD.width-25,x+1)-Math.max(25,x-1)),normalOffset=margin*Math.hypot(1,slope)
+    return{x,y:clamp(coastlineAt(mapId,x)+(domain==='land'?-normalOffset:normalOffset),25,WORLD.height-25)}
+  }
   let nearest: Point|null=null, best=Infinity
   for (const island of islands) {
     let {nx,ny,angle}=islandCoordinates(island,point.x,point.y)
@@ -109,9 +115,7 @@ export function coastalPoint(mapId: MapId, point: Point, domain: 'land'|'sea', m
 }
 function seaMovementPoint(mapId:MapId,point:Point,margin=45):Point {
   const islands=MAPS[mapId].islands
-  const safelyNavigable=islands.length
-    ? !isLandAt(mapId,point.x,point.y)&&coastDistance(mapId,point.x,point.y)>=margin
-    : point.y>=coastlineAt(mapId,point.x)+margin
+  const safelyNavigable=!isLandAt(mapId,point.x,point.y)&&coastDistance(mapId,point.x,point.y)>=margin
   return safelyNavigable?point:coastalPoint(mapId,point,'sea',margin)
 }
 function navalApproachMargin(type:UnitType){return type==='carrier'?83:60}
@@ -985,7 +989,7 @@ export class RTSGame {
     const valid=(point:Point)=>{
       if(point.x<20||point.x>WORLD.width-20||point.y<20||point.y>WORLD.height-20||this.inFallout(point))return false
       if(domain==='air')return true
-      if(domain==='sea')return hasIslands?!isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=shipClearance+7:point.y>=coastlineAt(this.mapId,point.x)+shipClearance+7
+      if(domain==='sea')return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=shipClearance+7
       if(type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
       return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
     }
@@ -1328,7 +1332,7 @@ export class RTSGame {
         if(u.type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
         return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
       }
-      if(stat.domain==='sea')return hasIslands&&!isLandAt(this.mapId,point.x,point.y)?coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7:!hasIslands&&point.y>=coastlineAt(this.mapId,point.x)+this.collisionRadius(u)+7
+      if(stat.domain==='sea')return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7
       return true
     }
     const blockedByBuilding=(point:Point,from=start)=>{
