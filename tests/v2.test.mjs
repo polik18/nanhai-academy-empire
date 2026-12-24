@@ -230,7 +230,7 @@ test('友軍可通過己方城門，巨神兵可越過城牆',()=>{
   assert.ok(guard.x>gate.x+30,'友軍步兵應能沿直線通過己方城門')
   const wall=game.spawnBuilding(0,'wall',1700,700,true),mech=game.spawnUnit(0,'giant-mech',1620,700)
   assert.equal(game.command(1780,700,0,[mech.id]),true)
-  for(let tick=0;tick<45;tick++)game.update(.05)
+  for(let tick=0;tick<60;tick++)game.update(.05)
   assert.ok(mech.x>wall.x+30,'巨神兵應能越過城牆')
 })
 

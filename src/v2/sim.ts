@@ -1338,6 +1338,12 @@ export class RTSGame {
         const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)
         const fromDistance=this.structureDistance(building,from),toDistance=this.structureDistance(building,point)
         if(building.id===u.targetId&&fromDistance<=clearance+gap&&toDistance<=clearance+gap)continue
+        // Resource delivery and construction pass an approach point plus a
+        // stopping gap; they do not set targetId. Let units enter the final
+        // clearance ring only for the structure that contains that requested
+        // destination, while preserving collision checks for every other one.
+        const destinationTouchesBuilding=building.type!=='wall'&&building.type!=='gate'&&this.structureDistance(building,p)<=gap+this.collisionRadius(u)+1
+        if(destinationTouchesBuilding&&toDistance<clearance&&D(point,p)<D(from,p))continue
         if(fromDistance<clearance&&toDistance>fromDistance)continue
         if(this.structureDistance(building,point)<clearance)return true
       }
@@ -1476,7 +1482,8 @@ export class RTSGame {
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
         for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
           const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)+10,pointDistance=this.structureDistance(building,point),startDistance=this.structureDistance(building,start)
-          if(building.id===u.targetId&&D(point,p)<=gap+grid*.65)continue
+          const destinationTouchesBuilding=building.type!=='wall'&&building.type!=='gate'&&this.structureDistance(building,p)<=gap+this.collisionRadius(u)+1
+          if((building.id===u.targetId||destinationTouchesBuilding)&&D(point,p)<=gap+grid*.65)continue
           if(pointDistance<clearance&&!(startDistance<clearance&&pointDistance>startDistance))return false
         }
         return true
@@ -2504,7 +2511,8 @@ export class RTSGame {
         return{type,count,score:counterValue-count*.7,target:Math.min(5,Math.max(1,Math.ceil(counterValue*responseRatio)))}
       }).filter((choice):choice is {type:UnitType;count:number;score:number;target:number}=>choice!==null).sort((a,b)=>b.score-a.score||counterTypes.indexOf(a.type)-counterTypes.indexOf(b.type))
       const response=choices[0]
-      if(response&&response.score>.6&&response.count<response.target&&canSpendWithoutBlockingEra(UNIT[response.type].cost))this.train(response.type,team)
+      const immediateCavalryThreat=this.aiDifficulty==='hard'&&response?.type==='infantry'&&visibleHostiles.some(enemy=>enemy.type==='cavalry'&&D(hq,enemy)<520)
+      if(response&&response.score>.6&&response.count<response.target&&(immediateCavalryThreat?this.canAfford(team,UNIT[response.type].cost):canSpendWithoutBlockingEra(UNIT[response.type].cost)))this.train(response.type,team)
     }
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.aiMaintainBuilding(team,'dock',{x:hq.x+direction*55,y:hq.y})
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)

@@ -140,6 +140,12 @@ export const DEDICATED_BUILDING_ART = {
   'mech-yard': 'nanhai-mech-yard-v1.webp',
 } satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'windfarm' | 'nuclear-plant' | 'mech-yard'>, string>
 
+/** Walls and gates are rendered as connected Canvas geometry rather than sprites. */
+export const PROCEDURAL_BUILDING_ART = {
+  wall: 'connected-wall-segment',
+  gate: 'openable-wall-segment',
+} satisfies Record<Extract<BuildingType, 'wall' | 'gate'>, string>
+
 /** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
 export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-building-atlas-v3.webp', import.meta.url).href,
