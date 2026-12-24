@@ -497,13 +497,6 @@ export class RTSGame {
       this.spawnUnit(team as Team, 'infantry', start.x + direction * 215, start.y - 40)
       this.spawnUnit(team as Team, 'archer', start.x + direction * 205, start.y + 5)
     }
-    const resourceData: Array<[Resource, number, number, number]> = [
-      ['food',360,440,850],['food',860,670,800],['food',1340,670,800],['food',1840,440,850],['food',1100,400,700],
-      ['wood',470,320,1100],['wood',770,880,1000],['wood',1430,880,1000],['wood',1730,320,1100],['wood',1100,800,900],
-      ['stone',630,520,900],['stone',1570,520,900],['stone',1100,620,1000],
-      ['metal',700,250,900],['metal',1500,250,900],['metal',1100,950,1000],
-      ['fuel',630,940,800],['fuel',1570,940,800],['fuel',1100,905,750]
-    ]
     const islesResources: Array<[Resource,number,number,number]> = BASE_MAPS.isles.islands.flatMap((island,index)=>(['food','wood','stone','metal','fuel'] as Resource[]).map((type,resourceIndex):[Resource,number,number,number]=>{
       const baseAngle=[-2.5,-1.1,.25,1.55,2.75][resourceIndex]
       const angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.48
@@ -514,25 +507,27 @@ export class RTSGame {
       const baseAngle=-.38,angle=index===0?baseAngle:index===1?Math.PI-baseAngle:index===2?-baseAngle:Math.PI+baseAngle,radius=.72
       return ['wood',island.x+Math.cos(angle)*island.rx*radius,island.y+Math.sin(angle)*island.ry*radius,1100] as [Resource,number,number,number]
     })
-    const mapResources=this.mapId==='isles'?[...islesResources,...islesWoodReserves]:count<=2?resourceData:[]
+    const mapResources=this.mapId==='isles'?[...islesResources,...islesWoodReserves]:[]
     for (let i=0;i<mapResources.length;i++) {
       const [type,baseX,baseY,amount] = mapResources[i]
       const x = baseX * MAP_SCALE, y = (this.mapId === 'lowland' ? 105 + baseY * .82 : baseY) * MAP_SCALE
       const regrowthRate=naturalResourceRegrowthRate(this.mapId,type,count)
       this.nodes.push({ id: this.id++, type, x, y, amount, maxAmount: amount, ...(regrowthRate===undefined?{}:{regrowthRate}) })
     }
-    if(this.mapId!=='isles'&&count>2){
-      // Equal local reserves for every mainland spawn. Natural resource sprites
-      // form a loose, hand-laid inward crescent, away from base footprints.
-      // The original two-player map keeps its mirrored neutral resource layout.
-      const starts=count===4?MAPS[this.mapId].starts4:MAPS[this.mapId].starts8.slice(0,count)
+    if(this.mapId!=='isles'&&count>=2){
+      // Give every mainland spawn reachable local deposits. Keep the two-player
+      // total close to its previous map budget while placing each player's
+      // bootstrap metal within base reach.
+      const starts=count===2?MAPS[this.mapId].starts2:count===4?MAPS[this.mapId].starts4:MAPS[this.mapId].starts8.slice(0,count)
       const resourceSites:Array<[Resource,number,number,number]>=[['food',330,-130,1000],['wood',415,-40,1275],['stone',355,110,700],['metal',490,55,700],['fuel',280,-220,587.5]]
+      const amountScale=count===2?2:1
       for(let owner=0;owner<starts.length;owner++){
         const start=starts[owner],inward=start.x<WORLD.width/2?1:-1
         for(const [type,offsetX,offsetY,amount] of resourceSites){
           const x=start.x+inward*offsetX,y=start.y+offsetY
           const regrowthRate=NATURAL_RESOURCE_REGROWTH[this.mapId][type]
-          this.nodes.push({id:this.id++,type,x,y,amount,maxAmount:amount,starterFor:owner as Team,...(regrowthRate===undefined?{}:{regrowthRate})})
+          const localAmount=amount*amountScale
+          this.nodes.push({id:this.id++,type,x,y,amount:localAmount,maxAmount:localAmount,starterFor:owner as Team,...(regrowthRate===undefined?{}:{regrowthRate})})
         }
       }
     }
