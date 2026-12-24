@@ -48,7 +48,7 @@ try {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
   })
   hostPage.on('pageerror', error => console.error(`HOST PAGE ERROR: ${error.message}`))
-  await hostPage.goto(`http://${host}:${appPort}/`)
+  await hostPage.goto(`http://${host}:${appPort}/?test-christmas=off`)
   await hostPage.locator('#create-room').click()
   await hostPage.locator('#room-share-code').filter({ hasText: /^[A-HJ-NP-Z2-9]{6}$/ }).waitFor()
   const code = await hostPage.locator('#room-share-code').textContent()
@@ -60,7 +60,7 @@ try {
 
   const declinedPlayer = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   declinedPlayer.on('pageerror', error => console.error(`DECLINED PLAYER PAGE ERROR: ${error.message}`))
-  await declinedPlayer.goto(`http://${host}:${appPort}/`)
+  await declinedPlayer.goto(`http://${host}:${appPort}/?test-christmas=off`)
   await declinedPlayer.locator('#join-room-open').click()
   await declinedPlayer.locator('#room-code').fill(code)
   await declinedPlayer.locator('#join-room').click()
@@ -75,7 +75,7 @@ try {
   await declinedPlayer.close()
 
   const cancelledPlayer=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
-  await cancelledPlayer.goto(`http://${host}:${appPort}/`)
+  await cancelledPlayer.goto(`http://${host}:${appPort}/?test-christmas=off`)
   await cancelledPlayer.locator('#join-room-open').tap()
   await cancelledPlayer.locator('#room-code').fill(code)
   await cancelledPlayer.locator('#join-room').tap()
@@ -95,7 +95,7 @@ try {
   let releaseChallengerArt
   const challengerArtGate=new Promise(resolve=>{releaseChallengerArt=resolve})
   await acceptedPlayer.route('**/nanhai-building-atlas-v3.webp',async route=>{await challengerArtGate;await route.abort()})
-  await acceptedPlayer.goto(`http://${host}:${appPort}/`,{waitUntil:'domcontentloaded'})
+  await acceptedPlayer.goto(`http://${host}:${appPort}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await acceptedPlayer.locator('#join-room-open').click()
   await acceptedPlayer.locator('#room-code').fill(code)
   await acceptedPlayer.locator('#join-room').click()
@@ -204,7 +204,7 @@ try {
 
   const soloPage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   soloPage.on('pageerror', error => console.error(`SOLO PAGE ERROR: ${error.message}`))
-  await soloPage.goto(`http://${host}:${appPort}/`)
+  await soloPage.goto(`http://${host}:${appPort}/?test-christmas=off`)
   await soloPage.locator('#play').click()
   await soloPage.locator('#top-hud').waitFor({ state: 'visible' })
   await soloPage.locator('#matchmaking-toggle').click()
@@ -223,7 +223,7 @@ try {
   assert.match(aiFirstCode ?? '', /^[A-HJ-NP-Z2-9]{6}$/, 'AI-first published invite should have a joinable room code')
   const aiFirstChallenger = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   aiFirstChallenger.on('pageerror', error => console.error(`AI-FIRST CHALLENGER PAGE ERROR: ${error.message}`))
-  await aiFirstChallenger.goto(`http://${host}:${appPort}/`)
+  await aiFirstChallenger.goto(`http://${host}:${appPort}/?test-christmas=off`)
   await aiFirstChallenger.locator('#join-room-open').click()
   await aiFirstChallenger.locator('#room-code').fill(aiFirstCode)
   await aiFirstChallenger.locator('#join-room').click()

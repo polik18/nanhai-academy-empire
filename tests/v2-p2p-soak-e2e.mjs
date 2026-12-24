@@ -56,7 +56,7 @@ try {
   for (let i = 0; i < 2; i++) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     contexts.push(context)
-    const page = await context.newPage(); await instrument(page); await page.goto(origin); await page.locator('#intro h1').waitFor()
+    const page = await context.newPage(); await instrument(page); await page.goto(`${origin}/?test-christmas=off`); await page.locator('#intro h1').waitFor()
     page.on('pageerror', error => page.evaluate(message => window.__soak.errors.push(message), error.message).catch(() => {}))
   }
   const [host, guest] = contexts.map(context => context.pages()[0])

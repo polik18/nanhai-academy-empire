@@ -69,7 +69,7 @@ try {
     contexts.push(context)
     const page = await context.newPage()
     page.on('pageerror', error => { throw error })
-    await page.goto('http://127.0.0.1:' + webPort + '/')
+    await page.goto('http://127.0.0.1:' + webPort + '/?test-christmas=off')
     await page.evaluate(async checkIceConfig => {
       const { V2Multiplayer, resolveRtcConfiguration } = await import('/src/v2/network.ts')
       if (checkIceConfig) {
@@ -145,7 +145,7 @@ try {
   const eightPages=[...pages]
   for(let i=0;i<4;i++){
     const context=await browser.newContext();contexts.push(context)
-    const page=await context.newPage();page.on('pageerror',error=>{throw error});await page.goto('http://127.0.0.1:'+webPort+'/')
+    const page=await context.newPage();page.on('pageerror',error=>{throw error});await page.goto('http://127.0.0.1:'+webPort+'/?test-christmas=off')
     await page.evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts');const state={ready:[],joined:[],left:[],messages:[]};const network=new V2Multiplayer();network.onReady=peerId=>state.ready.push(peerId);network.onPeerJoined=(peerId,team)=>state.joined.push({peerId,team});network.onPeerLeft=peerId=>state.left.push(peerId);network.onPacket=(packet,peerId)=>state.messages.push({packet,peerId});window.__v2State=state;window.__v2Network=network})
     eightPages.push(page)
   }
@@ -161,7 +161,7 @@ try {
   assert.equal(await eightPages[1].evaluate(()=>window.__v2State.messages.some(item=>item.packet.type==='eight-seat-probe')),false,'targeted eighth-seat packet must stay private')
   await Promise.all(eightPages.map(page=>page.evaluate(()=>window.__v2Network.close())))
 
-  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/')))
+  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/?test-christmas=off')))
   await eightPages[0].locator('#team-mode').selectOption('4v4')
   await eightPages[0].locator('#map-choice').selectOption('lowland')
   await eightPages[0].locator('#create-room').click()
@@ -207,11 +207,11 @@ try {
   await waitFor(eightPages[7],()=>Number(document.querySelector('#resource-hud .food strong')?.textContent)<420,'eighth-seat training order did not reach the host simulation')
   assert.equal(await eightPages[7].locator('#resource-hud .food strong').textContent(),'365','eighth seat resource change was not reflected')
   assert.equal(await eightPages[0].locator('#resource-hud .food strong').textContent(),'420','eighth seat action changed the host wallet')
-  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/')))
+  await Promise.all(eightPages.map(page=>page.goto('http://127.0.0.1:'+webPort+'/?test-christmas=off')))
 
   // Exercise the actual game UI and host-authoritative action/snapshot path.
   const gamePages = pages
-  await Promise.all(gamePages.map(page => page.goto('http://127.0.0.1:' + webPort + '/')))
+  await Promise.all(gamePages.map(page => page.goto('http://127.0.0.1:' + webPort + '/?test-christmas=off')))
   await gamePages[0].locator('#team-mode').selectOption('4v4')
   assert.equal(await gamePages[0].locator('#room-size').inputValue(),'8','4v4 setup should select eight seats')
   assert.equal(await gamePages[0].locator('#room-size').isDisabled(),true,'4v4 setup should lock the room at eight seats')
@@ -311,7 +311,7 @@ try {
   await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), undefined, { timeout: 30_000 }).catch(async error => { throw new Error(`disconnected seat was not taken over by AI; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
   const rejoinPage = await contexts[3].newPage()
   rejoinPage.on('pageerror', error => { throw error })
-  await rejoinPage.goto('http://127.0.0.1:' + webPort + '/')
+  await rejoinPage.goto('http://127.0.0.1:' + webPort + '/?test-christmas=off')
   await rejoinPage.evaluate(clientId => localStorage.setItem('nanhai-v2-client-id', clientId), rejoiningClientId)
   await rejoinPage.locator('[data-faction="shiyou"]').click()
   await joinRoomFromUi(rejoinPage,roomCode)

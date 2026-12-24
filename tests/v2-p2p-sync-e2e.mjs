@@ -47,7 +47,7 @@ try {
     contexts.push(context)
     const page = await context.newPage()
     await instrument(page)
-    await page.goto(origin)
+    await page.goto(`${origin}/?test-christmas=off`)
     await page.locator('#intro h1').waitFor()
   }
   const [host, guest] = await Promise.all(contexts.map(context => context.pages()[0]))
