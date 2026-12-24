@@ -190,6 +190,7 @@ export class Renderer {
   }
   prepareBackgroundWorldArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[
+      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       [this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href],
       ...([1,2,3] as const).flatMap(era=>[
         [this.buildingAtlases[era],new URL(`../assets/nanhai-building-atlas-${(['','industrial','modern','renewable'] as const)[era]}-v1.webp`,import.meta.url).href] as const,
@@ -211,7 +212,6 @@ export class Renderer {
       [this.buildingAtlases[0],new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href],
       [this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href],
       [this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href],
-      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       ...[...new Set(factions)].flatMap(faction=>[
         [this.unitAtlases[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]] as const,
         ...(includeAntiAir?[[this.aaVehicleImages[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][1]] as const]:[]),
