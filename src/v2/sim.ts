@@ -1012,11 +1012,11 @@ export class RTSGame {
   drainEvents() { const e = this.events; this.events = []; if (this.pendingReplayHash) { this.replayVerified = this.replayHash() === this.pendingReplayHash; this.pendingReplayHash = null } return e }
   private safeSpawnPoint(type:UnitType,origin:Point):Point{
     if(!this.inFallout(origin))return origin
-    const domain=UNIT[type].domain,hasIslands=MAPS[this.mapId].islands.length>0,shipClearance=type==='carrier'?38:15
+    const domain=UNIT[type].domain,hasIslands=MAPS[this.mapId].islands.length>0,shipClearance=navalApproachMargin(type)
     const valid=(point:Point)=>{
       if(point.x<20||point.x>WORLD.width-20||point.y<20||point.y>WORLD.height-20||this.inFallout(point))return false
       if(domain==='air')return true
-      if(domain==='sea')return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=shipClearance+7
+      if(domain==='sea')return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=shipClearance
       if(type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
       return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
     }
