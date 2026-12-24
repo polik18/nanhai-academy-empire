@@ -863,7 +863,6 @@ export class Renderer {
     const releaseProgress=u.type==='b2'&&u.nuclearCountdown!==undefined?10-u.nuclearCountdown:Infinity
     const frame=u.type==='b2'?pose==='hit'?Math.min(3,Math.floor(Math.max(0,time-hitTime)*16)):u.nuclearCountdown!==undefined&&releaseProgress<1?Math.min(3,Math.floor(releaseProgress*4)):Math.floor(time*2.4+u.id)%4:pose==='hit'?Math.floor((time-hitTime)*8)%2:pose==='attack'?Math.max(0,Math.min(1,Math.floor((1-u.attackTimer/Math.max(.01,stat.cooldown))*2))):poseFrame
     const drawX=x+Math.cos(heading)*(giantLunge-weaponRecoil),drawY=y+Math.sin(heading)*(giantLunge-weaponRecoil)
-    this.damageFx(u,x,y,r,time)
     if(!this.unitSprite(u,r,drawX,drawY,bob,attackLift,goal,stat.domain,col,game.factions[u.team],game.era[u.team],heading,u.type==='giant-mech'&&!isLandAt(game.mapId,x,y),pose,frame)){
     c.fillStyle='#14212488';c.beginPath();c.ellipse(x,y+12,r+3,7,0,0,Math.PI*2);c.fill()
     c.save();c.translate(x,y+bob-attackLift);c.scale(1.15,1.15)
@@ -904,6 +903,7 @@ export class Renderer {
     }
     c.restore()
     }
+    this.damageFx(u,x,y,r,time)
     if(heavyWeapon&&pose==='attack'&&attackProgress<.18){
       const flash=1-attackProgress/.18,muzzleDistance=u.type==='cannon'?r*1.2:r*.82,muzzleX=drawX+Math.cos(heading)*muzzleDistance,muzzleY=drawY+Math.sin(heading)*muzzleDistance-r*.12,flashRadius=r*(.36+flash*.3)
       c.save();c.globalAlpha=clamp(flash,0,1);c.globalCompositeOperation='screen';c.shadowColor='#ffad45';c.shadowBlur=flashRadius*1.8
