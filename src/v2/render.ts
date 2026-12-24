@@ -5,6 +5,12 @@ import { AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, 
 
 export const NUCLEAR_BLAST_DURATION_SECONDS=5.6
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
+function giantAttackDisplacement(progress:number,radius:number){
+  if(progress<.16)return-radius*.14*Math.sin(clamp(progress/.16,0,1)*Math.PI/2)
+  if(progress<.52)return-radius*.14+radius*.48*Math.sin(clamp((progress-.16)/.36,0,1)*Math.PI/2)
+  const settle=clamp((progress-.52)/.48,0,1),smooth=settle*settle*(3-2*settle)
+  return radius*.34*(1-smooth)
+}
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 const FACTION_LIVERY:Record<Faction,{base:string;accent:string;light:string}>={jianguo:{base:'#176f9f',accent:'#f1d38b',light:'#65c5ed'},guoyu:{base:'#58316f',accent:'#f6e9c7',light:'#d4a7df'},shiyou:{base:'#267b75',accent:'#f2a878',light:'#f6df9b'}}
 const ERA_GROUND_STYLES=[
@@ -858,7 +864,7 @@ export class Renderer {
     if(stat.domain==='sea'&&moving)this.shipWake(x,y,heading,r,time,u.id)
     if(u.type==='giant-mech'&&moving&&isLandAt(game.mapId,x,y))this.giantMechFootfalls(x,y,heading,time,u.id)
     const attackProgress=pose==='attack'?clamp(1-u.attackTimer/Math.max(.01,stat.cooldown),0,1):0
-    const giantLunge=u.type==='giant-mech'&&pose==='attack'?Math.sin(attackProgress*Math.PI)*r*.34:0
+    const giantLunge=u.type==='giant-mech'&&pose==='attack'?giantAttackDisplacement(attackProgress,r):0
     const heavyWeapon=['cannon','gunboat','warship','destroyer','armoredship','carrier'].includes(u.type),weaponRecoil=heavyWeapon&&pose==='attack'&&attackProgress<.18?r*.2*Math.sin((1-attackProgress/.18)*Math.PI/2):0
     const releaseProgress=u.type==='b2'&&u.nuclearCountdown!==undefined?10-u.nuclearCountdown:Infinity
     const frame=u.type==='b2'?pose==='hit'?Math.min(3,Math.floor(Math.max(0,time-hitTime)*16)):u.nuclearCountdown!==undefined&&releaseProgress<1?Math.min(3,Math.floor(releaseProgress*4)):Math.floor(time*2.4+u.id)%4:pose==='hit'?Math.floor((time-hitTime)*8)%2:pose==='attack'?Math.max(0,Math.min(1,Math.floor((1-u.attackTimer/Math.max(.01,stat.cooldown))*2))):poseFrame
