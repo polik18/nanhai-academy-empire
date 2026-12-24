@@ -1572,7 +1572,9 @@ export class RTSGame {
     })
     for(const defender of orderedInterceptors){
       const assigned=activeBombers.find(unit=>unit.id===defender.targetId)
-      if(assigned&&(assigned.nuclearDefenseGroupCommitted||canInterceptorReach(defender,assigned)))interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
+      // An assigned interceptor keeps its live warning target. Reachability is
+      // required for new assignments, not for preserving an established order.
+      if(assigned)interceptorAssignments.set(assigned.id,(interceptorAssignments.get(assigned.id)??0)+1)
       else defender.targetId=null
     }
     // An established six-interceptor group keeps its target while any member
