@@ -1239,7 +1239,8 @@ test('三張地圖的自然 AI 長局都能完成核能鏈並在防空損失後�
     for(let i=0;i<9000;i++)game.update(.1)
     const activeInterceptors=game.units.filter(unit=>unit.team===1&&unit.type==='interceptor').sort((a,b)=>a.id-b.id)
     const replacementInterceptors=activeInterceptors.length
-    assert.ok(replacementInterceptors>=6,`${mapId}: AI should complete training and restore six interceptors within 900 simulated seconds after a full defense loss`)
+    const replacementQueue=game.buildings.filter(building=>building.team===1).flatMap(building=>building.queue.filter(item=>item.type==='interceptor').map(item=>item.remaining))
+    assert.ok(replacementInterceptors>=6,`${mapId}: AI should complete training and restore six interceptors within 900 simulated seconds after a full defense loss (active=${replacementInterceptors},queued=${replacementQueue.length},wallet=${JSON.stringify(game.wallets[1])})`)
     const airfield=game.buildings.find(building=>building.team===1&&building.type==='airfield'&&building.progress>=1)
     const nuclearPlant=game.buildings.find(building=>building.team===1&&building.type==='nuclear-plant'&&building.progress>=1)
     const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
@@ -1841,14 +1842,14 @@ test('國語實幼的金屬採集加成提高海空科技資源收入',()=>{
   assert.equal(Number(jianguoWorker.carrying.toFixed(2)),1)
 })
 
-test('核能規則替 AI 保留額外發展時間且仍依難度排序總攻',()=>{
+test('核能規則替 AI 保留十分鐘額外發展時間且仍依難度排序總攻',()=>{
   const attackTimes={easy:1200,standard:840,hard:780}
   for(const difficulty of ['easy','standard','hard']){
     const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait',difficulty,true)
     game.era[1]=1
-    game.time=attackTimes[difficulty]+299.9
+    game.time=attackTimes[difficulty]+599.9
     assert.equal(game.aiShouldAssault(1),false,`${difficulty}: 核能軍備時間未到前不應總攻`)
-    game.time=attackTimes[difficulty]+300.1
+    game.time=attackTimes[difficulty]+600.1
     assert.equal(game.aiShouldAssault(1),true,`${difficulty}: 保留難度排序後仍須發動總攻`)
   }
   const prepared=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',true)

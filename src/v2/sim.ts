@@ -2084,7 +2084,7 @@ export class RTSGame {
       const node=candidates.sort((a,b)=>spreadCost(a)-spreadCost(b)||a.id-b.id)[0];if(node){u.harvestId=node.id;plannedHarvesters.set(node.id,(plannedHarvesters.get(node.id)??0)+1)}
     }
     this.aiExpandIsland(team,workers,workerResourceTargets)
-    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false,priorityFuelProduction=false)=>{
+    const canSpendWithoutBlockingEra=(spend:Wallet,priorityTransport=false,priorityNuclear=false,priorityAirforce=false,emergencyNuclearDefense=false,priorityFuelProduction=false,restoreInterceptorDefense=false)=>{
       if(!this.canAfford(team,spend))return false
       const purchasingUnit=Object.entries(UNIT).find(([,spec])=>spec.cost===spend)?.[0] as UnitType|undefined
       const populationCost=purchasingUnit?UNIT[purchasingUnit].pop:0
@@ -2099,7 +2099,7 @@ export class RTSGame {
       if(!priorityTransport&&this.aiNeedsArmyTransport(team))for(const resource of Object.keys(UNIT.transport.cost) as Resource[])reserve[resource]+=UNIT.transport.cost[resource]
       if(this.aiNeedsIslandFoothold(team))for(const resource of Object.keys(BUILDING.outpost.cost) as Resource[])reserve[resource]+=BUILDING.outpost.cost[resource]
       const nuclearGoal=this.aiNuclearGoalCost(team,true)
-      if(!priorityNuclear&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[])if(!(priorityFuelProduction&&resource==='fuel'))reserve[resource]+=nuclearGoal[resource]
+      if(!priorityNuclear&&!restoreInterceptorDefense&&nuclearGoal)for(const resource of Object.keys(nuclearGoal) as Resource[])if(!(priorityFuelProduction&&resource==='fuel'))reserve[resource]+=nuclearGoal[resource]
       reserve.wood+=this.aiNavalWoodReserve(team,false,purchasingUnit)
       if(nextEra>3&&!priorityTransport&&!priorityNuclear&&!priorityAirforce){
         for(const [type,target] of [['aircraft',2],['interceptor',interceptorTarget],['bomber',1],['destroyer',1]] as Array<[UnitType,number]>){
@@ -2128,7 +2128,7 @@ export class RTSGame {
             if(!producer||!canSpendWithoutBlockingEra(UNIT.interceptor.cost,false,true,true,true)||!this.train('interceptor',team,producer.id))break
             current++
           }
-        }else if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,false,true))this.train(type,team)
+        }else if(current<target&&canSpendWithoutBlockingEra(UNIT[type].cost,false,false,true,false,false,type==='interceptor'))this.train(type,team)
       }
     }
     let techOrder=Object.keys(TECHNOLOGIES) as TechId[]
