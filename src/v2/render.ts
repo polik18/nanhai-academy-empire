@@ -184,7 +184,6 @@ export class Renderer {
   prepareGiantMechArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[
       [this.giantMechImage,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href],
-      [this.giantMechWalkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href],
     ]
     for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
