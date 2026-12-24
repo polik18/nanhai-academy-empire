@@ -473,7 +473,7 @@ const options=document.getElementById('faction-options')!
 nicknameInput.value=localStorage.getItem('nanhai-player-nickname')??''
 function playerNickname(){const value=nicknameInput.value.trim().replace(/[<>]/g,'').slice(0,16);return value||'玩家'}
 nicknameInput.addEventListener('input',()=>{nicknameInput.value=nicknameInput.value.slice(0,16);localStorage.setItem('nanhai-player-nickname',nicknameInput.value.trim())})
-const factionPortraitSheet=new URL('../assets/nanhai-faction-portraits-v2.webp',import.meta.url).href
+const factionPortraitSheet=new URL('../assets/nanhai-faction-portraits-v3.webp',import.meta.url).href
 for(const [id,f] of Object.entries(FACTIONS) as Array<[Faction,typeof FACTIONS[Faction]]>){const b=document.createElement('button');b.className=`faction-choice ${id}`;b.dataset.faction=id;b.innerHTML=`<span class="faction-portrait" style="--faction:${f.color}"><img class="portrait-sheet ${id}" src="${factionPortraitSheet}" alt="${f.name}角色插畫" fetchpriority="high"></span><span><strong>${f.name}</strong><small>${f.slogan}</small></span><span class="choice-check">✓</span>`;options.append(b)}
 options.querySelector<HTMLButtonElement>('[data-faction=jianguo]')!.classList.add('active')
 artPreload=prepareGameArt()

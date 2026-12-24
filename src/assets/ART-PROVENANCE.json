@@ -269,6 +269,14 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
+      "file": "nanhai-faction-portraits-v3.webp",
+      "sha256": "41b3a5e1043c4cb9456f5da719bb43e4e771c3ca9a7f3122040718d3749a2365",
+      "sourceStatus": "derived-from-documented-original",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Quality-96 WebP delivery derivative of nanhai-faction-portraits-v2.webp. Pixel dimensions and alpha channel are retained; direct image comparison found no changed portrait details. Menu rendering review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
       "file": "nanhai-tech-nuclear-engineering-v1.webp",
       "sha256": "12c48ea0f6b2bc6b424e1ca859b1972a1f0f47cf2646fd5dc0b42fe820c55aed",
       "sourceStatus": "documented-original-generation",

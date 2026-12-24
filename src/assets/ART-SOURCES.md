@@ -21,6 +21,7 @@
 
 - `nanhai-sea-air-topdown-v2.webp`、`nanhai-sea-early-topdown-v2.webp` 是對應 v1 PNG 的 1254×1254 透明 WebP 傳輸衍生檔，以 libwebp q96 編碼；像素尺寸與透明通道保留，來源 PNG 留作原始生成記錄。實際圖像並排檢視未見船／機輪廓或朝向改變；遊戲中顯示品質仍待最後驗證。
 - 海空圖集由 614.5 KiB 降至 200.4 KiB，早期船圖集由 350.9 KiB 降至 112.8 KiB；合計少約 652 KiB（67.5%）。SHA-256：海空 `448ec7771573b781322442f5665e0f074d6e2c3a1fcd2449464e109942c87467`；早期船 `8c04b98825dc08d272fc75191cba8de3ea78cce971a61b80a4bc6917af4a75c7`。
+- `nanhai-faction-portraits-v3.webp` 是 v2 三勢力透明肖像圖集的 q96 WebP 傳輸衍生檔；2172×724 與 alpha 通道保留。整圖並排未見五官、髮絲、裝甲或服飾細節改變。下載量從 1,564,122 bytes 降為 659,142 bytes（少 57.9%）；SHA-256：`41b3a5e1043c4cb9456f5da719bb43e4e771c3ca9a7f3122040718d3749a2365`。遊戲選單實際顯示品質仍待最後驗證。
 
 ## 無損 WebP 下載量改善（2026-12-18）
 
