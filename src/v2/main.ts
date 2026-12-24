@@ -138,27 +138,28 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
 async function prepareGameArt(retry=false){
   artLoaded=false
   const openingFactions=[...new Set<Faction>([chosen,'jianguo'])]
-  const openingImages=new Map<string,HTMLImageElement>()
+  // Start the selected factions and first-frame world art while the smaller
+  // home-screen batch is decoding. These requests are all high priority, and
+  // the startup cover remains up until the menu batch is ready.
+  renderer.loadArt(retry,false)
+  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions)
   const heroImage=document.querySelector<HTMLImageElement>('#intro .intro-art img')
   const heroUrl=heroImage?.currentSrc||heroImage?.src
   const menuUrls=[factionPortraitSheet,...(heroUrl?[heroUrl]:[])]
-  if(heroImage&&heroUrl)openingImages.set(heroUrl,heroImage)
+  if(heroImage&&heroUrl)battlefieldImages.set(heroUrl,heroImage)
   const portraitImages=Array.from(options.querySelectorAll<HTMLImageElement>('.portrait-sheet'))
   const portraitImage=portraitImages[0]
-  if(portraitImage)openingImages.set(factionPortraitSheet,portraitImage)
+  if(portraitImage)battlefieldImages.set(factionPortraitSheet,portraitImage)
+  // Keep the selected factions and first-frame battlefield assets in one
+  // second progress batch, after the much smaller menu batch has opened.
+  const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
+  const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS])]
   // Open the home screen once its own images are decoded; a slow battlefield
   // atlas should not keep the player behind the startup cover.
-  if(!await loadGameArt(menuUrls,'menu',openingImages))return false
+  if(!await loadGameArt(menuUrls,'menu',battlefieldImages))return false
   bootLoading?.setAttribute('hidden','')
   artLoading.classList.add('art-background-loading')
   artLoading.classList.remove('hidden')
-  renderer.loadArt(retry,false)
-  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions)
-  for(const [url,image] of openingImages)battlefieldImages.set(url,image)
-  // Keep the selected factions and first-frame battlefield assets in one second
-  // batch, after the much smaller menu batch has already opened the home screen.
-  const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
-  const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS])]
   if(!await loadGameArt(priorityUrls,'priority',battlefieldImages))return false
   // The menu preload already decoded the shared portrait atlas. Only check
   // that the other two same-URL crops are present; do not decode it again.

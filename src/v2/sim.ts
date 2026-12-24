@@ -141,6 +141,7 @@ const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
 const NUCLEAR_BOMB_COST = cost({ metal: 320, fuel: 360 })
 const AI_NUCLEAR_B2_FLEET_TARGET = 2
+const NUCLEAR_INTERCEPT_SPEED_MULTIPLIER = 1.4
 export const UNIT: Record<UnitType, { era: number; domain: Domain; home: BuildingType; cost: Wallet; hp: number; damage: number; range: number; speed: number; cooldown: number; pop: number }> = {
   worker: { era: 0, domain: 'land', home: 'hq', cost: cost({ food: 45 }), hp: 65, damage: 4, range: 22, speed: 72, cooldown: 1.2, pop: 1 },
   infantry: { era: 0, domain: 'land', home: 'barracks', cost: cost({ food: 55, wood: 15 }), hp: 115, damage: 14, range: 24, speed: 78, cooldown: .9, pop: 1 },
@@ -1696,7 +1697,7 @@ export class RTSGame {
       }
       return cache(false)
     }
-    const canInterceptorReach=(defender:UnitState,target:UnitState)=>canCloseWithinWarning(defender,target,1.2)
+    const canInterceptorReach=(defender:UnitState,target:UnitState)=>canCloseWithinWarning(defender,target,NUCLEAR_INTERCEPT_SPEED_MULTIPLIER)
     const orderedInterceptors=[...interceptorDefenders].sort((a,b)=>{
       const nearest=(defender:UnitState)=>activeBombers.filter(target=>!target.nuclearDefenseGroupCommitted).reduce((distance,target)=>Math.min(distance,D(defender,target.nuclearAim??target)),Infinity)
       return nearest(a)-nearest(b)||a.id-b.id
@@ -1917,7 +1918,7 @@ export class RTSGame {
         if(inAttackEnvelope){
           const orbitDirection=u.id%2===0?1:-1,orbitAngle=(this.time*.92+u.id*.41)*orbitDirection,orbitRadius=Math.max(78,Math.min(150,range*.62)),orbitPoint={x:target.x+Math.cos(orbitAngle)*orbitRadius,y:target.y+Math.sin(orbitAngle)*orbitRadius}
           this.move(u,orbitPoint,dt,8,nuclearIntercept?1.2:1);attackPositionReached=true
-        }else attackPositionReached=this.move(u,target,dt,gap,nuclearIntercept?1.2:1)
+        }else attackPositionReached=this.move(u,target,dt,gap,nuclearIntercept?NUCLEAR_INTERCEPT_SPEED_MULTIPLIER:1)
         if(attackPositionReached){
           if(u.type==='b2'&&u.nuclearBombLoaded){u.nuclearCountdown=10;u.nuclearTargetTeam=target.team;u.nuclearAim={x:target.x,y:target.y};u.target=airfieldServicePoint??null;this.events.push({type:'nuclear-global-alert',countdownSeconds:10,message:'全圖核警報：偵測到 B-2 核打擊倒數，落點情報未公開。'});this.events.push({type:'nuclear-warning',team:target.team,x:target.x,y:target.y,message:'核彈來襲：10 秒後爆炸，立即派截擊機或防空部隊攔截 B-2！'});continue}
           if(u.attackTimer<=0){u.attackTimer=stat.cooldown*(nuclearIntercept?0.7:1); if(stat.range>50&&u.type!=='giant-mech'){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:stat.damage,speed:u.type==='bomber'?315:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:u.type,color:u.team===0?'#ffe29f':'#fca785',...(u.type==='bomber'?{height:D(u,target)*.8}:{})});this.events.push({type:'shot',x:u.x,y:u.y,team:u.team,unitType:u.type})}else this.damage(target,stat.damage,u.type,u.team)}
