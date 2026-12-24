@@ -819,6 +819,19 @@ export class Renderer {
         const angle=piece*Math.PI/3+(building.id%7)*.19,distance=radius*(.18+collapse*(.36+(piece%3)*.14)),size=radius*(.11+(piece%2)*.05),px=building.x+Math.cos(angle)*distance,py=building.y+radius*.22+Math.sin(angle)*distance*.45+collapse*radius*.16
         c.save();c.translate(px,py);c.rotate(angle+collapse*.75);c.fillStyle=piece%2?'#67584a':'#8a7660';c.fillRect(-size,-size*.58,size*2,size*1.16);c.restore()
       }
+      const burst=Math.exp(-age*3.8)
+      if(age<.72){
+        c.globalAlpha=.5*burst;c.fillStyle='#ffd07a';c.beginPath();c.ellipse(building.x,building.y-radius*.12,radius*(.34+collapse*.18),radius*(.22+collapse*.12),0,0,Math.PI*2);c.fill()
+        c.globalAlpha=.62*burst;c.strokeStyle='#ff9b58';c.lineWidth=Math.max(1.5,radius*.035)
+        for(let spark=0;spark<7;spark++){
+          const angle=spark*Math.PI*2/7+(building.id%5)*.22,distance=radius*(.34+collapse*.42),length=radius*(.12+(spark%3)*.06),sx=building.x+Math.cos(angle)*distance,sy=building.y+Math.sin(angle)*distance*.54
+          c.beginPath();c.moveTo(sx,sy);c.lineTo(sx+Math.cos(angle)*length,sy+Math.sin(angle)*length*.55);c.stroke()
+        }
+      }
+      for(let puff=0;puff<5;puff++){
+        const phase=(age*.42+puff*.19)%1,rise=phase*radius*1.45,spread=(puff-2)*radius*.2+Math.sin(age*2+puff+building.id)*radius*.08,puffRadius=radius*(.16+phase*.23)
+        c.globalAlpha=(.16+.2*(1-phase))*fade;c.fillStyle=puff%2?'#77736a':'#a09583';c.beginPath();c.ellipse(building.x+spread,building.y-radius*.12-rise,puffRadius,puffRadius*.72,0,0,Math.PI*2);c.fill()
+      }
       const dust=c.createRadialGradient(building.x,building.y,1,building.x,building.y,radius*(.55+collapse*.9));dust.addColorStop(0,`rgba(174,157,130,${.2*fade})`);dust.addColorStop(1,'rgba(101,91,79,0)');c.globalAlpha=1;c.fillStyle=dust;c.beginPath();c.arc(building.x,building.y,radius*(.55+collapse*.9),0,Math.PI*2);c.fill();c.restore()
     }
   }
