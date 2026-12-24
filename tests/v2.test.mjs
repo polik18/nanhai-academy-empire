@@ -169,7 +169,7 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
 })
 
 test('各海空兵種依轉彎半徑逐步改向，不會原地急轉後側滑',()=>{
-  const radii={transport:210,gunboat:195,fastboat:205,warship:285,destroyer:305,armoredship:330,aircraft:180,interceptor:180,bomber:210,b2:200}
+  const radii={transport:112,gunboat:82,fastboat:70,warship:168,destroyer:184,armoredship:205,aircraft:180,interceptor:180,bomber:210,b2:200}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
@@ -312,7 +312,7 @@ test('海軍接到海面轉向命令時保留目標點並沿船首航行',()=>{
 
 test('海空單位繞障或改向時每 tick 的轉舵角受限，不會瞬間側向平移',()=>{
   const cases=[
-    {type:'transport',domain:'sea',turnRate:98/190,obstacle:true},
+    {type:'transport',domain:'sea',turnRate:98/112,obstacle:true},
     {type:'interceptor',domain:'air',turnRate:294/75,obstacle:false,target:{x:1200,y:1450}}
   ]
   for(const item of cases){
