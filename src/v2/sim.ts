@@ -2462,8 +2462,22 @@ export class RTSGame {
         const posts=[airfields[0],nuclearPlant??hq].map((building,index)=>({x:building.x+(index===0?0:direction)*(BUILDING[building.type].radius+190),y:building.y+(index===0?BUILDING.airfield.radius+80:0)}))
         const defenders=ai.filter(unit=>unit.type==='interceptor'&&unit.hp>0).sort((a,b)=>a.id-b.id)
         const activeBomber=(unit:UnitState|undefined)=>unit?.type==='b2'&&unit.nuclearBombLoaded===true&&unit.nuclearCountdown!==undefined&&unit.nuclearCountdown>0
-        defenders.forEach((unit,index)=>{
-          const post=posts[posts.length===1||index<Math.ceil(defenders.length/2)?0:1]
+        const postCounts=posts.map(()=>0),postByUnit=new Map<number,number>()
+        // Preserve an established line while replacement aircraft arrive.
+        // Re-splitting the full ID-sorted list on every production tick moves
+        // already stationed defenders between posts as the roster grows.
+        for(const unit of defenders){
+          if(!unit.guardPoint)continue
+          const existingPost=posts.map((post,index)=>({index,distance:D(unit.guardPoint!,post)})).sort((a,b)=>a.distance-b.distance||a.index-b.index)[0]
+          if(existingPost&&existingPost.distance<=80){postByUnit.set(unit.id,existingPost.index);postCounts[existingPost.index]++}
+        }
+        defenders.forEach(unit=>{
+          let postIndex=postByUnit.get(unit.id)
+          if(postIndex===undefined){
+            postIndex=posts.map((post,index)=>({index,count:postCounts[index],distance:D(unit,post)})).sort((a,b)=>a.count-b.count||a.distance-b.distance||a.index-b.index)[0]?.index??0
+            postByUnit.set(unit.id,postIndex);postCounts[postIndex]++
+          }
+          const post=posts[postIndex]
           unit.behavior='defense';unit.attackMove=false;delete unit.patrol;unit.guardPoint={...post}
           if(activeBomber(this.units.find(enemy=>enemy.id===unit.targetId)))return
           unit.targetId=null
