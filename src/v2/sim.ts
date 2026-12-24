@@ -2173,7 +2173,7 @@ export class RTSGame {
       return builders.length>0
     }
     if(!this.aiCanAffordBuilding(team,type)||!workers.length)return false
-    const hqAnchor=strategicBuilding?this.buildings.find(building=>building.team===team&&building.type==='hq'):undefined
+    const hqAnchor=strategicBuilding||type==='tower'?this.buildings.find(building=>building.team===team&&building.type==='hq'):undefined
     const workerRegions=new Set(workers.map(worker=>landRegionAt(this.mapId,worker.x,worker.y)))
     const strategicAnchors=strategicBuilding?this.buildings.filter(building=>building.team===team&&building.progress>=1&&building.type!=='hq'&&building.type!=='outpost'&&workerRegions.has(landRegionAt(this.mapId,building.x,building.y))).sort((a,b)=>Math.min(...workers.map(worker=>D(worker,a)))-Math.min(...workers.map(worker=>D(worker,b)))).slice(0,12).map(building=>({x:building.x,y:building.y})):[]
     const anchors=[origin,...(hqAnchor?[{x:hqAnchor.x,y:hqAnchor.y}]:[]),...((type==='house'||strategicBuilding)?this.buildings.filter(building=>building.team===team&&building.type==='outpost'&&building.progress>=1).map(building=>({x:building.x,y:building.y})):[]),...strategicAnchors]
