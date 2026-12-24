@@ -1316,6 +1316,7 @@ export class RTSGame {
     const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
     if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);return true}
     const start={x:u.x,y:u.y}
+    const approachBuildingId=this.buildings.find(building=>building.type!=='wall'&&building.type!=='gate'&&D(building,p)<=gap+this.collisionRadius(u)+1)?.id
     const hasIslands=MAPS[this.mapId].islands.length>0
     const blockedByFallout=(point:Point)=>this.inFallout(point)
     const validTerrain=(point:Point)=>{
@@ -1344,8 +1345,7 @@ export class RTSGame {
         // stopping gap; they do not set targetId. Let units enter the final
         // clearance ring only for the structure that contains that requested
         // destination, while preserving collision checks for every other one.
-        const destinationTouchesBuilding=building.type!=='wall'&&building.type!=='gate'&&this.structureDistance(building,p)<=gap+this.collisionRadius(u)+1
-        if(destinationTouchesBuilding&&toDistance<clearance&&D(point,p)<D(from,p))continue
+        if(building.id===approachBuildingId&&toDistance<clearance&&D(point,p)<D(from,p))continue
         if(fromDistance<clearance&&toDistance>fromDistance)continue
         if(this.structureDistance(building,point)<clearance)return true
       }
@@ -1484,8 +1484,7 @@ export class RTSGame {
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
         for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
           const clearance=this.structureHalfThickness(building)+this.collisionRadius(u)+10,pointDistance=this.structureDistance(building,point),startDistance=this.structureDistance(building,start)
-          const destinationTouchesBuilding=building.type!=='wall'&&building.type!=='gate'&&this.structureDistance(building,p)<=gap+this.collisionRadius(u)+1
-          if((building.id===u.targetId||destinationTouchesBuilding)&&D(point,p)<=gap+grid*.65)continue
+          if((building.id===u.targetId||building.id===approachBuildingId)&&D(point,p)<=gap+grid*.65)continue
           if(pointDistance<clearance&&!(startDistance<clearance&&pointDistance>startDistance))return false
         }
         return true
