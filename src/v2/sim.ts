@@ -1274,7 +1274,11 @@ export class RTSGame {
     return stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)*urgentShockCompensation*(wading?.48:1)*shockFactor
   }
   private move(u: UnitState,p:Point,dt:number,gap:number,speedMultiplier=1) {
-    if(p.x<20||p.x>WORLD.width-20||p.y<20||p.y>WORLD.height-20)return false
+    const outsideWorld=p.x<20||p.x>WORLD.width-20||p.y<20||p.y>WORLD.height-20
+    if(outsideWorld){
+      p={x:clamp(p.x,20,WORLD.width-20),y:clamp(p.y,20,WORLD.height-20)}
+      if(D(u,p)<=gap)return false
+    }
     const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
     if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);return true}
     const start={x:u.x,y:u.y}
@@ -1575,7 +1579,9 @@ export class RTSGame {
     // remains assigned. Reserves form groups for new warnings instead of
     // stripping a later defense line to refill a depleted earlier group.
     const interceptorCapacity=6
-    for(const bomber of activeBombers)bomber.nuclearDefenseGroupCommitted=(interceptorAssignments.get(bomber.id)??0)>0
+    // This flag records that a defense group was formed. Keep it for the life
+    // of the warning so a temporary reachability gap cannot dissolve the group.
+    for(const bomber of activeBombers)if((interceptorAssignments.get(bomber.id)??0)>0)bomber.nuclearDefenseGroupCommitted=true
     for(const defender of orderedInterceptors){
       if(activeIds.has(defender.targetId??-1))continue
       const target=activeBombers.filter(unit=>canInterceptorReach(defender,unit)&&(interceptorAssignments.get(unit.id)??0)<interceptorCapacity&&!previouslyCommittedGroups.has(unit.id)).sort((a,b)=>D(defender,a.nuclearAim??a)-D(defender,b.nuclearAim??b)||(interceptorAssignments.get(a.id)??0)-(interceptorAssignments.get(b.id)??0)||(a.nuclearCountdown??0)-(b.nuclearCountdown??0)||a.id-b.id)[0]
