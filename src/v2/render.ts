@@ -3,6 +3,7 @@ import { minimapRectForViewport } from './layout'
 import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientation'
 import { AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_HOUSE_ART, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, SEA_AIR_ATLAS_CELLS, UNIT_ATLAS_CELLS } from './art-manifest'
 
+export const NUCLEAR_BLAST_DURATION_SECONDS=5.6
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 const FACTION_LIVERY:Record<Faction,{base:string;accent:string;light:string}>={jianguo:{base:'#176f9f',accent:'#f1d38b',light:'#65c5ed'},guoyu:{base:'#58316f',accent:'#f6e9c7',light:'#d4a7df'},shiyou:{base:'#267b75',accent:'#f2a878',light:'#f6df9b'}}
@@ -937,7 +938,7 @@ export class Renderer {
     for(const e of game.effects){
       const nuclearBlast=e.type==='blast'&&e.size>=450,key=`${Math.round(e.x)}:${Math.round(e.y)}`
       if(nuclearBlast&&!this.nuclearBlastStarts.has(key))this.nuclearBlastStarts.set(key,time)
-      const nuclearAge=nuclearBlast?clamp((time-(this.nuclearBlastStarts.get(key)??time))/5.6,0,1):0
+      const nuclearAge=nuclearBlast?clamp((time-(this.nuclearBlastStarts.get(key)??time))/NUCLEAR_BLAST_DURATION_SECONDS,0,1):0
       const life=nuclearBlast?1-nuclearAge:clamp(e.time/e.maxTime,0,1),age=nuclearBlast?nuclearAge:1-life
       c.save()
       if(e.type==='damage'){
