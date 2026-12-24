@@ -94,6 +94,26 @@ export function coastDistance(mapId: MapId, x: number, y: number) {
   }
   return Math.min(...islands.map(island=>{const p=islandCoordinates(island,x,y);return Math.abs(p.radius-islandBoundaryRadius(island,p.angle))*Math.min(island.rx,island.ry)}))
 }
+function coastNormalAt(mapId:MapId,x:number,y:number):Point {
+  const islands=MAPS[mapId].islands
+  if(!islands.length){
+    const x0=clamp(x,25,WORLD.width-25),leftX=Math.max(25,x0-1),rightX=Math.min(WORLD.width-25,x0+1),slope=(coastlineAt(mapId,rightX)-coastlineAt(mapId,leftX))/Math.max(1,rightX-leftX),length=Math.hypot(slope,1)
+    return{x:-slope/length,y:1/length}
+  }
+  const island=islands.reduce((best,candidate)=>{
+    const a=islandCoordinates(best,x,y),b=islandCoordinates(candidate,x,y)
+    const distance=(value:Landmass,coordinates:ReturnType<typeof islandCoordinates>)=>Math.abs(coordinates.radius-islandBoundaryRadius(value,coordinates.angle))*Math.min(value.rx,value.ry)
+    return distance(candidate,b)<distance(best,a)?candidate:best
+  })
+  const {nx,ny}=islandCoordinates(island,x,y),gx=nx/(island.rx*island.rx),gy=ny/(island.ry*island.ry),length=Math.hypot(gx,gy)||1
+  return{x:gx/length,y:gy/length}
+}
+const NAVAL_HULL_HALF_LENGTH:Partial<Record<UnitType,number>>={transport:33,gunboat:28,fastboat:24,warship:38,destroyer:43,armoredship:48,carrier:156}
+function navalHullClearance(type:UnitType,beam:number,heading:number|undefined,normal:Point){
+  if(heading===undefined)return beam
+  const halfLength=NAVAL_HULL_HALF_LENGTH[type]??28,along=Math.abs(Math.cos(heading)*normal.x+Math.sin(heading)*normal.y)
+  return halfLength*along+beam*Math.sqrt(Math.max(0,1-along*along))
+}
 export function coastalPoint(mapId: MapId, point: Point, domain: 'land'|'sea', margin = 40): Point {
   const islands = MAPS[mapId].islands
   if (!islands.length) {
@@ -118,7 +138,7 @@ function seaMovementPoint(mapId:MapId,point:Point,margin=45):Point {
   const safelyNavigable=!isLandAt(mapId,point.x,point.y)&&coastDistance(mapId,point.x,point.y)>=margin
   return safelyNavigable?point:coastalPoint(mapId,point,'sea',margin)
 }
-function navalApproachMargin(type:UnitType){return type==='carrier'?83:60}
+function navalApproachMargin(type:UnitType){return Math.max(type==='carrier'?83:60,(NAVAL_HULL_HALF_LENGTH[type]??28)+9)}
 function groundPoint(mapId:MapId,point:Point,margin=40):Point {
   const x=clamp(point.x,25,WORLD.width-25)
   if(MAPS[mapId].islands.length){
@@ -1325,14 +1345,17 @@ export class RTSGame {
     const approachBuildingId=this.buildings.find(building=>building.type!=='wall'&&building.type!=='gate'&&D(building,p)<=gap+this.collisionRadius(u)+1)?.id
     const hasIslands=MAPS[this.mapId].islands.length>0
     const blockedByFallout=(point:Point)=>this.inFallout(point)
-    const validTerrain=(point:Point)=>{
+    const validTerrain=(point:Point,heading?:number)=>{
       if(point.x<20||point.x>WORLD.width-20||point.y<20||point.y>WORLD.height-20)return false
       if(blockedByFallout(point))return false
       if(stat.domain==='land'){
         if(u.type==='giant-mech')return isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH
         return hasIslands?isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=37:point.y<=coastlineAt(this.mapId,point.x)-37
       }
-      if(stat.domain==='sea')return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=this.collisionRadius(u)+7
+      if(stat.domain==='sea'){
+        const clearance=navalHullClearance(u.type,this.collisionRadius(u),heading,coastNormalAt(this.mapId,point.x,point.y))+7
+        return !isLandAt(this.mapId,point.x,point.y)&&coastDistance(this.mapId,point.x,point.y)>=clearance
+      }
       return true
     }
     const blockedByBuilding=(point:Point,from=start)=>{
@@ -1362,14 +1385,14 @@ export class RTSGame {
       let previous=from
       for(let sample=1;sample<=samples;sample++){
         const ratio=sample/samples,point={x:from.x+(to.x-from.x)*ratio,y:from.y+(to.y-from.y)*ratio}
-        if(!validTerrain(point)||blockedByFallout(point)||blockedByBuilding(point,previous))return false
+        if(!validTerrain(point,Math.atan2(to.y-from.y,to.x-from.x))||blockedByFallout(point)||blockedByBuilding(point,previous))return false
         previous=point
       }
       return true
     }
     const shipProbeDistance=turnRadius+this.collisionRadius(u)+24,shipProbeHeading=u.heading??Math.atan2(p.y-u.y,p.x-u.x)
     const shipProbe={x:start.x+Math.cos(shipProbeHeading)*shipProbeDistance,y:start.y+Math.sin(shipProbeHeading)*shipProbeDistance}
-    const seaObstacleAhead=stat.domain==='sea'&&(!validTerrain(shipProbe)||blockedByBuilding(shipProbe)||blockedByFallout(shipProbe))
+    const seaObstacleAhead=stat.domain==='sea'&&(!validTerrain(shipProbe,shipProbeHeading)||blockedByBuilding(shipProbe)||blockedByFallout(shipProbe))
     let route=this.movementRoutes.get(u.id)
     if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);route=undefined}
     else if(route)route.goal={...p}
@@ -1432,7 +1455,7 @@ export class RTSGame {
     let step=stepToward(movementTarget,movementTarget===p?gap:4,angle)
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
     let blockedRouteByBuilding=false
-    if(route&&stat.domain==='sea'&&(blockedByBuilding(next)||!validTerrain(next))){
+    if(route&&stat.domain==='sea'&&(blockedByBuilding(next)||!validTerrain(next,angle))){
       // Keep the A* route while a ship clears a local obstruction. Turning
       // toward the route waypoint can point straight back into the obstacle,
       // leaving the hull unable to rotate or make progress.
@@ -1451,7 +1474,7 @@ export class RTSGame {
             const preferredSide=route.bypassObstacleId===obstruction.id?route.bypassDirection:undefined
             const tangent=([-1,1] as const)
               .map(side=>({side,angle:awayAngle+side*Math.PI/2,point:{x:start.x+Math.cos(awayAngle+side*Math.PI/2)*stepSpeed*dt,y:start.y+Math.sin(awayAngle+side*Math.PI/2)*stepSpeed*dt}}))
-              .filter(candidate=>validTerrain(candidate.point)&&!blockedByBuilding(candidate.point))
+              .filter(candidate=>validTerrain(candidate.point,candidate.angle)&&!blockedByBuilding(candidate.point))
               .sort((a,b)=>Number(b.side===preferredSide)-Number(a.side===preferredSide)||Math.abs(Math.atan2(Math.sin(a.angle-previousHeading),Math.cos(a.angle-previousHeading)))-Math.abs(Math.atan2(Math.sin(b.angle-previousHeading),Math.cos(b.angle-previousHeading)))||D(a.point,p)-D(b.point,p))
             if(tangent[0]){escapeAngle=tangent[0].angle;route.bypassObstacleId=obstruction.id;route.bypassDirection=tangent[0].side}
             else{delete route.bypassObstacleId;delete route.bypassDirection;escapeAngle=awayAngle}
@@ -1467,12 +1490,12 @@ export class RTSGame {
       steerToward(escapeAngle)
       step=stepSpeed*dt
       next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
-      if(!validTerrain(next)||blockedByBuilding(next)){step=0;next={...start}}
+      if(!validTerrain(next,angle)||blockedByBuilding(next)){step=0;next={...start}}
       blockedRouteByBuilding=true
     }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     else if(route){delete route.bypassObstacleId;delete route.bypassDirection}
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
-    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next))||seaObstacleAhead)){
+    if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next,angle))||seaObstacleAhead)){
       const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
       const cellPoint=(id:number):Point=>({x:WORLD.width/2+((id%columns)-centerColumn)*grid,y:Math.floor(id/columns)*grid+grid/2})
       const cellAt=(point:Point)=>Math.max(0,Math.min(rows-1,Math.floor(point.y/grid)))*columns+Math.max(0,Math.min(columns-1,Math.round((point.x-WORLD.width/2)/grid+centerColumn)))
@@ -1531,14 +1554,14 @@ export class RTSGame {
       }
       if(!route)this.movementRetryAt.set(u.id,{goal:{...p},tick:this.tick+20})
     }
-    if(!validTerrain(next)){
+    if(!validTerrain(next,angle)){
       if(blockedByFallout(next))next=start
       else if(stat.domain==='sea'){
         let best:Point|null=null,bestScore=Infinity
         const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
         for(const candidateAngle of candidates){
           const candidate={x:start.x+Math.cos(candidateAngle)*step,y:start.y+Math.sin(candidateAngle)*step}
-          if(!validTerrain(candidate))continue
+          if(!validTerrain(candidate,candidateAngle))continue
           const angleCost=Math.abs(Math.atan2(Math.sin(candidateAngle-angle),Math.cos(candidateAngle-angle)))
           const score=angleCost+this.crowding(candidate,u)*.2
           if(score<bestScore){best=candidate;bestScore=score}
@@ -1556,7 +1579,7 @@ export class RTSGame {
       const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
       for(const candidateAngle of candidates){
         const candidate={x:u.x+Math.cos(candidateAngle)*step,y:u.y+Math.sin(candidateAngle)*step}
-        if(!validTerrain(candidate)||blockedByBuilding(candidate))continue
+        if(!validTerrain(candidate,candidateAngle)||blockedByBuilding(candidate))continue
         const angleCost=Math.abs(Math.atan2(Math.sin(candidateAngle-angle),Math.cos(candidateAngle-angle)))
         const score=angleCost+this.crowding(candidate,u)*1.3
         if(score<bestScore){best=candidate;bestScore=score}
