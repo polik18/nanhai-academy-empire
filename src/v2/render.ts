@@ -178,7 +178,6 @@ export class Renderer {
         [this.buildingAtlases[era],new URL(`../assets/nanhai-building-atlas-${(['','industrial','modern','renewable'] as const)[era]}-v1.webp`,import.meta.url).href] as const,
         [this.eraHouseImages[era-1],new URL(`../assets/${ERA_HOUSE_ART[era]}`,import.meta.url).href] as const,
       ]),
-      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       [this.mineImage,new URL(`../assets/${DEDICATED_BUILDING_ART.mine}`,import.meta.url).href],
       [this.quarryImage,new URL(`../assets/${DEDICATED_BUILDING_ART.quarry}`,import.meta.url).href],
       [this.shelterImage,new URL(`../assets/${DEDICATED_BUILDING_ART.shelter}`,import.meta.url).href],
@@ -195,6 +194,7 @@ export class Renderer {
       [this.buildingAtlases[0],new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href],
       [this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href],
       [this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href],
+      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       ...[...new Set(factions)].flatMap(faction=>[
         [this.unitAtlases[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]] as const,
         ...(includeAntiAir?[[this.aaVehicleImages[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][1]] as const]:[]),
