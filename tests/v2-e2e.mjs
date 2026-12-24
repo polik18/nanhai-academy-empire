@@ -711,8 +711,13 @@ try {
   await visualPage.locator('#top-hud').waitFor({state:'visible'})
   const visualIds=await visualPage.evaluate(()=>window.__gameDebug?.prepareSeaAirHeadingScenario())
   assert.ok(visualIds,'visual scenario should create a moving ship, aircraft and giant mech')
-  const spriteTraceKey={transport:'sea-early-0',gunboat:'sea-early-1',fastboat:'sea-early-2',warship:'sea-air-3',destroyer:'sea-air-4',armoredship:'sea-air-5',aircraft:'sea-air-6',interceptor:'sea-air-7',bomber:'sea-air-8'}
-  await visualPage.waitForFunction(keys=>keys.every(key=>(window.__headingTrace[key]??[]).length>12),Object.values(spriteTraceKey),{timeout:10_000})
+  const spriteTraceKey={transport:'sea-early-0',gunboat:'sea-early-1',fastboat:'sea-early-2',warship:'sea-modern-3',destroyer:'sea-modern-4',armoredship:'sea-modern-5',aircraft:'sea-modern-6',interceptor:'sea-modern-7',bomber:'sea-modern-8'}
+  try {
+    await visualPage.waitForFunction(keys=>keys.every(key=>(window.__headingTrace[key]??[]).length>12),Object.values(spriteTraceKey),{timeout:10_000})
+  } catch (error) {
+    const traceCounts=await visualPage.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,window.__headingTrace[key]?.length??0])),Object.values(spriteTraceKey))
+    throw new Error(`海空精靈尚未累積足夠繪製取樣：${JSON.stringify(traceCounts)}`,{cause:error})
+  }
   const visualTrace=await visualPage.evaluate(()=>window.__headingTrace)
   const cellTypes={5:'transport',6:'gunboat',7:'fastboat',8:'warship',9:'destroyer',10:'armoredship',11:'aircraft',12:'interceptor',13:'bomber'}
   const cellForType=Object.fromEntries(Object.entries(cellTypes).map(([cell,type])=>[type,cell]))
@@ -789,7 +794,7 @@ try {
   await christmasPage.getByRole('img',{name:'滿載禮物的聖誕補給船，航向亮著燈的南海小島'}).waitFor()
   await mkdir('test-results',{recursive:true})
   await christmasPage.screenshot({path:'test-results/christmas-surprise.png'})
-  assert.match(await christmasPage.locator('#christmas-copy').textContent(),/補給艇.*禮物.*南海/,'the surprise should present its seasonal story')
+  assert.match(await christmasPage.locator('#christmas-copy').textContent(),/禮物.*補給艇.*南海/,'the surprise should present its seasonal story')
   assert.equal(await christmasPage.locator('.christmas-scene').getAttribute('role'),'img','the surprise illustration should expose a named image to assistive technology')
   assert.equal(await christmasPage.locator('.christmas-scene').evaluate(image=>image.tagName),'IMG','the Christmas surprise should use the high-quality raster illustration')
   assert.equal(await christmasPage.locator('#christmas-surprise svg').count(),0,'the Christmas surprise should not use SVG artwork')
