@@ -874,7 +874,7 @@ export class Renderer {
     if(u.embarkedOn!==null||u.shelteredIn!==undefined)return
     const c=this.ctx,stat=UNIT[u.type],col=FACTIONS[game.factions[u.team]].color
     const {x,y}=this.unitPositions.get(u.id)??u
-    const r=u.type==='giant-mech'?48:u.type==='b2'?32:u.type==='carrier'?48:u.type==='armoredship'?30:u.type==='destroyer'?27:u.type==='warship'?24:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?19:stat.domain==='air'?18:u.type==='cavalry'?17:13
+    const r=u.type==='giant-mech'?48:u.type==='b2'?32:u.type==='carrier'?54:u.type==='armoredship'?36:u.type==='destroyer'?31:u.type==='warship'?28:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?23:stat.domain==='air'?18:u.type==='cavalry'?17:13
     const previous=this.unitHealth.get(u.id)
     if(previous!==undefined&&u.hp<previous)this.unitHitTime.set(u.id,time)
     this.unitHealth.set(u.id,u.hp)
@@ -942,6 +942,15 @@ export class Renderer {
       c.save();c.globalAlpha=clamp(flash,0,1);c.globalCompositeOperation='screen';c.shadowColor='#ffad45';c.shadowBlur=flashRadius*1.8
       const glow=c.createRadialGradient(muzzleX,muzzleY,1,muzzleX,muzzleY,flashRadius*1.8);glow.addColorStop(0,'#fffbe5');glow.addColorStop(.24,'#ffe68b');glow.addColorStop(.62,'#ff983eaa');glow.addColorStop(1,'#ef4e2800');c.fillStyle=glow;c.beginPath();c.arc(muzzleX,muzzleY,flashRadius*1.8,0,Math.PI*2);c.fill()
       c.translate(muzzleX,muzzleY);c.rotate(heading);c.fillStyle='#fff3bc';c.beginPath();c.moveTo(-flashRadius*.2,-flashRadius*.26);c.lineTo(flashRadius*.9,0);c.lineTo(-flashRadius*.18,flashRadius*.26);c.lineTo(flashRadius*.24,0);c.closePath();c.fill();c.restore()
+    }
+    if(heavyWeapon&&pose==='attack'&&attackProgress>=.18&&attackProgress<.46){
+      const progress=(attackProgress-.18)/.28,muzzleDistance=u.type==='cannon'?r*1.2:r*.82,muzzleX=drawX+Math.cos(heading)*muzzleDistance+Math.cos(heading)*r*.13,muzzleY=drawY+Math.sin(heading)*muzzleDistance+Math.sin(heading)*r*.13-r*.12,smokeRadius=r*(.16+progress*.18)
+      c.save();c.globalAlpha=.42*(1-progress);c.fillStyle='#78817d'
+      for(let puff=0;puff<3;puff++){
+        const lateral=(puff-1)*smokeRadius*.52,forward=progress*r*.24+puff*r*.07
+        c.beginPath();c.ellipse(muzzleX+Math.cos(heading)*forward-Math.sin(heading)*lateral,muzzleY+Math.sin(heading)*forward+Math.cos(heading)*lateral,smokeRadius*(.72+puff*.12),smokeRadius*(.48+puff*.1),heading,0,Math.PI*2);c.fill()
+      }
+      c.restore()
     }
     if(u.type==='worker'&&(u.buildingId!==undefined||u.harvestId!==null)){
       const phase=(time*9+u.id*1.7)%(Math.PI*2),swing=Math.sin(phase),handX=x+7,handY=y+bob-3,toolX=handX+8+swing*5,toolY=handY-7+(1-swing)*5
