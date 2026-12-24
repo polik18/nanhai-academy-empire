@@ -249,11 +249,6 @@ const OPENING_CORE_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-v3.webp',
   'nanhai-resource-atlas-v1.webp',
   'nanhai-terrain-texture-v1.webp',
-  // Sea and air units can appear immediately in a fresh match. Decode their
-  // true silhouettes before removing the opening cover, instead of showing
-  // the renderer's geometric fallback while background loading catches up.
-  'nanhai-sea-air-topdown-v1.png',
-  'nanhai-sea-early-topdown-v1.png',
 ])
 export const OPENING_CORE_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(url=>OPENING_CORE_GAME_ART_FILES.has(url.split('/').pop()??''))
 
