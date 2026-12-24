@@ -1295,6 +1295,33 @@ test('核能 AI 會先完成鑄造所前置並以貿易脫離金屬短缺',()=>{
   assert.equal(trade.researchQueue[1]?.tech,'trade','核工程金屬不足且區域貿易未研發時，AI 應優先解鎖以食物補金屬的市場交易')
 })
 
+test('核能主線的資源建築、研究與核電廠不被機場預算卡住',()=>{
+  const prepare=()=>{
+    const game=new RTSGame('jianguo','jianguo',true,2,[1],[0,1],'strait','standard',true)
+    game.time=620;game.era[1]=4
+    game.technologies[1]=['logistics','ironwall','weapons','fortress']
+    game.wallets[1]={food:9000,wood:9000,stone:9000,metal:9000,fuel:9000}
+    return game
+  }
+  const mining=prepare()
+  mining.wallets[1].metal=80
+  mining.aiTurn(1)
+  assert.ok(mining.buildings.some(building=>building.team===1&&building.type==='mine'),'low metal should allow the mine needed to bootstrap nuclear engineering')
+
+  const research=prepare(),researchHq=research.buildings.find(building=>building.team===1&&building.type==='hq')
+  research.spawnBuilding(1,'forge',researchHq.x-270,researchHq.y-205,true)
+  research.wallets[1].metal=320
+  research.aiTurn(1)
+  assert.equal(research.researchQueue[1]?.tech,'nuclear-engineering','priority nuclear research should spend its materials before reserving an airfield')
+
+  const plant=prepare(),plantHq=plant.buildings.find(building=>building.team===1&&building.type==='hq')
+  plant.technologies[1].push('nuclear-engineering')
+  plant.spawnBuilding(1,'forge',plantHq.x-270,plantHq.y-205,true)
+  plant.wallets[1].metal=520
+  plant.aiTurn(1)
+  assert.ok(plant.buildings.some(building=>building.team===1&&building.type==='nuclear-plant'&&building.progress<1),'the nuclear plant stage should not wait for the airfield reserve')
+})
+
 test('B-2 近距離投彈核爆與防重複引爆可由 replay 重現並驗證 hash',()=>{
   const factions=['jianguo','guoyu','shiyou'],maps=['strait','lowland','isles']
   for(const mapId of maps)for(const attackerFaction of factions)for(const defenderFaction of factions)for(const attackerTeam of [0,1]){
