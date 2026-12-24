@@ -31,7 +31,11 @@ for (const nuclearEraEnabled of [false, true]) {
             buildings: Object.fromEntries(['nuclear-plant', 'mech-yard'].map(type => [type, buildings.some(building => building.type === type && building.progress >= 1)])),
             unitCounts: Object.fromEntries(['giant-mech', 'b2'].map(type => [type, units.filter(unit => unit.type === type).length])),
             nuclearWarheads: game.nuclearWarheads[team],
-            nuclearBombQueued: game.nuclearBombQueue[team] !== null
+            nuclearBombQueued: game.nuclearBombQueue[team] !== null,
+            nuclearBombLoaded: units.filter(unit => unit.type === 'b2' && unit.nuclearBombLoaded === true).length,
+            researchQueue: game.researchQueue[team]?.tech ?? null,
+            wallet: { ...game.wallets[team] },
+            resourceBuildings: Object.fromEntries(['mine', 'quarry', 'windfarm'].map(type => [type, buildings.filter(building => building.type === type && building.progress >= 1).length]))
           }
         })
         const row = {
@@ -47,6 +51,7 @@ for (const nuclearEraEnabled of [false, true]) {
         }
         rows.push(row)
         process.stdout.write(`${nuclearEraEnabled ? 'nuclear' : 'standard'},${map},${faction},${difficulty},${row.result},${row.seconds},${teams[0].era},${teams[1].era},${warnings},${explosions}\n`)
+        if (nuclearEraEnabled) process.stdout.write(`nuclear-state,${map},${faction},${difficulty},${JSON.stringify(teams)}\n`)
       }
     }
   }
