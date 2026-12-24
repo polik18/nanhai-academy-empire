@@ -106,7 +106,13 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
   if(stage!=='background'&&stage!=='deferred'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgressLabel!.value=`${progressTitle} · 0 / ${urls.length}`;bootStatus!.textContent='目前先處理立即會出現在畫面上的素材；其他圖像會在戰場開放後背景載入。'}
   if(stage!=='deferred'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在集結…':stage==='priority'?'載入本局陣營與首屏海空素材…':'正在載入戰場地形與共用圖像…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在召集指揮官':stage==='priority'?'正在整備開局素材與戰場':'正在整備戰場';artProgress.value=0;artProgressLabel.value='0%'}
   if(stage==='background'&&progressRange.start===0){artLoading.classList.add('art-background-loading');artLoading.classList.remove('hidden');artStatus.textContent='戰場已開放；先補齊部隊圖像，再載入其他戰場素材。';artLoading.querySelector('strong')!.textContent='補齊戰場圖像';artProgress.value=0;artProgressLabel.value='0%'}
-  const results=await preloadImageUrls(urls,url=>existingImages?.get(url)??new Image(),(completed,total)=>{
+  const results=await preloadImageUrls(urls,url=>{
+    const image=existingImages?.get(url)??new Image()
+    // Keep browser request scheduling aligned with the loading stages: menu
+    // and first-frame art must not compete equally with optional background art.
+    image.fetchPriority=stage==='background'||stage==='deferred'?'low':'high'
+    return image
+  },(completed,total)=>{
     if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start));artProgress.value=percent;artProgressLabel.value=`${completed}/${total} · ${Math.floor(percent)}%`;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${completed} / ${total} · ${Math.floor(percent)}%`}}
   })
   const stageFailures=results.filter(result=>!result.loaded).map(result=>result.url)
