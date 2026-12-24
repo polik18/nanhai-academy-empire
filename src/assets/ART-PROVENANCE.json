@@ -253,6 +253,22 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
+      "file": "nanhai-sea-air-topdown-v2.webp",
+      "sha256": "448ec7771573b781322442f5665e0f074d6e2c3a1fcd2449464e109942c87467",
+      "sourceStatus": "derived-from-documented-original",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Quality-96 WebP delivery derivative of nanhai-sea-air-topdown-v1.png. Pixel dimensions and alpha channel are retained; direct image comparison found no changed sprite silhouette or facing. In-game rendering review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-sea-early-topdown-v2.webp",
+      "sha256": "8c04b98825dc08d272fc75191cba8de3ea78cce971a61b80a4bc6917af4a75c7",
+      "sourceStatus": "derived-from-documented-original",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Quality-96 WebP delivery derivative of nanhai-sea-early-topdown-v1.png. Pixel dimensions and alpha channel are retained; direct image comparison found no changed sprite silhouette or facing. In-game rendering review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
       "file": "nanhai-tech-nuclear-engineering-v1.webp",
       "sha256": "12c48ea0f6b2bc6b424e1ca859b1972a1f0f47cf2646fd5dc0b42fe820c55aed",
       "sourceStatus": "documented-original-generation",

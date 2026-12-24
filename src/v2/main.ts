@@ -425,8 +425,8 @@ const unitSpriteIndex:Record<string,number>={worker:0,infantry:1,archer:2,cavalr
 const buildingSpriteCell:Record<string,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2],windfarm:[3,2],wall:[2,2],gate:[1,2]}
 const unitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const modernUnitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
-const seaAirUnitSheetUrl=new URL('../assets/nanhai-sea-air-topdown-v1.png',import.meta.url).href
-const earlySeaUnitSheetUrl=new URL('../assets/nanhai-sea-early-topdown-v1.png',import.meta.url).href
+const seaAirUnitSheetUrl=new URL('../assets/nanhai-sea-air-topdown-v2.webp',import.meta.url).href
+const earlySeaUnitSheetUrl=new URL('../assets/nanhai-sea-early-topdown-v2.webp',import.meta.url).href
 function unitSpriteArt(type:string,faction:Faction,era:number){
   if(era<2&&type in EARLY_SEA_ATLAS_CELLS)return {url:earlySeaUnitSheetUrl,index:EARLY_SEA_ATLAS_CELLS[type as keyof typeof EARLY_SEA_ATLAS_CELLS]!}
   if(type in SEA_AIR_ATLAS_CELLS)return {url:seaAirUnitSheetUrl,index:SEA_AIR_ATLAS_CELLS[type as keyof typeof SEA_AIR_ATLAS_CELLS]!}

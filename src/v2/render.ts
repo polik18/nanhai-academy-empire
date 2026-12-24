@@ -38,8 +38,8 @@ type UnitMotion={x:number;y:number;targetX:number;targetY:number;stateX:number;s
 const UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const AA_VEHICLE_URL:Record<Faction,string>=Object.fromEntries(Object.entries(DEDICATED_UNIT_ART['aa-vehicle']).map(([faction,asset])=>[faction,new URL(`../assets/${asset}`,import.meta.url).href])) as Record<Faction,string>
 const MODERN_UNIT_ATLAS_URL:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
-const SEA_AIR_ATLAS_URL=new URL('../assets/nanhai-sea-air-topdown-v1.png',import.meta.url).href
-const EARLY_SEA_ATLAS_URL=new URL('../assets/nanhai-sea-early-topdown-v1.png',import.meta.url).href
+const SEA_AIR_ATLAS_URL=new URL('../assets/nanhai-sea-air-topdown-v2.webp',import.meta.url).href
+const EARLY_SEA_ATLAS_URL=new URL('../assets/nanhai-sea-early-topdown-v2.webp',import.meta.url).href
 
 export class Renderer {
   onLazyArtLoaded:(url:string)=>void=()=>{}

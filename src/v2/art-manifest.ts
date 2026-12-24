@@ -13,8 +13,8 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-units-atlas-jianguo-modern-v1.webp',
   'nanhai-units-atlas-guoyu-modern-v1.webp',
   'nanhai-units-atlas-shiyou-modern-v1.webp',
-  'nanhai-sea-air-topdown-v1.png',
-  'nanhai-sea-early-topdown-v1.png',
+  'nanhai-sea-air-topdown-v2.webp',
+  'nanhai-sea-early-topdown-v2.webp',
   'nanhai-faction-portraits-v2.webp',
   'nanhai-resource-atlas-v1.webp',
   'nanhai-landscape-atlas-v1.webp',
@@ -159,8 +159,8 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp', import.meta.url).href,
-  new URL('../assets/nanhai-sea-air-topdown-v1.png', import.meta.url).href,
-  new URL('../assets/nanhai-sea-early-topdown-v1.png', import.meta.url).href,
+  new URL('../assets/nanhai-sea-air-topdown-v2.webp', import.meta.url).href,
+  new URL('../assets/nanhai-sea-early-topdown-v2.webp', import.meta.url).href,
   new URL('../assets/nanhai-faction-portraits-v2.webp', import.meta.url).href,
   new URL('../assets/nanhai-resource-atlas-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-landscape-atlas-v1.webp', import.meta.url).href,
@@ -240,8 +240,8 @@ const LAZY_UNIT_ART_FILES=new Set([
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
-  'nanhai-sea-air-topdown-v1.png',
-  'nanhai-sea-early-topdown-v1.png',
+  'nanhai-sea-air-topdown-v2.webp',
+  'nanhai-sea-early-topdown-v2.webp',
 ])
 
 /** The first battlefield frame depends on these shared images. */
