@@ -1513,9 +1513,10 @@ export class RTSGame {
       const before=(scoreA:number,idA:number,scoreB:number,idB:number)=>scoreA<scoreB||scoreA===scoreB&&tieRank(idA)<tieRank(idB)
       const push=(id:number,rawScore:number)=>{const score=Math.round(rawScore*1e9)/1e9;let index=heapIds.length;heapIds.push(id);heapScores.push(score);while(index>0){const parent=(index-1)>>1;if(!before(score,id,heapScores[parent],heapIds[parent]))break;heapIds[index]=heapIds[parent];heapScores[index]=heapScores[parent];index=parent}heapIds[index]=id;heapScores[index]=score}
       const pop=()=>{const id=heapIds[0],lastId=heapIds.pop()!,lastScore=heapScores.pop()!;if(heapIds.length){let index=0;while(true){const left=index*2+1,right=left+1;if(left>=heapIds.length)break;const child=right<heapIds.length&&before(heapScores[right],heapIds[right],heapScores[left],heapIds[left])?right:left;if(!before(heapScores[child],heapIds[child],lastScore,lastId))break;heapIds[index]=heapIds[child];heapScores[index]=heapScores[child];index=child}heapIds[index]=lastId;heapScores[index]=lastScore}return id}
-      const canOccupy=(id:number)=>{
+      const canOccupy=(id:number,fromId=startCell)=>{
         if(id===startCell)return true
-        const point=cellPoint(id);if(!validTerrain(point))return false
+        const point=cellPoint(id),from=fromId===startCell?start:cellPoint(fromId),heading=Math.atan2(point.y-from.y,point.x-from.x)
+        if(!validTerrain(point,heading))return false
         if(stat.domain==='air')return true
         const bx=Math.floor(point.x/this.bucketSize),by=Math.floor(point.y/this.bucketSize)
         for(let x=bx-2;x<=bx+2;x++)for(let y=by-2;y<=by+2;y++)for(const building of this.buildingBuckets.get(`${x},${y}`)??[]){
@@ -1535,9 +1536,9 @@ export class RTSGame {
         for(let oy=-1;oy<=1;oy++)for(const ox of xOffsets){
           if(!ox&&!oy)continue
           const nx=cx+ox,ny=cy+oy;if(nx<0||nx>=columns||ny<0||ny>=rows)continue
-          const id=ny*columns+nx;if(closed[id]||!canOccupy(id))continue
+          const id=ny*columns+nx;if(closed[id]||!canOccupy(id,current))continue
           if(current!==startCell&&!clearDirectSegment(currentPoint,cellPoint(id)))continue
-          if(ox&&oy&&(!canOccupy(current+ox)||!canOccupy(current+oy*columns)))continue
+          if(ox&&oy&&(!canOccupy(current+ox,current)||!canOccupy(current+oy*columns,current)))continue
           const cost=costs[current]+(ox&&oy?Math.SQRT2:1)
           if(cost>=costs[id])continue
           costs[id]=cost;previous[id]=current;push(id,cost+heuristic(id))
