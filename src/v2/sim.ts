@@ -1931,15 +1931,15 @@ export class RTSGame {
     const reserve:Wallet=empty()
     const nextEra=this.era[team]+1
     const nuclearGoal=this.aiNuclearGoalCost(team,true)
+    // The forge is a prerequisite for nuclear engineering. Do not reserve its
+    // metal cost and leave the AI unable to unlock the market when natural
+    // metal nodes have run dry.
+    const nuclearForgePrerequisite=type==='forge'&&this.nuclearEraEnabled&&this.era[team]>=4&&!this.hasTech(team,'nuclear-engineering')
     const nuclearGoalBuilding=(type==='nuclear-plant'&&this.hasTech(team,'nuclear-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='nuclear-plant'&&building.progress>=1))||(type==='mech-yard'&&this.hasTech(team,'giant-mech-engineering')&&!this.buildings.some(building=>building.team===team&&building.type==='mech-yard'&&building.progress>=1))
     const nuclearResourceBuilding=!!nuclearGoal&&((type==='quarry'&&this.wallets[team].stone<nuclearGoal.stone)||(type==='mine'&&this.wallets[team].metal<nuclearGoal.metal)||(type==='windfarm'&&this.wallets[team].fuel<nuclearGoal.fuel))
     const nuclearProgressionBuilding=nuclearGoalBuilding||nuclearResourceBuilding||nuclearForgePrerequisite
     const populationHousing=type==='house'
     reserve.wood+=type==='outpost'?0:this.aiNavalWoodReserve(team,type==='dock'||populationHousing)
-    // The forge is a prerequisite for nuclear engineering. Do not reserve its
-    // metal cost and leave the AI unable to unlock the market when natural
-    // metal nodes have run dry.
-    const nuclearForgePrerequisite=type==='forge'&&this.nuclearEraEnabled&&this.era[team]>=4&&!this.hasTech(team,'nuclear-engineering')
     const islandFootholdPriority=type==='outpost'&&this.aiNeedsIslandFoothold(team)
     const nuclearPriorityBuilding=nuclearGoalBuilding||nuclearResourceBuilding||nuclearForgePrerequisite||populationHousing||islandFootholdPriority
     if(this.nuclearEraEnabled&&nextEra<=this.maxEra&&!nuclearPriorityBuilding)for(const resource of Object.keys(ERA_COST[nextEra]) as Resource[])reserve[resource]+=ERA_COST[nextEra][resource]
