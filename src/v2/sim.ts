@@ -1489,7 +1489,7 @@ export class RTSGame {
         }
       }else{
         delete route.bypassObstacleId;delete route.bypassDirection
-        const safeWater=coastalPoint(this.mapId,start,'sea',this.collisionRadius(u)+22)
+        const safeWater=coastalPoint(this.mapId,start,'sea',navalApproachMargin(u.type))
         let dx=safeWater.x-start.x,dy=safeWater.y-start.y
         if(Math.hypot(dx,dy)<1){dx=start.x-next.x;dy=start.y-next.y}
         if(Math.hypot(dx,dy)>.1)escapeAngle=Math.atan2(dy,dx)
