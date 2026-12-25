@@ -1060,8 +1060,15 @@ export class Renderer {
       }else{
         c.globalAlpha=life;c.strokeStyle=e.color;c.lineWidth=e.type==='hit'?3:2;c.beginPath();c.arc(e.x,e.y,e.size*(.4+age*.9),0,Math.PI*2);c.stroke()
         if(e.type==='hit'){
-          c.globalAlpha=life*.8;c.strokeStyle='#fff0cb';c.lineWidth=1.6
-          for(let spark=0;spark<4;spark++){const angle=spark*Math.PI/2+.6,distance=e.size*(.3+age*.55);c.beginPath();c.moveTo(e.x+Math.cos(angle)*distance,e.y+Math.sin(angle)*distance);c.lineTo(e.x+Math.cos(angle)*(distance+5),e.y+Math.sin(angle)*(distance+5));c.stroke()}
+          const coreRadius=e.size*(.34-age*.13),flash=c.createRadialGradient(e.x,e.y,0,e.x,e.y,coreRadius)
+          flash.addColorStop(0,`rgba(255,249,219,${life*.82})`);flash.addColorStop(.38,`rgba(255,224,151,${life*.52})`);flash.addColorStop(1,'rgba(255,210,130,0)')
+          c.globalAlpha=1;c.fillStyle=flash;c.beginPath();c.arc(e.x,e.y,coreRadius,0,Math.PI*2);c.fill()
+          c.globalAlpha=life*.88;c.lineCap='round';c.lineWidth=1.8
+          const phase=Math.sin(e.x*.031+e.y*.017)*.12
+          for(let spark=0;spark<8;spark++){
+            const angle=spark*Math.PI/4+phase,inner=e.size*(.24+age*.38),length=e.size*(.24+(spark%3)*.1)*(1-age*.28),outer=inner+length
+            c.strokeStyle=spark%2===0?'#fff0cb':e.color;c.beginPath();c.moveTo(e.x+Math.cos(angle)*inner,e.y+Math.sin(angle)*inner);c.lineTo(e.x+Math.cos(angle)*outer,e.y+Math.sin(angle)*outer);c.stroke()
+          }
         }
       }
       c.restore()
