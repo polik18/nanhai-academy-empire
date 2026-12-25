@@ -443,7 +443,7 @@ document.getElementById('chat-form')!.addEventListener('submit',event=>{event.pr
 function hideToast(t:number){if(t>toastUntil)document.getElementById('toast')!.classList.add('hidden')}
 function costText(data:Record<Resource,number>){return (Object.keys(RESOURCE_NAMES) as Resource[]).filter(k=>data[k]>0).map(k=>`${RESOURCE_NAMES[k]} ${data[k]}`).join(' · ')||'免費'}
 const unitSpriteIndex:Record<string,number>={worker:0,infantry:1,archer:2,cavalry:3,cannon:4,transport:5,gunboat:6,fastboat:7,warship:8,destroyer:9,armoredship:10,aircraft:11,interceptor:12,bomber:13,'aa-vehicle':4}
-const buildingSpriteCell:Record<string,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2],windfarm:[3,2],wall:[2,2],gate:[1,2]}
+const buildingSpriteCell:Record<string,[number,number]>={hq:[0,0],barracks:[1,0],range:[2,0],stable:[3,0],forge:[0,1],dock:[1,1],airfield:[2,1],house:[3,1],farm:[0,2],outpost:[1,2],tower:[2,2],windfarm:[3,2]}
 const unitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-v1.webp',import.meta.url).href}
 const modernUnitSheetUrls:Record<Faction,string>={jianguo:new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp',import.meta.url).href,guoyu:new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp',import.meta.url).href,shiyou:new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp',import.meta.url).href}
 const seaAirUnitSheetUrl=new URL('../assets/nanhai-sea-air-topdown-v2.webp',import.meta.url).href
@@ -924,11 +924,12 @@ function updateCommandContext(selected:Array<UnitState|RTSGame['buildings'][numb
   tabs.forEach(button=>{button.hidden=!allowed.includes(button.dataset.tab??'');button.classList.toggle('active',button.dataset.tab===tab)})
   const context=!single?(selected.length?`已選取 ${selected.length} 個單位 · 右鍵下令`: '選取單位或建築，查看專屬操作'):('queue'in single)?single.type==='hq'?'主城｜升級時代、研發科技；滑鼠右鍵可設定生產集合點':`${BUILDING_NAMES[single.type]}｜查看訓練佇列與集合點`:(single.type==='worker'?'拓荒者｜點未完工己方建築可續建或協助施工；施工期間無法改派':'作戰部隊｜右鍵移動／攻擊；按 P 設巡邏，按 G 設防守位置')
   panel.textContent=context
-  art.className='selection-art';art.style.backgroundImage='';art.style.backgroundPosition='';art.style.backgroundSize=''
+  art.className='selection-art';art.replaceChildren();art.style.backgroundImage='';art.style.backgroundPosition='';art.style.backgroundSize=''
   delete art.dataset.selectionId
   art.removeAttribute('aria-label')
   if(single){art.dataset.selectionId=String(single.id);art.setAttribute('aria-label',`所選${'queue'in single?BUILDING_NAMES[single.type]:UNIT_NAMES[single.type]}特寫`)}
   if(single&&'queue'in single&&(single.type==='mech-yard'||single.type==='nuclear-plant')){art.style.backgroundImage=`url('${single.type==='mech-yard'?mechYardImageUrl:nuclearPlantImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center';art.classList.add('building-preview')}
+  else if(single&&'queue'in single&&(single.type==='wall'||single.type==='gate'))drawFortificationSelection(art,single.type,single.team)
   else if(single&&'queue'in single){const era=game?.era[single.team]??0;if(single.type==='house'&&era>0&&era<4){art.style.backgroundImage=`url('${eraHouseSheetUrls[era]}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center'}else if(single.type==='windfarm'&&era===0){art.style.backgroundImage=`url('${windfarmImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center'}else if(single.type==='church'){art.style.backgroundImage=`url('${churchImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center'}else if(single.type==='quarry'){art.style.backgroundImage=`url('${quarryImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center'}else if(single.type==='shelter'){art.style.backgroundImage=`url('${shelterImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center';art.classList.add('building-preview')}else if(single.type==='mine'){art.style.backgroundImage=`url('${mineImageUrl}')`;art.style.backgroundSize='contain';art.style.backgroundPosition='center'}else{const [column,row]=buildingSpriteCell[single.type]??[0,0];art.style.backgroundImage=`url('${buildingEraSheetUrls[era]}')`;art.style.backgroundSize='400% 300%';art.style.backgroundPosition=`${column/3*100}% ${row/2*100}%`}art.classList.add('building-preview')}
   else if(single&&'carrying'in single&&single.type==='b2'){art.style.backgroundImage=`url('${b2ImageUrl}')`;art.style.backgroundSize='400% 400%';art.style.backgroundPosition='0% 0%';art.classList.add('unit-preview')}
   else if(single&&'carrying'in single&&single.type==='giant-mech'){const column=giantMechFacingColumn(single.heading??0);art.style.backgroundImage=`url('${giantMechImageUrl}')`;art.style.backgroundSize='400% 400%';art.style.backgroundPosition=`${column/3*100}% 0%`;art.classList.add('unit-preview')}
@@ -938,6 +939,31 @@ function updateCommandContext(selected:Array<UnitState|RTSGame['buildings'][numb
 }
 
 function UNIT_BUILD_TABS(type:BuildingType):string[]{return Object.values(UNIT).some(unit=>unit.home===type)?['train']:[]}
+
+function drawFortificationSelection(art:HTMLElement,type:'wall'|'gate',team:Team){
+  const canvas=document.createElement('canvas');canvas.width=448;canvas.height=336;canvas.setAttribute('aria-hidden','true')
+  const c=canvas.getContext('2d');if(!c)return
+  c.scale(2,2);c.translate(0,0)
+  const accent=FACTIONS[game?.factions[team]??chosen].color
+  c.fillStyle='#0008';c.beginPath();c.ellipse(112,270,84,18,0,0,Math.PI*2);c.fill()
+  if(type==='wall'){
+    c.fillStyle='#4c4a43';c.strokeStyle='#1f292b';c.lineWidth=3;c.fillRect(20,112,184,132);c.strokeRect(20,112,184,132)
+    for(let i=0;i<5;i++){
+      const x=23+i*36.5;c.fillStyle=i%2?'#777267':'#908777';c.fillRect(x,116,34,60)
+      c.fillStyle=i%2?'#928a7b':'#777267';c.fillRect(x,181,34,59)
+      c.strokeStyle='#4d4a43';c.lineWidth=2;c.strokeRect(x,116,34,60);c.strokeRect(x,181,34,59)
+      if(i%2===0){c.fillStyle='#a49a87';c.fillRect(x+3,101,28,15);c.strokeRect(x+3,101,28,15)}
+    }
+    c.fillStyle=accent;c.globalAlpha=.92;c.fillRect(23,190,178,7);c.globalAlpha=1
+  }else{
+    for(const x of [42,152]){c.fillStyle='#777267';c.strokeStyle='#242c2d';c.lineWidth=4;c.fillRect(x,72,54,176);c.strokeRect(x,72,54,176);c.fillStyle='#a69c86';c.fillRect(x-5,64,64,17);c.strokeRect(x-5,64,64,17);for(let row=0;row<4;row++){c.fillStyle='#554f45';c.fillRect(x+4,103+row*32,46,4)}}
+    c.fillStyle='#51392b';c.strokeStyle='#bd9b63';c.lineWidth=4;c.fillRect(78,111,90,132);c.strokeRect(78,111,90,132)
+    c.fillStyle='#35291f';c.fillRect(84,118,78,119);c.strokeStyle='#d5b477';c.lineWidth=2;c.beginPath();c.moveTo(123,118);c.lineTo(123,237);c.stroke()
+    c.fillStyle='#e6ce91';c.beginPath();c.arc(116,177,3,0,Math.PI*2);c.arc(130,177,3,0,Math.PI*2);c.fill()
+    c.fillStyle=accent;c.fillRect(44,248,160,7)
+  }
+  art.replaceChildren(canvas);art.classList.add('fortification-preview')
+}
 
 function actionButton(name:string,glyph:string,cost:string,locked:boolean,handler:()=>void,progress:{percent:number;label:string}|null=null,lockHint='目前尚未解鎖或條件不足'){const b=document.createElement('button');b.className='command-button'+(locked?' locked':'')+(progress?' working':'');b.disabled=locked;b.title=`${name}｜${progress?.label??cost}${locked?'｜'+lockHint:''}`;b.setAttribute('aria-label',b.title);b.innerHTML=`<span class="command-visual">${glyph}</span><strong>${name}</strong><small>${progress?.label??cost}</small><span class="card-progress" role="progressbar" aria-label="${name}進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(progress?.percent??0)}"><i style="width:${progress?.percent??0}%"></i></span>`;b.addEventListener('click',event=>{if((event as PointerEvent).pointerType==='touch')commandGridPointerInside=false;handler();commandGridPointerReleased=true;setTimeout(()=>{if(commandGridPointerReleased){commandGridPointerReleased=false;commandGridDeferred=false;updateHud()}},0)});return b}
 function replayTime(tick:number){const seconds=Math.floor(tick*.05);return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}
