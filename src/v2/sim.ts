@@ -2222,19 +2222,24 @@ export class RTSGame {
     return (Object.keys(reserve) as Resource[]).every(resource=>this.wallets[team][resource]-BUILDING[type].cost[resource]>=reserve[resource])
   }
   private aiBuildBuilding(team:Team,type:BuildingType,origin:Point){
-    const workers=this.units.filter(unit=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null&&unit.boardTargetId===null&&unit.shelteredIn===undefined&&unit.target===null).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
     const strategicBuilding=type==='nuclear-plant'||type==='mech-yard'
+    const eligibleWorker=(unit:UnitState)=>unit.team===team&&unit.type==='worker'&&unit.hp>0&&!unit.buildingId&&!unit.healer&&unit.embarkedOn===null&&unit.boardTargetId===null&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined
+    const workers=this.units.filter(unit=>eligibleWorker(unit)&&unit.target===null).sort((a,b)=>D(a,origin)-D(b,origin)||a.id-b.id)
+    // Strategic facilities must not stall just because every worker is
+    // harvesting. Reassign the nearest gatherers only when idle workers are
+    // insufficient, while leaving workers with other active orders alone.
+    const constructionWorkers=strategicBuilding?[...this.units.filter(unit=>eligibleWorker(unit)&&unit.harvestId!==null&&!workers.some(worker=>worker.id===unit.id)),...workers].sort((a,b)=>Number(a.harvestId!==null)-Number(b.harvestId!==null)||D(a,origin)-D(b,origin)||a.id-b.id):workers
     const unfinished=this.buildings.find(building=>building.team===team&&building.type===type&&building.progress<1&&building.hp>0)
     if(unfinished){
       const region=landRegionAt(this.mapId,unfinished.x,unfinished.y),assigned=this.units.filter(unit=>unit.buildingId===unfinished.id&&unit.hp>0&&unit.embarkedOn===null).length,slots=Math.max(0,(strategicBuilding?3:1)-assigned)
-      const builders=workers.filter(worker=>!MAPS[this.mapId].islands.length||landRegionAt(this.mapId,worker.x,worker.y)===region).slice(0,slots)
+      const builders=constructionWorkers.filter(worker=>!MAPS[this.mapId].islands.length||landRegionAt(this.mapId,worker.x,worker.y)===region).slice(0,slots)
       for(const worker of builders){worker.buildingId=unfinished.id;worker.target=null;worker.targetId=null;worker.harvestId=null;worker.boardTargetId=null;worker.attackMove=false;delete worker.patrol;delete worker.guardPoint}
       return builders.length>0
     }
-    if(!this.aiCanAffordBuilding(team,type)||!workers.length)return false
+    if(!this.aiCanAffordBuilding(team,type)||!constructionWorkers.length)return false
     const hqAnchor=strategicBuilding||type==='tower'?this.buildings.find(building=>building.team===team&&building.type==='hq'):undefined
-    const workerRegions=new Set(workers.map(worker=>landRegionAt(this.mapId,worker.x,worker.y)))
-    const strategicAnchors=strategicBuilding?this.buildings.filter(building=>building.team===team&&building.progress>=1&&building.type!=='hq'&&building.type!=='outpost'&&workerRegions.has(landRegionAt(this.mapId,building.x,building.y))).sort((a,b)=>Math.min(...workers.map(worker=>D(worker,a)))-Math.min(...workers.map(worker=>D(worker,b)))).slice(0,12).map(building=>({x:building.x,y:building.y})):[]
+    const workerRegions=new Set(constructionWorkers.map(worker=>landRegionAt(this.mapId,worker.x,worker.y)))
+    const strategicAnchors=strategicBuilding?this.buildings.filter(building=>building.team===team&&building.progress>=1&&building.type!=='hq'&&building.type!=='outpost'&&workerRegions.has(landRegionAt(this.mapId,building.x,building.y))).sort((a,b)=>Math.min(...constructionWorkers.map(worker=>D(worker,a)))-Math.min(...constructionWorkers.map(worker=>D(worker,b)))).slice(0,12).map(building=>({x:building.x,y:building.y})):[]
     const anchors=[origin,...(hqAnchor?[{x:hqAnchor.x,y:hqAnchor.y}]:[]),...((type==='house'||strategicBuilding)?this.buildings.filter(building=>building.team===team&&building.type==='outpost'&&building.progress>=1).map(building=>({x:building.x,y:building.y})):[]),...strategicAnchors]
     for(const anchor of anchors){
       const sites:Point[]=[]
@@ -2253,7 +2258,7 @@ export class RTSGame {
         if(type==='house'&&this.mapId==='isles'&&landRegionAt(this.mapId,site.x,site.y)!==landRegionAt(this.mapId,anchor.x,anchor.y))continue
         if(type!=='dock'&&this.buildings.some(building=>D(building,site)<BUILDING[type].radius+BUILDING[building.type].radius+42))continue
         if(!this.constructionWorkPoint({type,team,x:site.x,y:site.y},0,1))continue
-        const siteWorkers=workers.filter(worker=>this.mapId!=='isles'||landRegionAt(this.mapId,worker.x,worker.y)===landRegionAt(this.mapId,site.x,site.y))
+        const siteWorkers=constructionWorkers.filter(worker=>this.mapId!=='isles'||landRegionAt(this.mapId,worker.x,worker.y)===landRegionAt(this.mapId,site.x,site.y))
         const builders=strategicBuilding?siteWorkers.slice(0,3):siteWorkers.slice(0,1)
         if(builders.length&&!this.buildFailureReason(type,site.x,site.y,team,builders.map(worker=>worker.id)))return this.build(type,site.x,site.y,team,builders.map(worker=>worker.id))
       }
