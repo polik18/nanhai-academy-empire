@@ -171,17 +171,16 @@ async function prepareGameArt(retry=false){
   const openingArtLoad=loadGameArt(priorityUrls,'priority',battlefieldImages)
   artPreload=openingArtLoad
   const startBackgroundArt=()=>{void (async()=>{
-    // The first battlefield batch has already decoded every image needed for
-    // the opening frame. Fetch the remaining eras, unit atlases, and world art
-    // together now, so the user does not wait through serial background waves.
+    // The opening frame is ready. Early ships and aircraft are usable long
+    // before nuclear units, so fetch their atlas before later-era artwork.
     const includeNuclear=nuclearEraEnabled
-    if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:0,end:30}))return
-    if(!includeNuclear){const giantMechImages=renderer.prepareGiantMechArtImages();if(!await loadGameArt([...giantMechImages.keys()],'background',giantMechImages,{start:0,end:12},'high'))return}
     const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages()
-    const earlySeaAirStart=includeNuclear?30:12,earlySeaAirEnd=includeNuclear?45:27
+    const earlySeaAirStart=0,earlySeaAirEnd=28
     if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high'))return
+    if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:28,end:56}))return
+    if(!includeNuclear){const giantMechImages=renderer.prepareGiantMechArtImages();if(!await loadGameArt([...giantMechImages.keys()],'background',giantMechImages,{start:28,end:38},'high'))return}
     const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages()
-    const unitProgressStart=earlySeaAirEnd,unitProgressEnd=includeNuclear?70:72
+    const unitProgressStart=includeNuclear?56:38,unitProgressEnd=75
     if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd}))return
     const backgroundWorldImages=renderer.prepareBackgroundWorldArtImages()
     const worldProgressStart=unitProgressEnd
