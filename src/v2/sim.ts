@@ -2056,7 +2056,11 @@ export class RTSGame {
   private aiShouldAssault(team:Team){
     const difficultyTime=this.aiDifficulty==='easy'?1200:this.aiDifficulty==='hard'?780:840
     // Mainland nuclear matches ended within about 25 seconds of the old five-minute extension.
-    const nuclearDevelopmentWindow=this.aiNuclearDevelopmentPending(team)?600:0
+    // Island control and transport staging take longer than mainland travel.
+    // Keep those matches on their established assault schedule while nuclear
+    // research continues in parallel; otherwise an unfinished tech chain can
+    // hold the first main-base assault until minute 24 on standard difficulty.
+    const nuclearDevelopmentWindow=this.mapId!=='isles'&&this.aiNuclearDevelopmentPending(team)?600:0
     return this.era[team]>=1&&this.time>difficultyTime+nuclearDevelopmentWindow
   }
   private aiNuclearThreatensTeam(team:Team,bomber:UnitState){
