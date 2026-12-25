@@ -2735,7 +2735,7 @@ export class RTSGame {
         u.behavior='defense';u.guardPoint={x:assignedThreat.x,y:assignedThreat.y};u.targetId=assignedThreat.id;u.target=null;u.attackMove=false;delete u.patrol
         continue
       }
-      if(!baseThreats.length&&UNIT[u.type].domain==='land'&&u.behavior==='defense'&&u.guardPoint){u.behavior='attack';delete u.guardPoint;u.targetId=null;u.target=null}
+      if(UNIT[u.type].domain==='land'&&u.behavior==='defense'&&u.guardPoint&&!defenseTargets.has(u.id)){u.behavior='attack';delete u.guardPoint;u.targetId=null;u.target=null}
       if(this.nuclearEraEnabled&&UNIT[u.type].domain==='land'){
         if(!assaultReady){
           if(u.behavior!=='defense'||!u.guardPoint){u.behavior='defense';u.guardPoint={...holdPoint};u.targetId=null;u.target={...holdPoint};delete u.attackMove;delete u.patrol}
