@@ -304,11 +304,16 @@ export class Renderer {
           const attackRow=Math.floor(y/(canvas.height/4))===1
           const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
           const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
-          let attachedToArmor=false
-          if(warmFringe&&!keepFlashCore)for(let dy=-1;dy<=1&&!attachedToArmor;dy++)for(let dx=-1;dx<=1;dx++){
+          let armorNeighbors=0
+          if(warmFringe&&!keepFlashCore)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+            if(!dx&&!dy)continue
             const bx=x+dx,by=y+dy
-            if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx]){attachedToArmor=true;break}
+            if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx])armorNeighbors++
           }
+          // A single touching armor pixel is also how the generated outer
+          // yellow halo meets the silhouette. Preserve warm detail only when
+          // it is embedded among several solid armor pixels.
+          const attachedToArmor=armorNeighbors>=3
           if((saturatedRed||warmFringe&&!attachedToArmor||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
         }
       }
