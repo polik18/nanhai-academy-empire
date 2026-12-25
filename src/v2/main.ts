@@ -147,8 +147,10 @@ async function prepareGameArt(retry=false){
   // Let the menu become usable as soon as its own images decode. Battlefield
   // requests start now at high priority, but players can choose a match while
   // those heavier atlases continue loading behind the menu.
-  renderer.loadArt(retry,false)
-  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions)
+  // Install shared-image decode handlers before the opening image list starts
+  // requests, so faction unit atlases can take the first network slots.
+  renderer.loadArt(retry,false,false)
+  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions,false,retry)
   const heroImage=document.querySelector<HTMLImageElement>('#intro .intro-art img')
   const heroUrl=heroImage?.currentSrc||heroImage?.src
   const menuUrls=[factionPortraitSheet,...(heroUrl?[heroUrl]:[])]

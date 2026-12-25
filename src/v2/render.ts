@@ -138,21 +138,21 @@ export class Renderer {
     for(let i=0;i<260;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25),roll=rand(),kind=roll<.43?0:roll<.55?1:roll<.68?2:roll<.79?3:roll<.86?4:roll<.93?5:roll<.98?6:7;this.decorations.push({x,y,kind,size:8+rand()*5})}
   }
   private startImage(image:HTMLImageElement,url:string,retry=false){if(retry&&image.src===url&&image.complete&&image.naturalWidth===0)image.src='';image.src=url}
-  private startLazyArt(image:HTMLImageElement,url:string,priority:'high'|'low'='low'){if(image.src)return;image.fetchPriority=priority;image.onload=()=>{this.onLazyArtLoaded(url);if(image===this.landscapeAtlas)this.terrainCache.clear()};image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
+  private startLazyArt(image:HTMLImageElement,url:string,priority:'high'|'low'='low',retry=false){if(retry&&image.src===url&&image.complete&&image.naturalWidth===0)image.src='';if(image.src)return;image.fetchPriority=priority;image.onload=()=>{this.onLazyArtLoaded(url);if(image===this.landscapeAtlas)this.terrainCache.clear()};image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
   retryRequestedArt(includeNuclear=false){this.loadArt(true);this.loadDeferredArt(true,includeNuclear)}
-  loadArt(retry=false,loadEraTerrain=true){
+  loadArt(retry=false,loadEraTerrain=true,startRequests=true){
     if(retry&&!loadEraTerrain&&this.terrainEraAtlas.src)this.terrainEraAtlas.src=''
     const buildingUrl=new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href
     this.buildingAtlases[0].fetchPriority='high'
     this.buildingAtlases[0].onload=()=>{const image=this.buildingAtlases[0],canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return;context.drawImage(image,0,0);this.keyedBuildingAtlas=canvas;this.terrainCache.clear()}
-    this.startImage(this.buildingAtlases[0],buildingUrl,retry)
+    if(startRequests)this.startImage(this.buildingAtlases[0],buildingUrl,retry)
     this.terrainAtlas.fetchPriority='high'
     this.terrainAtlas.onload=()=>{const size=Math.floor(this.terrainAtlas.naturalHeight/2),sea=document.createElement('canvas'),land=document.createElement('canvas');sea.width=land.width=size;sea.height=land.height=size;sea.getContext('2d')!.drawImage(this.terrainAtlas,0,0,this.terrainAtlas.naturalWidth,size,0,0,size,size);land.getContext('2d')!.drawImage(this.terrainAtlas,0,size,this.terrainAtlas.naturalWidth,this.terrainAtlas.naturalHeight-size,0,0,size,size);this.terrainTiles={sea,land};this.terrainCache.clear()}
-    this.startImage(this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href,retry)
-    if(loadEraTerrain){this.terrainEraAtlas.onload=()=>{const cellWidth=this.terrainEraAtlas.naturalWidth/2,cellHeight=this.terrainEraAtlas.naturalHeight/2;this.terrainEraLandTiles=Array.from({length:4},(_,era)=>{const tile=document.createElement('canvas');tile.width=Math.ceil(cellWidth);tile.height=Math.ceil(cellHeight);tile.getContext('2d')!.drawImage(this.terrainEraAtlas,era%2*cellWidth,Math.floor(era/2)*cellHeight,cellWidth,cellHeight,0,0,tile.width,tile.height);this.seamBlendGroundTile(tile);return tile});this.terrainCache.clear()};this.startImage(this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href,retry)}
+    if(startRequests)this.startImage(this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href,retry)
+    if(loadEraTerrain){this.terrainEraAtlas.onload=()=>{const cellWidth=this.terrainEraAtlas.naturalWidth/2,cellHeight=this.terrainEraAtlas.naturalHeight/2;this.terrainEraLandTiles=Array.from({length:4},(_,era)=>{const tile=document.createElement('canvas');tile.width=Math.ceil(cellWidth);tile.height=Math.ceil(cellHeight);tile.getContext('2d')!.drawImage(this.terrainEraAtlas,era%2*cellWidth,Math.floor(era/2)*cellHeight,cellWidth,cellHeight,0,0,tile.width,tile.height);this.seamBlendGroundTile(tile);return tile});this.terrainCache.clear()};if(startRequests)this.startImage(this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href,retry)}
     this.resourceAtlas.fetchPriority='high'
-    this.startImage(this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href,retry)
-    if(retry)for(const [image,url] of [
+    if(startRequests)this.startImage(this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href,retry)
+    if(retry&&startRequests)for(const [image,url] of [
       [this.carrierImage,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href],
       [this.seaAirAtlas,SEA_AIR_ATLAS_URL],
       [this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],
@@ -165,7 +165,7 @@ export class Renderer {
       [this.ruinsImage,new URL('../assets/nanhai-ruins-v1.webp',import.meta.url).href],
       [this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href],
     ] as Array<[HTMLImageElement,string]>)if(image.src)this.startImage(image,url,true)
-    if(retry)for(const faction of Object.keys(UNIT_ATLAS_URL) as Faction[])if(this.unitAtlases[faction].src)this.startImage(this.unitAtlases[faction],UNIT_ATLAS_URL[faction],true)
+    if(retry&&startRequests)for(const faction of Object.keys(UNIT_ATLAS_URL) as Faction[])if(this.unitAtlases[faction].src)this.startImage(this.unitAtlases[faction],UNIT_ATLAS_URL[faction],true)
   }
   prepareBackgroundUnitArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[
@@ -207,7 +207,7 @@ export class Renderer {
     for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
-  prepareOpeningArtImages(factions:readonly Faction[],includeAntiAir=false){
+  prepareOpeningArtImages(factions:readonly Faction[],includeAntiAir=false,retry=false){
     const images:Array<readonly [HTMLImageElement,string]>=[
       // Start the faction sheets first: they supply the units visible in the
       // opening minutes. Assigning high priority to every image is not enough
@@ -223,8 +223,8 @@ export class Renderer {
       ...(document.body.classList.contains('christmas-season')?[[this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href] as const]:[]),
     ]
     for(const [image,url] of images){
-      if(image===this.landscapeAtlas)this.startLazyArt(image,url,'high')
-      else{image.fetchPriority='high';this.startImage(image,url)}
+      if(image===this.landscapeAtlas)this.startLazyArt(image,url,'high',retry)
+      else{image.fetchPriority='high';this.startImage(image,url,retry)}
     }
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
