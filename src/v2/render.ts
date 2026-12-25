@@ -138,7 +138,7 @@ export class Renderer {
     for(let i=0;i<260;i++){const x=rand()*WORLD.width,y=rand()*(WORLD.height-25),roll=rand(),kind=roll<.43?0:roll<.55?1:roll<.68?2:roll<.79?3:roll<.86?4:roll<.93?5:roll<.98?6:7;this.decorations.push({x,y,kind,size:8+rand()*5})}
   }
   private startImage(image:HTMLImageElement,url:string,retry=false){if(retry&&image.src===url&&image.complete&&image.naturalWidth===0)image.src='';image.src=url}
-  private startLazyArt(image:HTMLImageElement,url:string){if(image.src)return;image.onload=()=>{this.onLazyArtLoaded(url);if(image===this.landscapeAtlas)this.terrainCache.clear()};image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
+  private startLazyArt(image:HTMLImageElement,url:string,priority:'high'|'low'='low'){if(image.src)return;image.fetchPriority=priority;image.onload=()=>{this.onLazyArtLoaded(url);if(image===this.landscapeAtlas)this.terrainCache.clear()};image.onerror=()=>this.onLazyArtFailed(url);image.src=url}
   retryRequestedArt(includeNuclear=false){this.loadArt(true);this.loadDeferredArt(true,includeNuclear)}
   loadArt(retry=false,loadEraTerrain=true){
     if(retry&&!loadEraTerrain&&this.terrainEraAtlas.src)this.terrainEraAtlas.src=''
@@ -178,14 +178,14 @@ export class Renderer {
   }
   prepareEarlyBackgroundUnitArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[[this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],[this.seaAirAtlas,SEA_AIR_ATLAS_URL]]
-    for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
+    for(const [image,url] of images){this.startLazyArt(image,url,'high')}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   prepareGiantMechArtImages(){
     const images:Array<readonly [HTMLImageElement,string]>=[
       [this.giantMechImage,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href],
     ]
-    for(const [image,url] of images){image.fetchPriority='high';this.startLazyArt(image,url)}
+    for(const [image,url] of images){this.startLazyArt(image,url,'high')}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   prepareBackgroundWorldArtImages(){
@@ -700,9 +700,9 @@ export class Renderer {
       c.restore();return true
     }
     if(u.type==='giant-mech'){
-      const baseSource=this.giantMechImage;this.startLazyArt(baseSource,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href);if(!baseSource.complete||baseSource.naturalWidth===0)return this.unitSprite({...u,type:'cannon'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
+      const baseSource=this.giantMechImage;this.startLazyArt(baseSource,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART['giant-mech']}`,import.meta.url).href,'high');if(!baseSource.complete||baseSource.naturalWidth===0)return this.unitSprite({...u,type:'cannon'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
       const walkImage=this.giantMechWalkImage
-      if(pose==='move')this.startLazyArt(walkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href)
+      if(pose==='move')this.startLazyArt(walkImage,new URL(`../assets/${GIANT_MECH_WALK_ART}`,import.meta.url).href,'high')
       const walking=pose==='move'&&walkImage.complete&&walkImage.naturalWidth>0
       if(!this.giantMechCleanImage||walking&&!this.giantMechWalkCleanImage)this.prepareGiantMechArtForRendering()
       const image=walking?(this.giantMechWalkCleanImage??walkImage):(this.giantMechCleanImage??baseSource),imageWidth=image instanceof HTMLCanvasElement?image.width:image.naturalWidth,imageHeight=image instanceof HTMLCanvasElement?image.height:image.naturalHeight
