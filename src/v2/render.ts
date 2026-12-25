@@ -286,7 +286,7 @@ export class Renderer {
           const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
           const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
           let attachedToArmor=false
-          if(warmFringe&&!keepFlashCore)for(let dy=-7;dy<=7&&!attachedToArmor;dy++)for(let dx=-7;dx<=7;dx++){
+          if(warmFringe&&!keepFlashCore)for(let dy=-2;dy<=2&&!attachedToArmor;dy++)for(let dx=-2;dx<=2;dx++){
             const bx=x+dx,by=y+dy
             if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx]){attachedToArmor=true;break}
           }
