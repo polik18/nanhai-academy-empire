@@ -67,6 +67,10 @@ function islandCoordinates(island:Landmass,x:number,y:number){
   const nx=(x-island.x)/island.rx,ny=(y-island.y)/island.ry
   return{nx,ny,radius:Math.hypot(nx,ny),angle:Math.atan2(ny,nx)}
 }
+function islandSignedCoastDistance(island:Landmass,x:number,y:number){
+  const p=islandCoordinates(island,x,y)
+  return (p.radius-islandBoundaryRadius(island,p.angle))*Math.min(island.rx,island.ry)
+}
 export function coastlineAt(mapId: MapId, x: number) {
   const [a, f, b, g] = MAPS[mapId].coastWave,centerOffset=x-WORLD.width/2
   const broad=MAPS[mapId].seaY+Math.cos(centerOffset*f)*a+Math.cos(centerOffset*g)*b
@@ -92,7 +96,7 @@ export function coastDistance(mapId: MapId, x: number, y: number) {
     const x0=clamp(x,25,WORLD.width-25),left=coastlineAt(mapId,Math.max(25,x0-1)),right=coastlineAt(mapId,Math.min(WORLD.width-25,x0+1)),slope=(right-left)/Math.max(1,Math.min(WORLD.width-25,x0+1)-Math.max(25,x0-1))
     return Math.abs(y-coastlineAt(mapId,x0))/Math.hypot(1,slope)
   }
-  return Math.min(...islands.map(island=>{const p=islandCoordinates(island,x,y);return Math.abs(p.radius-islandBoundaryRadius(island,p.angle))*Math.min(island.rx,island.ry)}))
+  return Math.min(...islands.map(island=>Math.abs(islandSignedCoastDistance(island,x,y))))
 }
 function coastNormalAt(mapId:MapId,x:number,y:number):Point {
   const islands=MAPS[mapId].islands
@@ -101,11 +105,13 @@ function coastNormalAt(mapId:MapId,x:number,y:number):Point {
     return{x:-slope/length,y:1/length}
   }
   const island=islands.reduce((best,candidate)=>{
-    const a=islandCoordinates(best,x,y),b=islandCoordinates(candidate,x,y)
-    const distance=(value:Landmass,coordinates:ReturnType<typeof islandCoordinates>)=>Math.abs(coordinates.radius-islandBoundaryRadius(value,coordinates.angle))*Math.min(value.rx,value.ry)
-    return distance(candidate,b)<distance(best,a)?candidate:best
+    return Math.abs(islandSignedCoastDistance(candidate,x,y))<Math.abs(islandSignedCoastDistance(best,x,y))?candidate:best
   })
-  const {nx,ny}=islandCoordinates(island,x,y),gx=nx/(island.rx*island.rx),gy=ny/(island.ry*island.ry),length=Math.hypot(gx,gy)||1
+  // Island shores include sampled coves and headlands, so the smooth ellipse
+  // gradient can point along the wrong normal where the actual shore bends.
+  // Differentiate the same signed shore metric used by coastDistance instead.
+  const sample=2,gx=islandSignedCoastDistance(island,x+sample,y)-islandSignedCoastDistance(island,x-sample,y),gy=islandSignedCoastDistance(island,x,y+sample)-islandSignedCoastDistance(island,x,y-sample),length=Math.hypot(gx,gy)
+  if(length<1e-6){const {nx,ny}=islandCoordinates(island,x,y),fallbackX=nx/(island.rx*island.rx),fallbackY=ny/(island.ry*island.ry),fallbackLength=Math.hypot(fallbackX,fallbackY)||1;return{x:fallbackX/fallbackLength,y:fallbackY/fallbackLength}}
   return{x:gx/length,y:gy/length}
 }
 const NAVAL_HULL_HALF_LENGTH:Partial<Record<UnitType,number>>={transport:33,gunboat:28,fastboat:24,warship:38,destroyer:43,armoredship:48,carrier:156}
