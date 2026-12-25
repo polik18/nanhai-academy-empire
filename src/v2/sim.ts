@@ -1483,13 +1483,20 @@ export class RTSGame {
       }
       return maxStep
     }
-    let reversing=false
+    let reversing=false,reverseHeading=previousHeading
     const reverseEscape=()=>{
       if(stat.domain!=='sea')return null
-      const distance=Math.max(.1,stepSpeed*dt*.45),candidate={x:start.x-Math.cos(previousHeading)*distance,y:start.y-Math.sin(previousHeading)*distance}
-      if(!validTerrain(candidate,previousHeading)||blockedByBuilding(candidate))return null
+      const distance=Math.max(.1,stepSpeed*dt*.45),headings=[angle,previousHeading+turnBudget,previousHeading-turnBudget,previousHeading+turnBudget*.5,previousHeading-turnBudget*.5]
+      let best:Point|null=null,bestScore=Infinity
+      for(const heading of headings){
+        const candidate={x:start.x-Math.cos(heading)*distance,y:start.y-Math.sin(heading)*distance}
+        if(!validTerrain(candidate,heading)||blockedByBuilding(candidate))continue
+        const turnCost=Math.abs(Math.atan2(Math.sin(heading-angle),Math.cos(heading-angle))),score=turnCost+this.crowding(candidate,u)*.2
+        if(score<bestScore){best=candidate;bestScore=score;reverseHeading=heading}
+      }
+      if(!best)return null
       reversing=true
-      return candidate
+      return best
     }
     if(steered){
       steerToward(desiredAngle)
@@ -1643,7 +1650,7 @@ export class RTSGame {
     u.x=next.x;u.y=next.y
     if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
-    if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=reversing?previousHeading:Math.atan2(u.y-start.y,u.x-start.x)
+    if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=reversing?reverseHeading:Math.atan2(u.y-start.y,u.x-start.x)
     else if(blockedRouteByBuilding)u.heading=angle
     return D(u,p)<=arrivalGap+.05
   }
