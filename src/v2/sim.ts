@@ -1483,6 +1483,14 @@ export class RTSGame {
       }
       return maxStep
     }
+    let reversing=false
+    const reverseEscape=()=>{
+      if(stat.domain!=='sea')return null
+      const distance=Math.max(.1,stepSpeed*dt*.45),candidate={x:start.x-Math.cos(previousHeading)*distance,y:start.y-Math.sin(previousHeading)*distance}
+      if(!validTerrain(candidate,previousHeading)||blockedByBuilding(candidate))return null
+      reversing=true
+      return candidate
+    }
     if(steered){
       steerToward(desiredAngle)
     }
@@ -1600,7 +1608,7 @@ export class RTSGame {
           if(score<bestScore){best=candidate;bestScore=score}
         }
         if(best)next=best
-        else next=start
+        else next=reverseEscape()??start
       }else if(MAPS[this.mapId].islands.length){
         if(stat.domain==='land'){
           let low=0,high=1;for(let i=0;i<12;i++){const mid=(low+high)/2,candidate={x:start.x+(next.x-start.x)*mid,y:start.y+(next.y-start.y)*mid};if(validTerrain(candidate))low=mid;else high=mid}next={x:start.x+(next.x-start.x)*low,y:start.y+(next.y-start.y)*low}
@@ -1618,7 +1626,7 @@ export class RTSGame {
         if(score<bestScore){best=candidate;bestScore=score}
       }
       if(best)next=best
-      else next=start
+      else next=reverseEscape()??start
     }else if(!steered&&(blockedByBuilding(next)||this.crowding(next,u)>0.2)){
       let best:Point|null=null,bestScore=Infinity
       const side=u.id%2?1:-1
@@ -1635,7 +1643,7 @@ export class RTSGame {
     u.x=next.x;u.y=next.y
     if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
-    if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=Math.atan2(u.y-start.y,u.x-start.x)
+    if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=reversing?previousHeading:Math.atan2(u.y-start.y,u.x-start.x)
     else if(blockedRouteByBuilding)u.heading=angle
     return D(u,p)<=arrivalGap+.05
   }
