@@ -1181,21 +1181,23 @@ export class Renderer {
     T(c,ERAS[game.era[team]],r.x+r.w/2,r.y-17,12,'#f5dda4')
   }
   private sampleSeaAirMotion(motion:UnitMotion,progress:number,mapId:MapId,domain:'sea'|'air'){
-    // Interpolate along the same forward turn as the sprite. A straight chord
-    // makes ships and aircraft appear to slide sideways while their nose turns.
+    // Separate hull heading from travel direction: a reversing ship keeps its
+    // bow forward while its position moves backward along the hull axis.
     const deltaX=motion.targetX-motion.x,deltaY=motion.targetY-motion.y,chord=Math.hypot(deltaX,deltaY)
     const turn=angleDelta(motion.heading,motion.targetHeading),fallbackHeading=motion.heading+turn*progress
     if(chord<1e-5)return {position:{x:motion.x,y:motion.y},heading:fallbackHeading}
-    if(Math.abs(turn)<1e-4)return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading:Math.atan2(deltaY,deltaX)}
-    const startTangent={x:Math.cos(motion.heading)*chord,y:Math.sin(motion.heading)*chord}
-    const endTangent={x:Math.cos(motion.targetHeading)*chord,y:Math.sin(motion.targetHeading)*chord}
+    const travelAngle=Math.atan2(deltaY,deltaX),backing=domain==='sea'&&Math.cos(travelAngle-(motion.heading+turn*.5))<0
+    const directionOffset=backing?Math.PI:0,startTravelHeading=motion.heading+directionOffset,endTravelHeading=motion.targetHeading+directionOffset
+    if(Math.abs(turn)<1e-4)return {position:{x:motion.x+deltaX*progress,y:motion.y+deltaY*progress},heading:domain==='sea'?fallbackHeading:travelAngle}
+    const startTangent={x:Math.cos(startTravelHeading)*chord,y:Math.sin(startTravelHeading)*chord}
+    const endTangent={x:Math.cos(endTravelHeading)*chord,y:Math.sin(endTravelHeading)*chord}
     const t2=progress*progress,t3=t2*progress,h00=2*t3-3*t2+1,h10=t3-2*t2+progress,h01=-2*t3+3*t2,h11=t3-t2
     let position={x:h00*motion.x+h10*startTangent.x+h01*motion.targetX+h11*endTangent.x,y:h00*motion.y+h10*startTangent.y+h01*motion.targetY+h11*endTangent.y}
     const dh00=6*t2-6*progress,dh10=3*t2-4*progress+1,dh01=-dh00,dh11=3*t2-2*progress
     const tangentX=dh00*motion.x+dh10*startTangent.x+dh01*motion.targetX+dh11*endTangent.x
     const tangentY=dh00*motion.y+dh10*startTangent.y+dh01*motion.targetY+dh11*endTangent.y
-    let heading=Math.hypot(tangentX,tangentY)>1e-5?Math.atan2(tangentY,tangentX):fallbackHeading
-    if(domain==='sea'&&(position.x<20||position.x>WORLD.width-20||position.y<20||position.y>WORLD.height-20||isLandAt(mapId,position.x,position.y))){position={x:motion.x+deltaX*progress,y:motion.y+deltaY*progress};heading=chord>1e-5?Math.atan2(deltaY,deltaX):fallbackHeading}
+    let heading=Math.hypot(tangentX,tangentY)>1e-5?Math.atan2(tangentY,tangentX)-directionOffset:fallbackHeading
+    if(domain==='sea'&&(position.x<20||position.x>WORLD.width-20||position.y<20||position.y>WORLD.height-20||isLandAt(mapId,position.x,position.y))){position={x:motion.x+deltaX*progress,y:motion.y+deltaY*progress};heading=travelAngle-directionOffset}
     return {position,heading}
   }
   private interpolateUnits(game:RTSGame,time:number){
