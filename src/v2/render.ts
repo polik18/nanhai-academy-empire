@@ -269,7 +269,9 @@ export class Renderer {
       const image=context.getImageData(0,0,canvas.width,canvas.height),pixels=image.data
       const muzzleMask=preserveMuzzleFlash?new Uint8Array(canvas.width*canvas.height):null
       if(muzzleMask){
-        const radius=5
+        // Keep only the bright muzzle core and a tight antialiasing edge;
+        // the old 5px disk also preserved several pixels of generated halo.
+        const radius=3
         for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
           const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
           if(alpha<160||red<232||green<150||blue>105||red-green>100)continue
