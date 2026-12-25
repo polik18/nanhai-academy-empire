@@ -85,7 +85,7 @@ const bootProgressLabel=bootLoading?.querySelector('output') as HTMLOutputElemen
 const bootStatus=bootLoading?.querySelector('small') as HTMLElement|null
 const bootRetryButton=bootLoading?.querySelector<HTMLButtonElement>('#boot-retry')
 let artLoaded=false,failedArtUrls:string[]=[],failedArtStage:'menu'|'priority'|'battlefield'|'deferred'|'background'|'lazy'='battlefield',artPreload:Promise<boolean>=Promise.resolve(false),immediateFactionArtLoad:Promise<boolean>|null=null
-let pendingBackgroundArtStart:(()=>void)|null=null,backgroundArtStarted=false
+let pendingBackgroundArtStart:((retry?:boolean)=>void)|null=null,backgroundArtStarted=false
 const loadedImmediateFactionArtUrls=new Set<string>()
 const lazyArtFailures=new Set<string>()
 let pendingStart:{checkpoint:GameCheckpoint;message:string;gateId?:string;roundId:number}|null=null
@@ -123,13 +123,13 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
   const stageFailures=results.filter(result=>!result.loaded).map(result=>result.url)
   failedArtUrls=[...new Set([...stageFailures,...lazyArtFailures])]
   if(stageFailures.length){
-    failedArtStage=stage==='background'?'deferred':stage
+    failedArtStage=stage
     if(stage!=='deferred'&&stage!=='background')artLoaded=false
     artProgress.value=99;artProgressLabel.value=stage==='deferred'?'部分後期素材未載入':'補給中斷'
     artStatus.textContent=stage==='deferred'?`${stageFailures.length} 項後期時代或專用單位圖像尚未到位；可繼續遊戲並重試載入。`:stage==='background'?`${stageFailures.length} 項背景圖像尚未到位；可繼續遊戲並重試載入。`:`${stageFailures.length} 項${stage==='priority'?'開局部隊或戰場':stage==='menu'?'選單':'戰場'}素材尚未到位。請確認網路暢通，再按「重新整備」繼續集結。`
     if(stage==='menu'||stage==='priority'){bootProgressLabel!.value=`${progressTitle}中斷`;bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false}
     console.warn('Battlefield artwork failed to load',failedArtUrls)
-    artRetryButton.textContent=stage==='deferred'?'重試後期素材':'重新整備';artRetryButton.hidden=false
+    artRetryButton.textContent=stage==='deferred'?'重試後期素材':stage==='background'?'重試背景素材':'重新整備';artRetryButton.hidden=false
     artLoading.classList.remove('hidden')
     artLoading.classList.remove('art-background-loading')
     if(stage==='deferred'||stage==='background')artLoading.classList.add('art-background-error')
@@ -175,20 +175,20 @@ async function prepareGameArt(retry=false){
   if(!lazyArtFailures.size)artLoading.classList.add('hidden')
   const openingArtLoad=loadGameArt(priorityUrls,'priority',battlefieldImages)
   artPreload=openingArtLoad
-  pendingBackgroundArtStart=()=>{if(backgroundArtStarted)return;backgroundArtStarted=true;void (async()=>{
+  pendingBackgroundArtStart=(retry=false)=>{if(backgroundArtStarted&&!retry)return;backgroundArtStarted=true;void (async()=>{
     // Begin secondary artwork only once the player enters a match. Early ships
     // and aircraft remain ahead of later-era art after play starts.
     const includeNuclear=nuclearEraEnabled
-    const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages()
+    const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages(retry)
     const earlySeaAirStart=0,earlySeaAirEnd=28
-    if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high'))return
-    const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages()
+    if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high')){backgroundArtStarted=false;return}
+    const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages(retry)
     const unitProgressStart=28,unitProgressEnd=58
-    if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd}))return
-    if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:58,end:86}))return
-    const backgroundWorldImages=renderer.prepareBackgroundWorldArtImages()
+    if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd})){backgroundArtStarted=false;return}
+    if(includeNuclear&&!await ensureNuclearArtLoaded(retry,{start:58,end:86})){backgroundArtStarted=false;return}
+    const backgroundWorldImages=renderer.prepareBackgroundWorldArtImages(retry)
     const worldProgressStart=includeNuclear?86:unitProgressEnd
-    if(!await loadGameArt([...new Set([...CORE_GAME_ART_URLS,...backgroundWorldImages.keys()])],'background',backgroundWorldImages,{start:worldProgressStart,end:100}))return
+    if(!await loadGameArt([...new Set([...CORE_GAME_ART_URLS,...backgroundWorldImages.keys()])],'background',backgroundWorldImages,{start:worldProgressStart,end:100})){backgroundArtStarted=false;return}
   })()}
   void openingArtLoad.then(ready=>{
     if(!ready)return
@@ -237,7 +237,7 @@ async function ensureImmediateFactionArt(factions:readonly Faction[],includeAnti
     if(!ready)return false
   }
 }
-artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;bootRetryButton!.hidden=true;bootLoading?.removeAttribute('hidden');void prepareGameArt(true).then(ready=>{if(ready){if(pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}resumePendingArtGatedMatch()}})}})
+artRetryButton.addEventListener('click',()=>{if(failedArtUrls.length&&failedArtStage==='background'){artRetryButton.hidden=true;pendingBackgroundArtStart?.(true);return}if(failedArtUrls.length&&failedArtStage==='lazy'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);return}if(failedArtUrls.length&&failedArtStage==='deferred'){artRetryButton.hidden=true;renderer.retryRequestedArt(nuclearEraEnabled);if(nuclearEraEnabled)void ensureNuclearArtLoaded(true);return}if(failedArtUrls.length){artRetryButton.hidden=true;bootRetryButton!.hidden=true;bootLoading?.removeAttribute('hidden');void prepareGameArt(true).then(ready=>{if(ready){if(pendingStart){const pending=pendingStart;void receiveStartCheckpoint(pending.checkpoint,pending.message,pending.gateId,pending.roundId)}resumePendingArtGatedMatch()}})}})
 bootRetryButton?.addEventListener('click',()=>artRetryButton.click())
 const audio=new GameAudio()
 let audioUnlockPromise:Promise<void>|null=null

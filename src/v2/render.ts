@@ -167,18 +167,18 @@ export class Renderer {
     ] as Array<[HTMLImageElement,string]>)if(image.src)this.startImage(image,url,true)
     if(retry&&startRequests)for(const faction of Object.keys(UNIT_ATLAS_URL) as Faction[])if(this.unitAtlases[faction].src)this.startImage(this.unitAtlases[faction],UNIT_ATLAS_URL[faction],true)
   }
-  prepareBackgroundUnitArtImages(){
+  prepareBackgroundUnitArtImages(retry=false){
     const images:Array<readonly [HTMLImageElement,string]>=[
       [this.carrierImage,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href],
       ...(Object.keys(AA_VEHICLE_URL) as Faction[]).map(faction=>[this.aaVehicleImages[faction],AA_VEHICLE_URL[faction]] as const),
       ...(Object.keys(MODERN_UNIT_ATLAS_URL) as Faction[]).map(faction=>[this.modernUnitAtlases[faction],MODERN_UNIT_ATLAS_URL[faction]] as const),
     ]
-    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url)}
+    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url,'low',retry)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
-  prepareEarlyBackgroundUnitArtImages(){
+  prepareEarlyBackgroundUnitArtImages(retry=false){
     const images:Array<readonly [HTMLImageElement,string]>=[[this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],[this.seaAirAtlas,SEA_AIR_ATLAS_URL]]
-    for(const [image,url] of images){this.startLazyArt(image,url,'high')}
+    for(const [image,url] of images){this.startLazyArt(image,url,'high',retry)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   prepareGiantMechArtImages(){
@@ -188,7 +188,7 @@ export class Renderer {
     for(const [image,url] of images){this.startLazyArt(image,url,'high')}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
-  prepareBackgroundWorldArtImages(){
+  prepareBackgroundWorldArtImages(retry=false){
     const images:Array<readonly [HTMLImageElement,string]>=[
       [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       [this.terrainEraAtlas,new URL('../assets/nanhai-terrain-era-atlas-v1.webp',import.meta.url).href],
@@ -204,7 +204,7 @@ export class Renderer {
       [this.ruinsImage,new URL('../assets/nanhai-ruins-v1.webp',import.meta.url).href],
     ]
     if(document.body.classList.contains('christmas-season'))images.push([this.christmasAtlas,new URL('../assets/nanhai-christmas-world-atlas-v1.webp',import.meta.url).href])
-    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url)}
+    for(const [image,url] of images){image.fetchPriority='low';this.startLazyArt(image,url,'low',retry)}
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   prepareOpeningArtImages(factions:readonly Faction[],includeAntiAir=false,retry=false){
