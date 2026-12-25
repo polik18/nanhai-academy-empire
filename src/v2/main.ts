@@ -105,6 +105,7 @@ renderer.onLazyArtLoaded=url=>{
 }
 async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battlefield'|'deferred'|'background',existingImages?:ReadonlyMap<string,HTMLImageElement>,progressRange:{start:number;end:number}={start:0,end:100},requestPriority:'high'|'low'=stage==='background'||stage==='deferred'?'low':'high'){
   const progressTitle=stage==='menu'?'載入首頁必要圖片':stage==='priority'?'載入本局勢力與首幀戰場素材':stage==='background'?'背景補齊其他戰場素材':stage==='deferred'?'載入後續時代與專用素材':'載入戰場核心素材'
+  const assetLabel=(url:string)=>{const file=url.split('/').pop()?.split('?')[0]??'';if(file.includes('christmas-world'))return '十二月節慶場景';if(file.includes('landscape-atlas'))return '地景';if(file.includes('terrain-'))return '地表材質';if(file.includes('resource-atlas'))return '資源圖像';if(file.includes('building-atlas'))return '建築圖像';if(file.includes('units-atlas'))return '陣營部隊圖像';if(file.includes('faction-portraits'))return '勢力肖像';if(file.includes('home-hero'))return '首頁主視覺';if(file.includes('nanhai-aa-'))return '防空單位圖像';if(file.includes('giant-mech'))return '巨神兵圖像';if(file.includes('sea-air')||file.includes('sea-early'))return '海空單位圖像';if(file.includes('aircraft-carrier'))return '航空母艦圖像';if(file.includes('b2-animations'))return 'B-2 圖像';return '戰場素材'}
   if(stage!=='background'&&stage!=='deferred'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgressLabel!.value=`${progressTitle} · 0 / ${urls.length}`;bootStatus!.textContent='目前先處理立即會出現在畫面上的素材；其他圖像會在戰場開放後背景載入。'}
   if(stage!=='deferred'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在集結…':stage==='priority'?'載入本局陣營與首屏海空素材…':'正在載入戰場地形與共用圖像…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'正在召集指揮官':stage==='priority'?'正在整備開局素材與戰場':'正在整備戰場';artProgress.value=0;artProgressLabel.value='0%'}
   if(stage==='priority'&&bootLoading?.hasAttribute('hidden')){artLoading.classList.add('art-background-loading');artLoading.classList.remove('hidden');artStatus.textContent='首頁可先使用；開戰前仍需完成首幀素材解碼。';artLoading.querySelector('strong')!.textContent='準備戰場素材'}
@@ -115,8 +116,8 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
     // and first-frame art must not compete equally with optional background art.
     image.fetchPriority=requestPriority
     return image
-  },(completed,total)=>{
-    if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start));artProgress.value=percent;artProgressLabel.value=`${completed}/${total} · ${Math.floor(percent)}%`;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${completed} / ${total} · ${Math.floor(percent)}%`}}
+  },(completed,total,url)=>{
+    if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start)),detail=`已解碼：${assetLabel(url)} · ${completed}/${total} · ${Math.floor(percent)}%`;artProgress.value=percent;artProgressLabel.value=detail;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${detail}`;bootStatus!.textContent='首局會使用的圖像優先載入；其他素材會在背景繼續準備。'}if(stage!=='deferred')artStatus.textContent=detail}
   })
   const stageFailures=results.filter(result=>!result.loaded).map(result=>result.url)
   failedArtUrls=[...new Set([...stageFailures,...lazyArtFailures])]

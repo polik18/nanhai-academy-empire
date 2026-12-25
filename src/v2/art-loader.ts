@@ -1,7 +1,7 @@
 export type ArtImageResult={url:string;loaded:boolean}
 
 type DecodableImage=Pick<HTMLImageElement,'src'|'currentSrc'|'complete'|'naturalWidth'|'onload'|'onerror'|'decode'>
-type ArtProgress=(completed:number,total:number)=>void
+type ArtProgress=(completed:number,total:number,url:string)=>void
 
 /** Resolve only after decode; a failed request never counts as a loaded image. */
 export function preloadImageUrls(
@@ -17,7 +17,7 @@ export function preloadImageUrls(
       if(settled)return
       settled=true
       completed++
-      onProgress(completed,urls.length)
+      onProgress(completed,urls.length,url)
       resolve({url,loaded})
     }
     const decode=()=>{void image.decode().then(()=>finish(true),()=>finish(false))}
