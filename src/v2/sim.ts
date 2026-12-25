@@ -1388,10 +1388,10 @@ export class RTSGame {
       }
       return true
     }
-    const blockingBuilding=(from:Point,point:Point):BuildingState|null=>{
+    const blockingBuilding=(from:Point,point:Point,hullHeading?:number):BuildingState|null=>{
       // Air units keep a direct flight path over structures and ground formations.
       if(stat.domain==='air')return null
-      const movementHeading=stat.domain==='sea'&&D(from,point)>.001?Math.atan2(point.y-from.y,point.x-from.x):u.heading
+      const movementHeading=stat.domain==='sea'?(hullHeading??(D(from,point)>.001?Math.atan2(point.y-from.y,point.x-from.x):u.heading)):u.heading
       const midpoint={x:(from.x+point.x)/2,y:(from.y+point.y)/2}
       const minX=Math.floor((midpoint.x-obstacleSearchReach)/this.bucketSize),maxX=Math.floor((midpoint.x+obstacleSearchReach)/this.bucketSize)
       const minY=Math.floor((midpoint.y-obstacleSearchReach)/this.bucketSize),maxY=Math.floor((midpoint.y+obstacleSearchReach)/this.bucketSize)
@@ -1411,7 +1411,7 @@ export class RTSGame {
       }
       return null
     }
-    const blockedByBuilding=(point:Point,from=start)=>blockingBuilding(from,point)!==null
+    const blockedByBuilding=(point:Point,from=start,hullHeading?:number)=>blockingBuilding(from,point,hullHeading)!==null
     const clearDirectSegment=(from:Point,to:Point)=>{
       const distance=D(from,to),samples=Math.max(1,Math.ceil(distance/(stat.domain==='sea'?12:24)))
       let previous=from
@@ -1490,7 +1490,7 @@ export class RTSGame {
       let best:Point|null=null,bestScore=Infinity
       for(const heading of headings){
         const candidate={x:start.x-Math.cos(heading)*distance,y:start.y-Math.sin(heading)*distance}
-        if(!validTerrain(candidate,heading)||blockedByBuilding(candidate))continue
+        if(!validTerrain(candidate,heading)||blockedByBuilding(candidate,start,heading))continue
         const turnCost=Math.abs(Math.atan2(Math.sin(heading-angle),Math.cos(heading-angle))),score=turnCost+this.crowding(candidate,u)*.2
         if(score<bestScore){best=candidate;bestScore=score;reverseHeading=heading}
       }
