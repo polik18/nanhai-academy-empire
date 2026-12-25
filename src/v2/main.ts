@@ -161,7 +161,7 @@ async function prepareGameArt(retry=false){
   if(portraitImage)menuImages.set(factionPortraitSheet,portraitImage)
   const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
   const seasonalOpeningUrls=document.body.classList.contains('christmas-season')?[CHRISTMAS_WORLD_ART_URL]:[]
-  const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS,...seasonalOpeningUrls])]
+  const priorityCoreUrls=[...new Set([...OPENING_CORE_GAME_ART_URLS,...seasonalOpeningUrls])]
   if(!await loadGameArt(menuUrls,'menu',menuImages))return false
   if(portraitImages.some(image=>!image.complete||image.naturalWidth===0)){
     artLoading.classList.remove('hidden')
@@ -169,11 +169,17 @@ async function prepareGameArt(retry=false){
   }
   // The menu is now fully drawable. Start only this match's first-frame art;
   // later eras, factions, and decorations remain in the background batches.
-  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions,false,retry)
+  const battlefieldImages=renderer.prepareOpeningFactionArtImages(openingFactions,false,retry)
   artLoading.dataset.menuReady='true'
   if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='首頁圖片就緒；戰場素材會在背景整備，開戰時顯示進度。';bootLoading.setAttribute('hidden','')}
   if(!lazyArtFailures.size)artLoading.classList.add('hidden')
-  const openingArtLoad=loadGameArt(priorityUrls,'priority',battlefieldImages)
+  const openingArtLoad=(async()=>{
+    // Give the faction sheets used by the first units the first download and
+    // decode window; queue the shared battlefield art only after they finish.
+    if(!await loadGameArt(openingFactionUrls,'priority',battlefieldImages,{start:0,end:40}))return false
+    const coreImages=renderer.prepareOpeningCoreArtImages(retry)
+    return loadGameArt(priorityCoreUrls,'priority',coreImages,{start:40,end:100})
+  })()
   artPreload=openingArtLoad
   pendingBackgroundArtStart=(retry=false)=>{if(backgroundArtStarted&&!retry)return;backgroundArtStarted=true;void (async()=>{
     // Begin secondary artwork only once the player enters a match. Early ships

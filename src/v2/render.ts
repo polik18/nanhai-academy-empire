@@ -208,14 +208,23 @@ export class Renderer {
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   prepareOpeningArtImages(factions:readonly Faction[],includeAntiAir=false,retry=false){
+    return new Map<string,HTMLImageElement>([
+      ...this.prepareOpeningFactionArtImages(factions,includeAntiAir,retry),
+      ...this.prepareOpeningCoreArtImages(retry),
+    ])
+  }
+  prepareOpeningFactionArtImages(factions:readonly Faction[],includeAntiAir=false,retry=false){
     const images:Array<readonly [HTMLImageElement,string]>=[
-      // Start the faction sheets first: they supply the units visible in the
-      // opening minutes. Assigning high priority to every image is not enough
-      // when the browser queues several large requests at once.
       ...[...new Set(factions)].flatMap(faction=>[
         [this.unitAtlases[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]] as const,
         ...(includeAntiAir?[[this.aaVehicleImages[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][1]] as const]:[]),
       ]),
+    ]
+    for(const [image,url] of images){image.fetchPriority='high';this.startImage(image,url,retry)}
+    return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
+  }
+  prepareOpeningCoreArtImages(retry=false){
+    const images:Array<readonly [HTMLImageElement,string]>=[
       [this.buildingAtlases[0],new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href],
       [this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href],
       [this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href],
