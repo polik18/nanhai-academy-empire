@@ -1540,7 +1540,14 @@ export class RTSGame {
       if(!validTerrain(next,angle)||blockedByBuilding(next)){step=0;next={...start}}
       blockedRouteByBuilding=true
     }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
-    else if(route){delete route.bypassObstacleId;delete route.bypassDirection}
+    else if(route&&stat.domain==='sea'&&route.bypassObstacleId!==undefined){
+      // Keep the chosen side until the whole turning arc has cleared this
+      // obstacle. A single safe step beside a building is not enough: dropping
+      // the side there can send the next steering step back into the hull.
+      const bypassObstacle=this.buildings.find(building=>building.id===route!.bypassObstacleId)
+      const cleared=!bypassObstacle||D(start,bypassObstacle)>this.unitObstacleClearance(u,bypassObstacle,start,previousHeading)+turnRadius+routeCaptureRadius
+      if(cleared){delete route.bypassObstacleId;delete route.bypassDirection}
+    }
     const retry=this.movementRetryAt.get(u.id),retryBlocked=retry&&D(retry.goal,p)<=48&&this.tick<retry.tick
     if(!route&&!retryBlocked&&(blockedByBuilding(next)||blockedByFallout(next)||((stat.domain==='sea'||u.type==='giant-mech')&&!validTerrain(next,angle))||seaObstacleAhead)){
       const grid=stat.domain==='sea'?24:36,columns=Math.ceil(WORLD.width/grid),rows=Math.ceil(WORLD.height/grid),total=columns*rows,centerColumn=(columns-1)/2
