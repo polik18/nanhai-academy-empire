@@ -106,6 +106,7 @@ export const COMMON_DEDICATED_UNIT_ART = {
 } satisfies Record<Extract<UnitType, 'giant-mech' | 'b2' | 'carrier'>, string>
 export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v2.webp'
 export const AIRCRAFT_CARRIER_ART = COMMON_DEDICATED_UNIT_ART.carrier
+export const CHRISTMAS_WORLD_ART_URL = new URL('../assets/nanhai-christmas-world-atlas-v1.webp', import.meta.url).href
 
 /** Dedicated illustrations for the three nuclear-era research cards. */
 export const TECHNOLOGY_ART_URLS = {

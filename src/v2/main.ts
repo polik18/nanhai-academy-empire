@@ -1,7 +1,7 @@
 import { applyCheckpointDelta, checkpointTransfer, BUILDING, BUILDING_NAMES, ERAS, ERA_COST, FACTIONS, landRegionAt, MAPS, NUCLEAR_FALLOUT_RADIUS, NUCLEAR_LETHAL_RADIUS, NUCLEAR_SHOCK_DURATION, NUCLEAR_SHOCK_RADIUS, RESOURCE_NAMES, RTSGame, TECHNOLOGIES, TRAIN_TIME, UNIT, UNIT_NAMES, WORLD, loadReplay, type BattleEvent, type BuildingType, type Faction, type GameCheckpoint, type MapId, type Point, type Resource, type UnitType, type Team, type TechId, type UnitState, type TradeDeal } from './sim'
 import { giantMechFacingColumn, NUCLEAR_BLAST_DURATION_SECONDS, Renderer } from './render'
 import { GameAudio } from './audio'
-import { AIRCRAFT_CARRIER_ART, CORE_GAME_ART_URLS, EARLY_SEA_ATLAS_CELLS, IMMEDIATE_FACTION_UNIT_ART_URLS, NUCLEAR_GAME_ART_URLS, OPENING_CORE_GAME_ART_URLS, SEA_AIR_ATLAS_CELLS, TECHNOLOGY_ART_URLS } from './art-manifest'
+import { AIRCRAFT_CARRIER_ART, CHRISTMAS_WORLD_ART_URL, CORE_GAME_ART_URLS, EARLY_SEA_ATLAS_CELLS, IMMEDIATE_FACTION_UNIT_ART_URLS, NUCLEAR_GAME_ART_URLS, OPENING_CORE_GAME_ART_URLS, SEA_AIR_ATLAS_CELLS, TECHNOLOGY_ART_URLS } from './art-manifest'
 import { preloadImageUrls } from './art-loader'
 import { V2Multiplayer, type V2LobbyPlayer, type V2LobbyMode } from './network'
 import { tutorialStepComplete } from './tutorial'
@@ -157,7 +157,8 @@ async function prepareGameArt(retry=false){
   const portraitImage=portraitImages[0]
   if(portraitImage)menuImages.set(factionPortraitSheet,portraitImage)
   const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
-  const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS])]
+  const seasonalOpeningUrls=document.body.classList.contains('christmas-season')?[CHRISTMAS_WORLD_ART_URL]:[]
+  const priorityUrls=[...new Set([...openingFactionUrls,...OPENING_CORE_GAME_ART_URLS,...seasonalOpeningUrls])]
   if(!await loadGameArt(menuUrls,'menu',menuImages))return false
   if(portraitImages.some(image=>!image.complete||image.naturalWidth===0)){
     artLoading.classList.remove('hidden')
