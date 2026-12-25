@@ -177,13 +177,12 @@ async function prepareGameArt(retry=false){
     const earlySeaAirImages=renderer.prepareEarlyBackgroundUnitArtImages()
     const earlySeaAirStart=0,earlySeaAirEnd=28
     if(!await loadGameArt([...earlySeaAirImages.keys()],'background',earlySeaAirImages,{start:earlySeaAirStart,end:earlySeaAirEnd},'high'))return
-    if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:28,end:56}))return
-    if(!includeNuclear){const giantMechImages=renderer.prepareGiantMechArtImages();if(!await loadGameArt([...giantMechImages.keys()],'background',giantMechImages,{start:28,end:38},'high'))return}
     const backgroundUnitImages=renderer.prepareBackgroundUnitArtImages()
-    const unitProgressStart=includeNuclear?56:38,unitProgressEnd=75
+    const unitProgressStart=28,unitProgressEnd=58
     if(!await loadGameArt([...backgroundUnitImages.keys()],'background',backgroundUnitImages,{start:unitProgressStart,end:unitProgressEnd}))return
+    if(includeNuclear&&!await ensureNuclearArtLoaded(false,{start:58,end:86}))return
     const backgroundWorldImages=renderer.prepareBackgroundWorldArtImages()
-    const worldProgressStart=unitProgressEnd
+    const worldProgressStart=includeNuclear?86:unitProgressEnd
     if(!await loadGameArt([...new Set([...CORE_GAME_ART_URLS,...backgroundWorldImages.keys()])],'background',backgroundWorldImages,{start:worldProgressStart,end:100}))return
   })()}
   void openingArtLoad.then(ready=>{
