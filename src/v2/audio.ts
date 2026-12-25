@@ -12,9 +12,17 @@ const BATTLE_SAMPLE_URLS:Record<string,string>={
   navalCannon:new URL('../assets/audio/sfx/naval-cannon-fire.ogg',import.meta.url).href,
   navalHit:new URL('../assets/audio/sfx/naval-cannon-hit-ship.ogg',import.meta.url).href,
   heavyExplosion:new URL('../assets/audio/sfx/explosion-crunch-002.ogg',import.meta.url).href,
+  heavyExplosion1:new URL('../assets/audio/sfx/explosion-crunch-001.ogg',import.meta.url).href,
+  heavyExplosion2:new URL('../assets/audio/sfx/explosion-crunch-003.ogg',import.meta.url).href,
+  heavyExplosion3:new URL('../assets/audio/sfx/explosion-crunch-004.ogg',import.meta.url).href,
   nuclearExplosion:new URL('../assets/audio/sfx/low-frequency-explosion-000.ogg',import.meta.url).href,
+  nuclearExplosion1:new URL('../assets/audio/sfx/low-frequency-explosion-001.ogg',import.meta.url).href,
   heavyMetalImpact:new URL('../assets/audio/sfx/heavy-metal-impact-000.ogg',import.meta.url).href,
+  heavyMetalImpact1:new URL('../assets/audio/sfx/heavy-metal-impact-001.ogg',import.meta.url).href,
+  heavyMetalImpact2:new URL('../assets/audio/sfx/heavy-metal-impact-002.ogg',import.meta.url).href,
+  heavyMetalImpact3:new URL('../assets/audio/sfx/heavy-metal-impact-003.ogg',import.meta.url).href,
   vehicleEngine:new URL('../assets/audio/sfx/vehicle-engine-loop-000.ogg',import.meta.url).href,
+  navalEngine:new URL('../assets/audio/sfx/naval-engine-loop-001.ogg',import.meta.url).href,
   aircraftEngine:new URL('../assets/audio/sfx/aircraft-engine-loop-000.ogg',import.meta.url).href,
   ...Object.fromEntries([
     new URL('../assets/audio/sfx/sword-clash-01.wav',import.meta.url).href,
@@ -123,7 +131,7 @@ export class GameAudio {
     }
     for(const domain of this.movingEngineDomains){
       if(this.engineLoops.has(domain))continue
-      const buffer=this.battleSamples.get(domain==='air'?'aircraftEngine':'vehicleEngine')
+      const buffer=this.battleSamples.get(domain==='air'?'aircraftEngine':domain==='sea'?'navalEngine':'vehicleEngine')
       if(!buffer)continue
       const source=this.ctx.createBufferSource(),gain=this.ctx.createGain(),filter=domain==='sea'?this.ctx.createBiquadFilter():undefined
       source.buffer=buffer;source.loop=true;source.playbackRate.value=domain==='air'?1.16:domain==='sea'?.76:.94
@@ -278,7 +286,7 @@ export class GameAudio {
   movementFeedback(domain:EngineDomain){
     const now=performance.now(),key=`movement-${domain}`
     if(now-(this.lastMovementFeedback[key]??-Infinity)<1500)return
-    const sample=domain==='air'?'aircraftEngine':'vehicleEngine',rate=domain==='air'?1.16:domain==='sea'?0.76:0.94
+    const sample=domain==='air'?'aircraftEngine':domain==='sea'?'navalEngine':'vehicleEngine',rate=domain==='air'?1.16:domain==='sea'?0.76:0.94
     if(this.playSample(sample,rate,domain==='air'?.2:.17,1.3))this.lastMovementFeedback[key]=now
   }
   play(event: BattleEvent | BattleEvent['type']) {
@@ -288,23 +296,27 @@ export class GameAudio {
     const navalWeapon=unitType==='gunboat'||unitType==='fastboat'||unitType==='warship'||unitType==='destroyer'||unitType==='armoredship'||unitType==='carrier'
     const heavyWeapon=navalWeapon||unitType==='cannon'
     const navalImpact=eventType==='blast'&&heavyWeapon&&typeof event!=='string'&&event.targetDomain==='sea'
-    const throttleKey=eventType==='shot'&&navalWeapon?'heavy-shot':eventType==='shot'&&unitType==='cannon'?'field-cannon-shot':navalImpact?'heavy-hit':eventType
+    const throttleClass=eventType==='shot'&&navalWeapon?'heavy-shot':eventType==='shot'&&unitType==='cannon'?'field-cannon-shot':navalImpact?'heavy-hit':eventType
+    const eventX=typeof event==='string'?undefined:event.x,eventY=typeof event==='string'?undefined:event.y
+    const localCombatEvent=(eventType==='shot'||eventType==='hit'||eventType==='blast')&&Number.isFinite(eventX)&&Number.isFinite(eventY)
+    const combatRegion=localCombatEvent?`${Math.floor(eventX!/420)}:${Math.floor(eventY!/420)}`:'global'
+    const throttleKey=localCombatEvent?`${throttleClass}:${combatRegion}`:throttleClass
     const now = performance.now()
-    const minGap = throttleKey==='heavy-shot'?1450:throttleKey==='heavy-hit'?1150:throttleKey==='field-cannon-shot'?420:eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
+    const minGap = throttleClass==='heavy-shot'?1450:throttleClass==='heavy-hit'?1150:throttleClass==='field-cannon-shot'?420:eventType === 'hit' ? 180 : eventType === 'blast' ? 110 : eventType === 'work' ? 260 : eventType === 'hoof' ? 2000 : eventType === 'shot'&&unitType==='archer' ? 220 : eventType === 'shot' ? 100 : 150
     if (this.last[throttleKey]!==undefined&&now-this.last[throttleKey]<minGap)return
     this.last[throttleKey] = now
     const variation = this.soundVariation++ % 4
-    const sample=eventType==='nuclear-explosion'?'nuclearExplosion':
-      eventType==='blast'&&(unitType==='bomber'||unitType==='carrier')?'heavyExplosion':
-      eventType==='blast'&&(unitType==='cannon'||unitType==='giant-mech')?'heavyMetalImpact':
-      eventType==='shot'&&(navalWeapon||unitType==='cannon')?'navalCannon':
+    const sample=eventType==='nuclear-explosion'?`nuclearExplosion${variation%2||''}`:
       navalImpact?'navalHit':
+      eventType==='blast'&&(unitType==='cannon'||unitType==='giant-mech')?`heavyMetalImpact${variation||''}`:
+      eventType==='blast'?`heavyExplosion${variation||''}`:
+      eventType==='shot'&&(navalWeapon||unitType==='cannon')?'navalCannon':
       eventType==='hoof'?(variation%2?'horseGrass':'horseGround'):
       eventType==='shot'&&unitType==='archer'?'bowRelease':
       eventType==='hit'&&(unitType==='infantry'||unitType==='cavalry')?`swordClash${(variation%4)+1}`:null
     const fieldCannon=eventType==='shot'&&unitType==='cannon'
     const playbackRate=fieldCannon?.78+(variation%4)*.035:.94+(variation%4)*.04
-    const sampleLevel=fieldCannon?.32:sample==='nuclearExplosion'?.46:sample==='heavyExplosion'?.42:sample==='heavyMetalImpact'?.4:sample?.startsWith('horse')?.34:sample?.startsWith('naval')?.42:.52
+    const sampleLevel=fieldCannon?.32:sample?.startsWith('nuclearExplosion')?.46:sample?.startsWith('heavyExplosion')?.42:sample?.startsWith('heavyMetalImpact')?.4:sample?.startsWith('horse')?.34:sample?.startsWith('naval')?.42:.52
     if(sample&&this.playSample(sample,playbackRate,sampleLevel))return
     if(eventType==='nuclear-explosion'){this.impactNoise(1.25,.32,48);this.tone([38,42,46,52][variation],1.4,'sawtooth',.19,0,.26);this.tone([68,74,82,91][variation],1.05,'triangle',.12,.12,.42);this.tone([980,1120,1260,1440][variation],.32,'sine',.045,0,.5)}
     if(eventType==='nuclear-warning'){for(let pulse=0;pulse<3;pulse++)this.tone(pulse%2?880:660,.2,'square',.06,pulse*.27,.7)}

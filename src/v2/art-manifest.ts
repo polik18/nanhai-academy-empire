@@ -23,10 +23,11 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-aa-jianguo-v1.webp',
   'nanhai-aa-guoyu-v1.webp',
   'nanhai-aa-shiyou-v1.webp',
-  'nanhai-giant-mech-animations-v3.webp',
-  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-giant-mech-animations-v5.webp',
+  'nanhai-giant-mech-walk-v3.webp',
   'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
+  'nanhai-nuclear-blast-animations-v2.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
   'nanhai-tech-nuclear-engineering-v1.webp',
@@ -37,12 +38,15 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-ruins-v1.webp',
   'nanhai-shelter-v1.webp',
   'nanhai-church-v1.webp',
+  'nanhai-priest-v1.webp',
   'nanhai-windfarm-v1.webp',
   'nanhai-house-industrial-v1.webp',
   'nanhai-house-modern-v1.webp',
   'nanhai-house-renewable-v1.webp',
   'nanhai-christmas-surprise-v1.webp',
   'nanhai-christmas-world-atlas-v1.webp',
+  'nanhai-wall-segment-v2.webp',
+  'nanhai-gate-segment-v1.webp',
 ] as const
 
 /** Distinct residential silhouettes from the industrial era onward. */
@@ -68,7 +72,7 @@ export const UNIT_ATLAS_CELLS = {
   aircraft: 11,
   interceptor: 12,
   bomber: 13,
-} satisfies Record<Exclude<UnitType, 'aa-vehicle' | 'giant-mech' | 'b2' | 'carrier'>, number>
+} satisfies Record<Exclude<UnitType, 'priest' | 'aa-vehicle' | 'giant-mech' | 'b2' | 'carrier'>, number>
 
 /** Purpose-built overhead art keeps sea and air silhouettes readable while turning. */
 export const SEA_AIR_ATLAS_CELLS = {
@@ -100,11 +104,12 @@ export const IMMEDIATE_FACTION_UNIT_ART_URLS:Record<Faction,readonly string[]>={
 }
 
 export const COMMON_DEDICATED_UNIT_ART = {
-  'giant-mech': 'nanhai-giant-mech-animations-v3.webp',
+  priest: 'nanhai-priest-v1.webp',
+  'giant-mech': 'nanhai-giant-mech-animations-v5.webp',
   b2: 'nanhai-b2-animations-v1.webp',
   carrier: 'nanhai-aircraft-carrier-v1.webp',
-} satisfies Record<Extract<UnitType, 'giant-mech' | 'b2' | 'carrier'>, string>
-export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v2.webp'
+} satisfies Record<Extract<UnitType, 'priest' | 'giant-mech' | 'b2' | 'carrier'>, string>
+export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v3.webp'
 export const AIRCRAFT_CARRIER_ART = COMMON_DEDICATED_UNIT_ART.carrier
 export const CHRISTMAS_WORLD_ART_URL = new URL('../assets/nanhai-christmas-world-atlas-v1.webp', import.meta.url).href
 
@@ -141,11 +146,15 @@ export const DEDICATED_BUILDING_ART = {
   'mech-yard': 'nanhai-mech-yard-v1.webp',
 } satisfies Record<Extract<BuildingType, 'mine' | 'quarry' | 'church' | 'shelter' | 'windfarm' | 'nuclear-plant' | 'mech-yard'>, string>
 
-/** Walls and gates are rendered as connected Canvas geometry rather than sprites. */
-export const PROCEDURAL_BUILDING_ART = {
-  wall: 'connected-wall-segment',
-  gate: 'openable-wall-segment',
+/** Wall and gate sprites are raster artwork rotated to match connected fortification lines. */
+export const FORTIFICATION_BUILDING_ART = {
+  wall: 'nanhai-wall-segment-v2.webp',
+  gate: 'nanhai-gate-segment-v1.webp',
 } satisfies Record<Extract<BuildingType, 'wall' | 'gate'>, string>
+export const FORTIFICATION_BUILDING_ART_URLS={
+  wall:new URL('../assets/nanhai-wall-segment-v2.webp',import.meta.url).href,
+  gate:new URL('../assets/nanhai-gate-segment-v1.webp',import.meta.url).href,
+} satisfies Record<Extract<BuildingType,'wall'|'gate'>,string>
 
 /** Build-time resolved URLs for eager preloading (Vite must see literal asset paths). */
 export const ACTIVE_GAME_ART_URLS = [
@@ -170,10 +179,11 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-aa-jianguo-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-guoyu-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-aa-shiyou-v1.webp', import.meta.url).href,
-  new URL('../assets/nanhai-giant-mech-animations-v3.webp', import.meta.url).href,
-  new URL('../assets/nanhai-giant-mech-walk-v2.webp', import.meta.url).href,
+  new URL('../assets/nanhai-giant-mech-animations-v5.webp', import.meta.url).href,
+  new URL('../assets/nanhai-giant-mech-walk-v3.webp', import.meta.url).href,
   new URL('../assets/nanhai-aircraft-carrier-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-b2-animations-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-nuclear-blast-animations-v2.webp', import.meta.url).href,
   new URL('../assets/nanhai-mech-yard-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-nuclear-plant-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-tech-nuclear-engineering-v1.webp', import.meta.url).href,
@@ -189,6 +199,8 @@ export const ACTIVE_GAME_ART_URLS = [
   new URL('../assets/nanhai-house-modern-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-house-renewable-v1.webp', import.meta.url).href,
   new URL('../assets/nanhai-christmas-world-atlas-v1.webp', import.meta.url).href,
+  new URL('../assets/nanhai-wall-segment-v2.webp', import.meta.url).href,
+  new URL('../assets/nanhai-gate-segment-v1.webp', import.meta.url).href,
 ] as const
 
 /** Artwork requested by the renderer on first use, rather than at battlefield startup. */
@@ -197,10 +209,11 @@ const DEFERRED_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-modern-v1.webp',
   'nanhai-building-atlas-renewable-v1.webp',
   'nanhai-building-atlas-nuclear-v1.webp',
-  'nanhai-giant-mech-animations-v3.webp',
-  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-giant-mech-animations-v5.webp',
+  'nanhai-giant-mech-walk-v3.webp',
   'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
+  'nanhai-nuclear-blast-animations-v2.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
   'nanhai-tech-nuclear-engineering-v1.webp',
@@ -220,10 +233,11 @@ const DEFERRED_GAME_ART_FILES=new Set([
 ])
 const NUCLEAR_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-nuclear-v1.webp',
-  'nanhai-giant-mech-animations-v3.webp',
-  'nanhai-giant-mech-walk-v2.webp',
+  'nanhai-giant-mech-animations-v5.webp',
+  'nanhai-giant-mech-walk-v3.webp',
   'nanhai-aircraft-carrier-v1.webp',
   'nanhai-b2-animations-v1.webp',
+  'nanhai-nuclear-blast-animations-v2.webp',
   'nanhai-mech-yard-v1.webp',
   'nanhai-nuclear-plant-v1.webp',
   'nanhai-tech-nuclear-engineering-v1.webp',

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "ACTIVE_GAME_ART_ASSETS",
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "assets": [
     {
       "file": "nanhai-building-atlas-v3.webp",
@@ -325,6 +325,14 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
+      "file": "nanhai-giant-mech-animations-v5.webp",
+      "sha256": "a4a18f467d284f177142fbb24cf28d84a0e2f1a17e951a6de5e4598f381c36dc",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Four 2x2 transparent pose sheets generated with built-in OpenAI image generation and assembled into a 2508x2508 4x4 atlas with 627px cells. Rows are idle, punch attack, hit reaction and defeated; columns follow renderer order south, east, north and west. Encoded as WebP quality 76, alpha quality 100. Runtime edge cleanup is active without legacy muzzle-flash preservation; game-scale rendering and animation review remain pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
       "file": "nanhai-aircraft-carrier-v1.webp",
       "sha256": "e5a40054dc4e5ad131221c376a6c319e679e624e8acbe36f4ae7671dc6c65e08",
       "sourceStatus": "documented-original-generation",
@@ -338,6 +346,54 @@
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Generated with built-in OpenAI image generation from project-owned reference art. Dimensions preserved and encoded as WebP quality 92 to reduce transfer size; runtime art review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-giant-mech-walk-v3.webp",
+      "sha256": "8aee3e5bcde7ef15891e22e1aa6bac78fcc02f2531286bd2becbb1c42f76d508",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated with built-in OpenAI image generation from project-owned mech art. Preserves the transparent 1254x1254 4x4 directional gait atlas. Encoded as WebP quality 84, alpha quality 100; runtime visual and loop review remains pending.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-wall-segment-v2.webp",
+      "sha256": "a8cd7954d860f959feb1d5d988b7063a98b5415612ea240ccaae323f902da4be",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original single-segment Chinese stone wall generated with built-in OpenAI image generation; cropped to 1160x620 transparent sprite bounds, encoded as alpha WebP quality 88 / alpha quality 90. Clean composition and in-game joins remain to be reviewed after integration.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-gate-segment-v1.webp",
+      "sha256": "a7ef9c35381595e17ee914b4c4c610986886c62aaa5b8522ea33a79116c46c78",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Generated for this project with built-in OpenAI image generation; transparent WebP with outer-edge alpha cleanup. Renderer alignment and in-game visual review remain outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-nuclear-blast-animations-v1.png",
+      "sha256": "893a4cf9e5b952ce0ec49caecbadca6adddc6f2c2a26c7a916a9bc501d53fed2",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent 4x4 nuclear blast animation atlas generated with built-in OpenAI image generation; no external image input. Loaded as nuclear-era art and drawn frame-by-frame over the existing Canvas shockwave, fireball and smoke effects. Game-scale appearance remains pending unified visual review.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-priest-v1.webp",
+      "sha256": "6b794caa3be01714f63e070854c2758a63e8288497adf35ee7d6f0d2c03272fc",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent full-body priest unit art generated for this project with built-in OpenAI image generation; encoded from source PNG to WebP at quality 91 / alpha quality 100. Rendered in-game appearance review remains outstanding.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-nuclear-blast-animations-v2.webp",
+      "sha256": "46cf2b0ccd11cf80d8ea2bd8dd55356c580f334f6bc6b9bc6c214cd8bc3036f4",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent 2x2 nuclear-blast keyframe atlas generated with built-in OpenAI image generation using the project-owned v1 atlas as reference. Converted at WebP quality 90 / alpha quality 100. Source PNG SHA-256 a886b2dc9c4cdca1eac6ae103b83a534745fadfc7849c4f99ecad578d24f9ad9. Source frame cells are about 627px, twice the prior frame width. Composite review on the game background shows clean transparency; in-game playback review remains outstanding.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ],
