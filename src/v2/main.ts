@@ -116,8 +116,8 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
     // and first-frame art must not compete equally with optional background art.
     image.fetchPriority=requestPriority
     return image
-  },(completed,total,url)=>{
-    if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start)),detail=`已解碼：${assetLabel(url)} · ${completed}/${total} · ${Math.floor(percent)}%`;artProgress.value=percent;artProgressLabel.value=detail;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${detail}`;bootStatus!.textContent='首局會使用的圖像優先載入；其他素材會在背景繼續準備。'}if(stage!=='deferred')artStatus.textContent=detail}
+  },(completed,total,url,loaded)=>{
+    if(stage!=='deferred'){const local=total?completed/total:0,percent=Math.min(99,progressRange.start+local*(progressRange.end-progressRange.start)),detail=`${loaded?'已解碼':'素材載入失敗'}：${assetLabel(url)} · ${completed}/${total} · ${Math.floor(percent)}%`;artProgress.value=percent;artProgressLabel.value=detail;if(stage!=='background'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=percent;bootProgressLabel!.value=`${progressTitle} · ${detail}`;bootStatus!.textContent='首局會使用的圖像優先載入；其他素材會在背景繼續準備。'}if(stage!=='deferred')artStatus.textContent=detail}
   })
   const stageFailures=results.filter(result=>!result.loaded).map(result=>result.url)
   failedArtUrls=[...new Set([...stageFailures,...lazyArtFailures])]
