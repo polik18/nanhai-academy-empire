@@ -273,7 +273,7 @@ export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | Buil
 }
 export type PatrolOrder = { origin: Point; destination: Point; towardDestination: boolean }
 export type CombatBehavior = 'attack' | 'defense' | 'patrol'
-export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; heading?: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; healer?: boolean; aiResourceTarget?: Resource; healingTargetId?: number; aiRecoveryBuildingId?: number; behavior?: CombatBehavior; demolishTarget?: boolean; aiArmyTransport?: boolean; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point; nuclearBombLoaded?: boolean; nuclearReloadRemaining?: number; nuclearReloadTotal?: number; nuclearCountdown?: number; nuclearTargetTeam?: Team; nuclearAim?: Point; nuclearDefenseGroupCommitted?: boolean }
+export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; heading?: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; healer?: boolean; aiResourceTarget?: Resource; healingTargetId?: number; aiRecoveryBuildingId?: number; behavior?: CombatBehavior; demolishTarget?: boolean; aiArmyTransport?: boolean; aiTransportDestinationRegion?: number; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point; nuclearBombLoaded?: boolean; nuclearReloadRemaining?: number; nuclearReloadTotal?: number; nuclearCountdown?: number; nuclearTargetTeam?: Team; nuclearAim?: Point; nuclearDefenseGroupCommitted?: boolean }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number; nuclearBombLoaded?: boolean }>; rallyPoint?: Point }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; starterFor?: Team; ruinId?: number; ruinBuildingType?: BuildingType }
 export type NuclearShockZone = Point & { radius: number; remaining: number; duration: number }
@@ -740,6 +740,7 @@ export class RTSGame {
     if (state.units.some(unit => !unit || !Number.isInteger(unit.id) || unit.id < 1 || !owns(UNIT, unit.type) || !Number.isInteger(unit.team) || unit.team < 0 || unit.team >= state.factions.length || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.hp) || !Number.isFinite(unit.maxHp) || unit.maxHp <= 0 || unit.hp > unit.maxHp || (unit.heading !== undefined && (!Number.isFinite(unit.heading) || Math.abs(unit.heading) > Math.PI * 1000)) || (unit.aiResourceTarget !== undefined && !owns(RESOURCE_NAMES, unit.aiResourceTarget)) || (unit.aiRecoveryBuildingId !== undefined && !Number.isInteger(unit.aiRecoveryBuildingId)) || !Number.isFinite(unit.carrying) || unit.carrying < 0 || (unit.embarkedOn !== null && !Number.isInteger(unit.embarkedOn)) || (unit.boardTargetId !== null && !Number.isInteger(unit.boardTargetId)) || (unit.buildingId !== undefined && !Number.isInteger(unit.buildingId)))) return false
     if (state.buildings.some(building => !building || !Number.isInteger(building.id) || building.id < 1 || !owns(BUILDING, building.type) || !Number.isInteger(building.team) || building.team < 0 || building.team >= state.factions.length || !Number.isFinite(building.x) || !Number.isFinite(building.y) || !Number.isFinite(building.hp) || !Number.isFinite(building.maxHp) || building.maxHp <= 0 || building.hp > building.maxHp || !Number.isFinite(building.progress) || building.progress < 0 || building.progress > 1 || !Array.isArray(building.queue) || building.queue.some(item => !item || !owns(UNIT, item.type) || !Number.isFinite(item.remaining) || item.remaining < 0 || (item.nuclearBombLoaded !== undefined && typeof item.nuclearBombLoaded !== 'boolean')))) return false
     if (state.units.some(unit => (unit.nuclearBombLoaded !== undefined && typeof unit.nuclearBombLoaded !== 'boolean') || (unit.nuclearDefenseGroupCommitted!==undefined&&(typeof unit.nuclearDefenseGroupCommitted!=='boolean'||unit.type!=='b2')) || ((unit.nuclearReloadRemaining !== undefined || unit.nuclearReloadTotal !== undefined) && (!Number.isFinite(unit.nuclearReloadRemaining) || !Number.isFinite(unit.nuclearReloadTotal) || unit.nuclearReloadTotal! <= 0 || unit.nuclearReloadRemaining! < 0 || unit.nuclearReloadRemaining! > unit.nuclearReloadTotal! || unit.type !== 'b2' || unit.nuclearBombLoaded === true)) || (unit.nuclearCountdown !== undefined && (!Number.isFinite(unit.nuclearCountdown) || unit.nuclearCountdown < 0 || unit.nuclearCountdown > 10)) || (unit.nuclearTargetTeam!==undefined&&(!Number.isInteger(unit.nuclearTargetTeam)||unit.nuclearTargetTeam<0||unit.nuclearTargetTeam>=state.factions.length)) || (unit.nuclearAim!==undefined&&(!unit.nuclearAim||!Number.isFinite(unit.nuclearAim.x)||!Number.isFinite(unit.nuclearAim.y))))) return false
+    if (state.units.some(unit=>unit.aiTransportDestinationRegion!==undefined&&(!Number.isInteger(unit.aiTransportDestinationRegion)||unit.aiTransportDestinationRegion<0||unit.aiTransportDestinationRegion>=MAPS.isles.islands.length||state.mapId!=='isles'||unit.type!=='transport'))) return false
     if (state.nodes.some(node => !node || !Number.isInteger(node.id) || node.id < 1 || !['food','wood','stone','metal','fuel'].includes(node.type) || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.amount) || node.amount < 0 || !Number.isFinite(node.maxAmount) || node.maxAmount <= 0 || node.maxAmount < node.amount || (node.regrowthRate !== undefined && (!Number.isFinite(node.regrowthRate) || node.regrowthRate < 0)))) return false
     if (state.effects.some(effect => !effect || !['hit','blast','dust','splash','build','damage','heal'].includes(effect.type) || !Number.isFinite(effect.x) || !Number.isFinite(effect.y) || !Number.isFinite(effect.time) || !Number.isFinite(effect.maxTime) || effect.maxTime <= 0 || !Number.isFinite(effect.size) || effect.size < 0 || typeof effect.color !== 'string' || (effect.label !== undefined && typeof effect.label !== 'string'))) return false
     if (state.projectiles.some(projectile => !projectile || !Number.isInteger(projectile.targetId) || projectile.targetId < 1 || !Number.isInteger(projectile.fromTeam) || projectile.fromTeam < 0 || projectile.fromTeam >= state.factions.length || !Number.isFinite(projectile.x) || !Number.isFinite(projectile.y) || !Number.isFinite(projectile.damage) || !Number.isFinite(projectile.speed) || projectile.speed <= 0 || !(projectile.type === 'tower' || owns(UNIT, projectile.type)) || typeof projectile.color !== 'string' || (projectile.height !== undefined && (!Number.isFinite(projectile.height) || projectile.height < 0 || projectile.height > 10000)))) return false
@@ -2845,6 +2846,7 @@ export class RTSGame {
     const ship=this.units.find(u=>u.team===team&&u.type==='transport'&&u.embarkedOn===null&&!u.aiArmyTransport)
     if(!ship)return
     const cargo=this.units.filter(u=>u.embarkedOn===ship.id)
+    if(!cargo.length&&ship.aiTransportDestinationRegion!==undefined)delete ship.aiTransportDestinationRegion
     const pendingBoarders=this.units.filter(u=>u.boardTargetId===ship.id&&u.embarkedOn===null).length
     const availableSeats=Math.max(0,TRANSPORT_CAPACITY-cargo.length-pendingBoarders)
     const groups=new Map<number,UnitState[]>()
@@ -2888,12 +2890,27 @@ export class RTSGame {
     }
     if(cargo.length){
       const home=this.buildings.find(building=>building.team===team&&building.type==='hq')
+      if(ship.target)return
+      if(ship.aiTransportDestinationRegion!==undefined){
+        const island=MAPS.isles.islands[ship.aiTransportDestinationRegion],landing=coastalPoint(this.mapId,island,'land',50),approach=coastalPoint(this.mapId,landing,'sea',navalApproachMargin('transport'))
+        if(D(ship,landing)>220){ship.target=approach;return}
+        if(this.unloadTransport(ship.id,landing.x,landing.y,team)){
+          delete ship.aiTransportDestinationRegion
+          const destinationRegion=landRegionAt(this.mapId,landing.x,landing.y)
+          if(destinationRegion>=0&&!this.buildings.some(building=>building.team===team&&building.type==='outpost'&&landRegionAt(this.mapId,building.x,building.y)===destinationRegion)){
+            const site=this.landSite({x:island.x+70,y:island.y+30},BUILDING.outpost.radius+18)
+            this.aiBuildBuilding(team,'outpost',site)
+          }
+        }
+        return
+      }
       const originRegion=nearby?.region??MAPS.isles.islands.map((island,index)=>({index,distance:D(ship,island)})).sort((a,b)=>a.distance-b.distance)[0]?.index??(home?landRegionAt(this.mapId,home.x,home.y):-1)
       const pending=this.units.filter(unit=>unit.boardTargetId===ship.id&&unit.embarkedOn===null)
       const destination=chooseDestination([...cargo,...pending,...(nearby?.intended??[])],originRegion)
       const returnCargoToHome=()=>{
         if(!home)return
         const island=MAPS[this.mapId].islands[landRegionAt(this.mapId,home.x,home.y)]
+        ship.aiTransportDestinationRegion=landRegionAt(this.mapId,home.x,home.y)
         const dx=island?(ship.x-island.x)/island.rx:0,dy=island?(ship.y-island.y)/island.ry:0,length=Math.hypot(dx,dy)||1
         const approach=island?{x:island.x+dx/length*island.rx*1.2,y:island.y+dy/length*island.ry*1.2}:home
         const landing=coastalPoint(this.mapId,approach,'land',50)
@@ -2911,14 +2928,14 @@ export class RTSGame {
           for(const worker of passengers){worker.boardTargetId=ship.id;worker.harvestId=null;worker.target=null;worker.targetId=null}
           const tripSize=Math.min(TRANSPORT_CAPACITY,cargo.length+pendingBoarders+nearby.intended.length)
           if(cargo.length>=tripSize&&pendingBoarders===0&&passengers.length===0){
-            const target=coastalPoint(this.mapId,destination,'sea',navalApproachMargin('transport')),sourceIsland=MAPS.isles.islands[nearby.region],targetIsland=MAPS.isles.islands[landRegionAt(this.mapId,destination.x,destination.y)];ship.target=sourceIsland&&targetIsland&&Math.abs(sourceIsland.y-targetIsland.y)>500?{x:WORLD.width/2,y:WORLD.height/2}:target
+            const targetRegion=landRegionAt(this.mapId,destination.x,destination.y),target=coastalPoint(this.mapId,destination,'sea',navalApproachMargin('transport')),sourceIsland=MAPS.isles.islands[nearby.region],targetIsland=MAPS.isles.islands[targetRegion];ship.aiTransportDestinationRegion=targetRegion;ship.target=sourceIsland&&targetIsland&&Math.abs(sourceIsland.y-targetIsland.y)>500?{x:WORLD.width/2,y:WORLD.height/2}:target
           }
           if(cargo.length>=tripSize&&pendingBoarders===0&&passengers.length===0&&!ship.target)returnCargoToHome()
           return
         }
       }
       const landing=coastalPoint(this.mapId,destination,'land',50)
-      if(D(ship,landing)>220){ship.target=coastalPoint(this.mapId,destination,'sea',navalApproachMargin('transport'));return}
+      if(D(ship,landing)>220){ship.aiTransportDestinationRegion=landRegionAt(this.mapId,destination.x,destination.y);ship.target=coastalPoint(this.mapId,destination,'sea',navalApproachMargin('transport'));return}
       if(this.unloadTransport(ship.id,landing.x,landing.y,team)){
         const destinationRegion=landRegionAt(this.mapId,landing.x,landing.y)
         if(destinationRegion>=0&&!this.buildings.some(b=>b.team===team&&b.type==='outpost'&&landRegionAt(this.mapId,b.x,b.y)===destinationRegion)){
