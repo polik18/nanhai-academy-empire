@@ -2666,7 +2666,7 @@ export class RTSGame {
       if(objective){enemyFleetAssignments.set(ship.id,objective);enemyFleetAssignedCounts.set(objective.id,(enemyFleetAssignedCounts.get(objective.id)??0)+1)}
     }
     const navalRally=this.aiSeaRallyPoint(team)
-    const navalObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['dock','airfield','nuclear-plant','mech-yard','tower','hq'].includes(building.type)).sort((a,b)=>{
+    const navalObjective=this.buildings.filter(building=>building.hp>0&&!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['dock','airfield','nuclear-plant','mech-yard','tower','hq'].includes(building.type)).sort((a,b)=>{
       const priority=(type:BuildingType)=>type==='dock'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='tower'?4:5
       return priority(a.type)-priority(b.type)||D(navalRally,a)-D(navalRally,b)||a.id-b.id
     })[0]
@@ -2696,7 +2696,7 @@ export class RTSGame {
       const threat=[...baseThreats].sort((a,b)=>(threatAssignments.get(a.id)??0)-(threatAssignments.get(b.id)??0)||D(defender,a)-D(defender,b)||(threatSiteDistance.get(a.id)??Infinity)-(threatSiteDistance.get(b.id)??Infinity)||a.id-b.id)[0]
       if(threat){defenseTargets.set(defender.id,threat);threatAssignments.set(threat.id,(threatAssignments.get(threat.id)??0)+1)}
     }
-    const armyObjective=this.buildings.filter(building=>!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['tower','airfield','nuclear-plant','mech-yard','barracks','range','stable','forge','dock'].includes(building.type)).sort((a,b)=>{
+    const armyObjective=this.buildings.filter(building=>building.hp>0&&!this.isAlly(building.team,team)&&this.isVisible(team,building)&&['tower','airfield','nuclear-plant','mech-yard','barracks','range','stable','forge','dock'].includes(building.type)).sort((a,b)=>{
       const priority=(type:BuildingType)=>type==='tower'?0:type==='airfield'?1:type==='nuclear-plant'?2:type==='mech-yard'?3:type==='barracks'?4:type==='range'?5:type==='stable'?6:type==='forge'?7:8
       return priority(a.type)-priority(b.type)||D(assaultFocus,a)-D(assaultFocus,b)||a.id-b.id
     })[0]
