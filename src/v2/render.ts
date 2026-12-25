@@ -293,19 +293,19 @@ export class Renderer {
         const redArtifact=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
         // The generated atlas contains opaque yellow pixels in the outer halo,
         // not only the translucent red pixels handled by the old threshold.
-        const warmFringe=red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16
+        const warmFringe=(red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16)||(red>145&&green>115&&blue<130&&green>blue*1.55&&red>=green*.9)
         if(alpha>=220&&!redArtifact&&!warmFringe)bodyMask[y*canvas.width+x]=1
       }
       for(let y=0;y<canvas.height;y++){
         for(let x=0;x<canvas.width;x++){
           const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
           const saturatedRed=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
-          const warmFringe=alpha>0&&red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16
+          const warmFringe=alpha>0&&((red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16)||(red>145&&green>115&&blue<130&&green>blue*1.55&&red>=green*.9))
           const attackRow=Math.floor(y/(canvas.height/4))===1
           const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
           const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
           let armorNeighbors=0
-          if(warmFringe&&!keepFlashCore)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          if(warmFringe&&!keepFlashCore)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
             if(!dx&&!dy)continue
             const bx=x+dx,by=y+dy
             if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx])armorNeighbors++
@@ -313,7 +313,7 @@ export class Renderer {
           // A single touching armor pixel is also how the generated outer
           // yellow halo meets the silhouette. Preserve warm detail only when
           // it is embedded among several solid armor pixels.
-          const attachedToArmor=armorNeighbors>=3
+          const attachedToArmor=armorNeighbors>=5
           if((saturatedRed||warmFringe&&!attachedToArmor||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
         }
       }
