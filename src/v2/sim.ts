@@ -2636,9 +2636,13 @@ export class RTSGame {
         return{type,count,score:counterValue-count*.7,target:Math.min(5,Math.max(1,Math.ceil(counterValue*responseRatio)))}
       }).filter((choice):choice is {type:UnitType;count:number;score:number;target:number}=>choice!==null).sort((a,b)=>b.score-a.score||counterTypes.indexOf(a.type)-counterTypes.indexOf(b.type))
       const immediateCavalryThreat=this.aiDifficulty==='hard'&&visibleHostiles.some(enemy=>enemy.type==='cavalry'&&D(hq,enemy)<520)
-      const response=immediateCavalryThreat?choices.find(choice=>choice.type==='infantry')??choices[0]:choices[0]
-      const responseTarget=immediateCavalryThreat&&response?Math.min(5,Math.max(response.target,response.count+1)):response?.target??0
-      if(response&&(immediateCavalryThreat||response.score>.6)&&response.count<responseTarget&&(immediateCavalryThreat?this.canAfford(team,UNIT[response.type].cost):canSpendWithoutBlockingEra(UNIT[response.type].cost)))this.train(response.type,team)
+      const responseChoices=immediateCavalryThreat?[...choices].sort((a,b)=>Number(b.type==='infantry')-Number(a.type==='infantry')||b.score-a.score):choices
+      const response=responseChoices.find(choice=>{
+        const target=immediateCavalryThreat?Math.min(5,Math.max(choice.target,choice.count+1)):choice.target
+        const affordable=immediateCavalryThreat?this.canAfford(team,UNIT[choice.type].cost):canSpendWithoutBlockingEra(UNIT[choice.type].cost)
+        return (immediateCavalryThreat||choice.score>.6)&&choice.count<target&&affordable
+      })
+      if(response)this.train(response.type,team)
     }
     if(this.era[team]>=1&&!this.buildings.some(b=>b.team===team&&b.type==='dock'))this.aiMaintainBuilding(team,'dock',{x:hq.x+direction*55,y:hq.y})
     const transportCount=ai.filter(u=>u.type==='transport').length+this.buildings.filter(b=>b.team===team).reduce((count,b)=>count+b.queue.filter(q=>q.type==='transport').length,0)
