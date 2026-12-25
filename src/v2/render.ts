@@ -76,8 +76,8 @@ export class Renderer {
   private b2Deaths=new Map<number,{unit:UnitState;started:number}>()
   private lastUnits=new Map<number,UnitState>()
   private corpses=new Map<number,{unit:UnitState;started:number}>()
-  private lastBuildings=new Map<number,{building:BuildingState;era:number;visible:boolean}>()
-  private buildingDeaths=new Map<number,{building:BuildingState;era:number;visible:boolean;started:number}>()
+  private lastBuildings=new Map<number,{building:BuildingState;era:number;visible:boolean;vertical:boolean}>()
+  private buildingDeaths=new Map<number,{building:BuildingState;era:number;visible:boolean;vertical:boolean;started:number}>()
   private nuclearBlastStarts=new Map<string,number>()
   private healthSweepTime=0
   private unitsById=new Map<number,UnitState>()
@@ -826,14 +826,35 @@ export class Renderer {
   }
   private trackBuildingDeaths(game:RTSGame,time:number,team:Team){
     const alive=new Set<number>()
-    for(const building of game.buildings){alive.add(building.id);this.lastBuildings.set(building.id,{building:structuredClone(building),era:game.era[building.team],visible:game.isAlly(building.team,team)||game.isVisible(team,building)})}
+    for(const building of game.buildings){
+      alive.add(building.id)
+      const neighbors=building.type==='wall'||building.type==='gate'?game.buildings.filter(other=>other.id!==building.id&&other.team===building.team&&(other.type==='wall'||other.type==='gate')&&Math.hypot(other.x-building.x,other.y-building.y)<90):[]
+      const horizontal=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.x-building.x)-Math.abs(other.y-building.y)),0),vertical=neighbors.reduce((sum,other)=>sum+Math.max(0,Math.abs(other.y-building.y)-Math.abs(other.x-building.x)),0)
+      this.lastBuildings.set(building.id,{building:structuredClone(building),era:game.era[building.team],visible:game.isAlly(building.team,team)||game.isVisible(team,building),vertical:vertical>horizontal})
+    }
     for(const [id,record] of this.lastBuildings){if(alive.has(id))continue;if(record.visible)this.buildingDeaths.set(id,{...record,started:time});this.lastBuildings.delete(id)}
     for(const [id,death] of this.buildingDeaths)if(time-death.started>2.5)this.buildingDeaths.delete(id)
   }
   private drawBuildingDeaths(time:number){
     const c=this.ctx
-    for(const {building,era,started} of this.buildingDeaths.values()){
+    for(const {building,era,started,vertical} of this.buildingDeaths.values()){
       const age=time-started,collapse=clamp(age/.9,0,1),fade=clamp(1-age/2.5,0,1),radius=BUILDING[building.type].radius,width=radius*(building.type==='house'?2.2:1.8),height=radius*1.2
+      if(building.type==='wall'||building.type==='gate'){
+        const wall=building.type==='wall',span=radius*(wall?3.8:3.4),blocks=wall?8:12
+        c.save();c.globalAlpha=.58*fade;c.fillStyle='#17232588';c.beginPath();c.ellipse(building.x,building.y+radius*.52,span*.48+collapse*radius*.32,radius*.42,0,0,Math.PI*2);c.fill()
+        c.translate(building.x,building.y);if(vertical)c.rotate(Math.PI/2)
+        for(let piece=0;piece<blocks;piece++){
+          const lane=piece%Math.ceil(blocks/2),side=piece%2?1:-1,originX=(lane/(Math.ceil(blocks/2)-1)-.5)*span*.84
+          const drift=side*(radius*(.12+age*(wall ? .72 : .56)))+Math.sin(age*5+building.id+piece)*radius*.055,fall=age*age*radius*.44
+          const size=radius*(wall ? .34 : .27),px=originX+Math.sin(age*3+piece*1.7+building.id)*age*radius*.18,py=drift+fall
+          c.save();c.globalAlpha=(.84-fade*.08)*fade;c.translate(px,py);c.rotate((piece%2?1:-1)*(age*1.8+piece*.31));c.fillStyle=piece%3===0?'#a39882':piece%3===1?'#766f61':'#5c5b53';c.strokeStyle='#343633';c.lineWidth=Math.max(1,radius*.045);c.fillRect(-size*.62,-size*.42,size*1.24,size*.84);c.strokeRect(-size*.62,-size*.42,size*1.24,size*.84);c.restore()
+        }
+        for(let puff=0;puff<4;puff++){
+          const rise=age*radius*(.72+puff*.12),spread=(puff-1.5)*radius*.27+Math.sin(age*2.4+puff+building.id)*radius*.09
+          c.globalAlpha=.24*fade*(1-age/2.5);c.fillStyle=puff%2?'#b6aa94':'#817b6f';c.beginPath();c.arc(spread,-rise,radius*(.13+age*.13),0,Math.PI*2);c.fill()
+        }
+        c.restore();continue
+      }
       c.save();c.globalAlpha=.84*fade;c.fillStyle='#17232588';c.beginPath();c.ellipse(building.x,building.y+radius*.48,width*.58+collapse*radius*.35,radius*.37,0,0,Math.PI*2);c.fill()
       const body=era===0?'#78684f':era===1?'#73716a':era===2?'#82908a':era===3?'#63868a':'#536c76',roof=era<2?'#485453':era===2?'#58727a':'#39777c'
       c.save();c.translate(building.x,building.y+collapse*radius*.52);c.rotate(((building.id%5)-2)*.055*collapse);c.scale(1,Math.max(.08,1-collapse*.88));c.fillStyle=body;c.strokeStyle='#27302e';c.lineWidth=Math.max(1,radius*.07);c.fillRect(-width*.46,-height*.35,width*.92,height*.72);c.strokeRect(-width*.46,-height*.35,width*.92,height*.72)
