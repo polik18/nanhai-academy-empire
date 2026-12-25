@@ -1630,18 +1630,21 @@ export class RTSGame {
         }
       }else if(stat.domain==='land')next.y=Math.min(next.y,coastlineAt(this.mapId,next.x)-37)
     }
-    if(steered&&blockedByBuilding(next)){
+    if(steered&&blockedByBuilding(next,start,reversing?reverseHeading:angle)){
+      if(reversing){next=reverseEscape()??start}
+      else{
       let best:Point|null=null,bestScore=Infinity
       const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
       for(const candidateAngle of candidates){
         const candidate={x:u.x+Math.cos(candidateAngle)*step,y:u.y+Math.sin(candidateAngle)*step}
-        if(!validTerrain(candidate,candidateAngle)||blockedByBuilding(candidate))continue
+        if(!validTerrain(candidate,candidateAngle)||blockedByBuilding(candidate,start,candidateAngle))continue
         const angleCost=Math.abs(Math.atan2(Math.sin(candidateAngle-angle),Math.cos(candidateAngle-angle)))
         const score=angleCost+this.crowding(candidate,u)*1.3
         if(score<bestScore){best=candidate;bestScore=score}
       }
       if(best)next=best
       else next=reverseEscape()??start
+      }
     }else if(!steered&&(blockedByBuilding(next)||this.crowding(next,u)>0.2)){
       let best:Point|null=null,bestScore=Infinity
       const side=u.id%2?1:-1
