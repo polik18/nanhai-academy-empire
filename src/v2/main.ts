@@ -201,6 +201,10 @@ async function prepareGameArt(retry=false){
     for(const url of openingFactionUrls)loadedImmediateFactionArtUrls.add(url)
     artLoaded=true
     artProgress.value=100;artProgressLabel.value='戰備就緒'
+    // Warm up the early sea/air sheets while the player is still choosing a
+    // match, so the first transport, boat, or aircraft is less likely to use
+    // the renderer's simplified fallback. Keep later units and era art deferred.
+    renderer.prepareEarlyBackgroundUnitArtImages(false)
     if(!lazyArtFailures.size)artLoading.classList.add('hidden')
   })
   renderer.loadDeferredArt(retry,false)
