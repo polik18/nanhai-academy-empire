@@ -762,7 +762,7 @@ export class Renderer {
     this.seaAirLiverySprites.set(key,canvas)
     return canvas
   }
-  private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0){
+  private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0):boolean{
     if(u.type==='priest'){
       const image=this.priestImage,url=new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.priest}`,import.meta.url).href
       this.startLazyArt(image,url,'high')
