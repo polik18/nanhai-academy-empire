@@ -247,6 +247,7 @@ const LAZY_UNIT_ART_FILES=new Set([
 const OPENING_CORE_GAME_ART_FILES=new Set([
   'nanhai-building-atlas-v3.webp',
   'nanhai-resource-atlas-v1.webp',
+  'nanhai-landscape-atlas-v1.webp',
   'nanhai-terrain-texture-v1.webp',
 ])
 export const OPENING_CORE_GAME_ART_URLS=ACTIVE_GAME_ART_URLS.filter(url=>OPENING_CORE_GAME_ART_FILES.has(url.split('/').pop()??''))

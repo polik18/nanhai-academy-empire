@@ -212,12 +212,16 @@ export class Renderer {
       [this.buildingAtlases[0],new URL('../assets/nanhai-building-atlas-v3.webp',import.meta.url).href],
       [this.terrainAtlas,new URL('../assets/nanhai-terrain-texture-v1.webp',import.meta.url).href],
       [this.resourceAtlas,new URL('../assets/nanhai-resource-atlas-v1.webp',import.meta.url).href],
+      [this.landscapeAtlas,new URL('../assets/nanhai-landscape-atlas-v1.webp',import.meta.url).href],
       ...[...new Set(factions)].flatMap(faction=>[
         [this.unitAtlases[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][0]] as const,
         ...(includeAntiAir?[[this.aaVehicleImages[faction],IMMEDIATE_FACTION_UNIT_ART_URLS[faction][1]] as const]:[]),
       ]),
     ]
-    for(const [image,url] of images){image.fetchPriority='high';this.startImage(image,url)}
+    for(const [image,url] of images){
+      if(image===this.landscapeAtlas)this.startLazyArt(image,url,'high')
+      else{image.fetchPriority='high';this.startImage(image,url)}
+    }
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
   private seamBlendGroundTile(tile:HTMLCanvasElement){const context=tile.getContext('2d',{willReadFrequently:true});if(!context)return;const {width,height}=tile,source=context.getImageData(0,0,width,height),horizontal=context.createImageData(width,height),output=context.createImageData(width,height),band=Math.max(1,Math.min(40,Math.floor(Math.min(width,height)/8)));for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(x,width-1-x),weight=edge<band?(1-edge/band)*.5:0,oppositeX=width-1-x,index=(y*width+x)*4,opposite=(y*width+oppositeX)*4;for(let channel=0;channel<4;channel++)horizontal.data[index+channel]=source.data[index+channel]*(1-weight)+source.data[opposite+channel]*weight}for(let y=0;y<height;y++)for(let x=0;x<width;x++){const edge=Math.min(y,height-1-y),weight=edge<band?(1-edge/band)*.5:0,oppositeY=height-1-y,index=(y*width+x)*4,opposite=(oppositeY*width+x)*4;for(let channel=0;channel<4;channel++)output.data[index+channel]=horizontal.data[index+channel]*(1-weight)+horizontal.data[opposite+channel]*weight}context.putImageData(output,0,0)}
