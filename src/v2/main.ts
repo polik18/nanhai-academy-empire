@@ -145,12 +145,11 @@ async function prepareGameArt(retry=false){
   artLoaded=false
   const openingFactions=[...new Set<Faction>([chosen,'jianguo'])]
   // Let the menu become usable as soon as its own images decode. Battlefield
-  // requests start now at high priority, but players can choose a match while
-  // those heavier atlases continue loading behind the menu.
+  // requests start only after that, then continue loading behind the menu.
   // Install shared-image decode handlers before the opening image list starts
-  // requests, so faction unit atlases can take the first network slots.
+  // requests. Do not start those battlefield requests yet: menu art is the
+  // only visible surface during this phase and should not compete with them.
   renderer.loadArt(retry,false,false)
-  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions,false,retry)
   const heroImage=document.querySelector<HTMLImageElement>('#intro .intro-art img')
   const heroUrl=heroImage?.currentSrc||heroImage?.src
   const menuUrls=[factionPortraitSheet,...(heroUrl?[heroUrl]:[])]
@@ -167,6 +166,9 @@ async function prepareGameArt(retry=false){
     artLoading.classList.remove('hidden')
     failedArtStage='menu';failedArtUrls=[factionPortraitSheet];artProgressLabel.value='首頁肖像尚未就緒';artStatus.textContent='首頁勢力插畫尚未全部就緒；請重新整備。';artRetryButton.textContent='重新整備';artRetryButton.hidden=false;bootProgressLabel!.value='首頁肖像尚未就緒';bootStatus!.textContent=artStatus.textContent;bootRetryButton!.hidden=false;return false
   }
+  // The menu is now fully drawable. Start only this match's first-frame art;
+  // later eras, factions, and decorations remain in the background batches.
+  const battlefieldImages=renderer.prepareOpeningArtImages(openingFactions,false,retry)
   artLoading.dataset.menuReady='true'
   if(bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.value=100;bootProgressLabel!.value='首頁圖片就緒；戰場素材會在背景整備，開戰時顯示進度。';bootLoading.setAttribute('hidden','')}
   if(!lazyArtFailures.size)artLoading.classList.add('hidden')
