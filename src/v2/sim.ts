@@ -1382,9 +1382,9 @@ export class RTSGame {
       }
       return true
     }
-    const blockedByBuilding=(point:Point,from=start)=>{
+    const blockingBuilding=(from:Point,point:Point):BuildingState|null=>{
       // Air units keep a direct flight path over structures and ground formations.
-      if(stat.domain==='air')return false
+      if(stat.domain==='air')return null
       const movementHeading=stat.domain==='sea'&&D(from,point)>.001?Math.atan2(point.y-from.y,point.x-from.x):u.heading
       const midpoint={x:(from.x+point.x)/2,y:(from.y+point.y)/2}
       const minX=Math.floor((midpoint.x-obstacleSearchReach)/this.bucketSize),maxX=Math.floor((midpoint.x+obstacleSearchReach)/this.bucketSize)
@@ -1401,10 +1401,11 @@ export class RTSGame {
         // destination, while preserving collision checks for every other one.
         if(building.id===approachBuildingId&&toDistance<toClearance&&D(point,p)<D(from,p))continue
         if(fromDistance<fromClearance&&toDistance>fromDistance)continue
-        if(toDistance<toClearance)return true
+        if(toDistance<toClearance)return building
       }
-      return false
+      return null
     }
+    const blockedByBuilding=(point:Point,from=start)=>blockingBuilding(from,point)!==null
     const clearDirectSegment=(from:Point,to:Point)=>{
       const distance=D(from,to),samples=Math.max(1,Math.ceil(distance/(stat.domain==='sea'?12:24)))
       let previous=from
@@ -1489,10 +1490,7 @@ export class RTSGame {
       const buildingBlocked=blockedByBuilding(next)
       let escapeAngle=previousHeading
       if(buildingBlocked){
-        const obstruction=this.buildings.filter(building=>building.progress>=1)
-          .map(building=>({building,clearance:BUILDING[building.type].radius+this.collisionRadius(u)}))
-          .filter(({building,clearance})=>segmentDistance(building,start,next)<clearance)
-          .sort((a,b)=>D(start,a.building)-D(start,b.building))[0]?.building
+        const obstruction=blockingBuilding(start,next)
         if(obstruction){
           const dx=start.x-obstruction.x,dy=start.y-obstruction.y
           const awayAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):previousHeading+Math.PI
