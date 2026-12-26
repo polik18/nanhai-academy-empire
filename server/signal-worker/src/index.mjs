@@ -40,6 +40,23 @@ function publicLocation(value) {
   return { country: countries[country] || country, city: cityNames[city] || city }
 }
 
+// 24 項：公開戰績寫入前的名稱檢查，與 src/v2/public-record.ts 同一規則。
+// 「玩家」「玩家 N」是未填暱稱的預設值，「匿名…」是空白名稱的代稱，
+// 「AI（席位 N）」是補位席位佔位；三者都不是玩家提供的可公開辨識名稱。
+function isIdentifiableName(name) {
+  if (typeof name !== 'string') return false
+  const clean = name.trim()
+  if (!clean) return false
+  if (/^玩家( \d+)?$/.test(clean)) return false
+  if (/^匿名/.test(clean)) return false
+  if (/^AI（席位 [1-9]\d*）$/.test(clean)) return false
+  return true
+}
+
+function isAiPlaceholderName(name) {
+  return typeof name === 'string' && /^AI（席位 [1-9]\d*）$/.test(name.trim())
+}
+
 export class SignalLobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
@@ -151,7 +168,8 @@ export class SignalLobby extends DurableObject {
 
   closeRoom(code, message = '房間逾時') {
     const { host, guests } = this.room(code)
-    for (const member of [host, ...guests].filter(Boolean)) {
+    const visitors = this.sockets().filter(({ state }) => state.role === 'visitor' && state.code === code)
+    for (const member of [host, ...guests, ...visitors].filter(Boolean)) {
       send(member.socket, { type: 'error', message })
       member.state.closing = true
       member.socket.serializeAttachment(member.state)
@@ -194,6 +212,59 @@ export class SignalLobby extends DurableObject {
       return
     }
 
+    // v1.813（A-22）：加入前洽談。訪客經訊號服務與房主對話，不佔席位、
+    // 不計入房間人數；一間房同時只接受一位洽談訪客。
+    if (msg.type === 'pre-join-chat') {
+      const cleanNickname = typeof msg.nickname === 'string' ? msg.nickname.replace(/[<>]/g, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) || '玩家' : '玩家'
+      if (state.role === 'visitor') {
+        const { host } = this.room(state.code)
+        const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 240) : ''
+        const messageId = typeof msg.messageId === 'string' && msg.messageId.length >= 1 && msg.messageId.length <= 128 ? msg.messageId : ''
+        if (!host || !text || !messageId) return
+        send(host.socket, { type: 'pre-join-chat', visitorId: state.visitorId, nickname: state.nickname, text, messageId })
+        return
+      }
+      if (state.role === 'host') {
+        const visitorId = typeof msg.visitorId === 'string' ? msg.visitorId : ''
+        const visitor = this.sockets().find(member => member.state.role === 'visitor' && member.state.code === state.code && member.state.visitorId === visitorId)
+        const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 240) : ''
+        const messageId = typeof msg.messageId === 'string' && msg.messageId.length >= 1 && msg.messageId.length <= 128 ? msg.messageId : ''
+        if (!visitor || !text || !messageId) return
+        send(visitor.socket, { type: 'pre-join-chat', visitorId, nickname: cleanNickname, text, messageId, fromHost: true })
+        return
+      }
+      if (state.code) return
+      // 尚未註冊的連線：第一則 pre-join-chat 是開洽談（須帶房號），不是訊息。
+      const code = typeof msg.code === 'string' ? msg.code.toUpperCase().trim() : ''
+      const { host } = this.room(code)
+      const clientId = typeof msg.clientId === 'string' && /^[a-zA-Z0-9-]{16,64}$/.test(msg.clientId) ? msg.clientId : ''
+      if (!host || now - host.state.created >= MAX_ROOM_AGE) { send(socket, { type: 'error', message: '房間不存在或房主已離開' }); return }
+      if (clientId && (host.state.banned || []).includes(clientId)) { send(socket, { type: 'error', message: '房主已將你移出此房間，無法重新加入。' }); return }
+      if (host.state.started) { send(socket, { type: 'error', message: '戰局已開始，無法洽談' }); return }
+      if (this.sockets().some(member => member.state.role === 'visitor' && member.state.code === code)) { send(socket, { type: 'error', message: '房主正在與另一位玩家洽談，請稍後再試' }); return }
+      const visitorSeq = (host.state.visitorSeq || 0) + 1
+      host.state.visitorSeq = visitorSeq
+      host.socket.serializeAttachment(host.state)
+      const visitorId = `v${visitorSeq}`
+      Object.assign(state, { code, role: 'visitor', visitorId, nickname: cleanNickname, created: now })
+      socket.serializeAttachment(state)
+      send(socket, { type: 'pre-join-chat-opened', visitorId, code })
+      send(host.socket, { type: 'pre-join-chat-started', visitorId, nickname: cleanNickname })
+      return
+    }
+    if (msg.type === 'pre-join-chat-end') {
+      // v1.813（A-22）：只有房主能主動結束洽談；訪客離開只要關閉連線即可。
+      if (state.role !== 'host' || !state.code) return
+      const visitorId = typeof msg.visitorId === 'string' ? msg.visitorId : ''
+      const visitor = this.sockets().find(member => member.state.role === 'visitor' && member.state.code === state.code && member.state.visitorId === visitorId)
+      if (!visitor) return
+      send(visitor.socket, { type: 'pre-join-chat-ended', message: typeof msg.message === 'string' && msg.message.trim() ? msg.message.trim().slice(0, 120) : '房主已結束洽談。' })
+      visitor.state.closing = true
+      visitor.socket.serializeAttachment(visitor.state)
+      try { visitor.socket.close(1000, '房主已結束洽談') } catch {}
+      return
+    }
+
     if (msg.type === 'create') {
       if (state.code) return
       let code = roomCode()
@@ -226,6 +297,14 @@ export class SignalLobby extends DurableObject {
       const peerId = `p${seat}`
       Object.assign(state, { code, role: 'guest', peerId, capacity: host.state.capacity, created: host.state.created, clientId, publicLocation: (host.state.publicInvite || host.state.publicMatch) && msg.shareCity === true ? state.pendingLocation : null })
       delete state.pendingLocation
+      // 24 項：訪客的公開戰績同意以「第一次加入時邀請是否已公開」為準，
+      // 按 clientId 記在房主狀態，斷線重連換席位也不重設；加入後才公開
+      // 不溯及既往。沒有 clientId 時無法確認同意，一律視為未同意。
+      if (!host.state.clientConsent) host.state.clientConsent = {}
+      if (clientId && host.state.clientConsent[clientId] === undefined) host.state.clientConsent[clientId] = host.state.publicInvite === true
+      if (!host.state.seatConsent) host.state.seatConsent = {}
+      host.state.seatConsent[seat] = { joinedWhilePublic: clientId ? host.state.clientConsent[clientId] === true : false, clientId: clientId || null }
+      host.socket.serializeAttachment(host.state)
       if (clientId && !(host.state.members || []).includes(clientId)) {
         host.state.members = [...(host.state.members || []), clientId]
         host.socket.serializeAttachment(host.state)
@@ -288,6 +367,22 @@ export class SignalLobby extends DurableObject {
         return
       }
       const alliances = Array.isArray(result.alliances) && result.alliances.length === names.length ? result.alliances : names.map((_, team) => team)
+      // 24 項：整場可公開性一致判斷。AI 補位佔位名不算參賽者；其餘每名
+      // 真人須有可公開辨識的名稱並明確同意公開，任一不符整場不記錄，
+      // 不改為只記錄其中同意的玩家，也不以佔位名或城市代替。
+      const identifiableHumans = names.filter(name => !isAiPlaceholderName(name))
+      if (identifiableHumans.length < 2 || names.some(name => !isAiPlaceholderName(name) && !isIdentifiableName(name))) {
+        send(socket, { type: 'match-recorded', ok: false, message: '有參賽者未提供可公開辨識的名稱（匿名參賽），整場不加入公開戰績' })
+        return
+      }
+      const seatConsent = state.seatConsent || {}
+      for (let team = 1; team < names.length; team++) {
+        if (isAiPlaceholderName(names[team])) continue
+        if (seatConsent[team]?.joinedWhilePublic !== true) {
+          send(socket, { type: 'match-recorded', ok: false, message: '有參賽者未明確同意公開戰績，整場不加入公開戰績' })
+          return
+        }
+      }
       const winningAlliance = winnerTeam === null ? null : alliances[winnerTeam]
       const winners = winningAlliance === null ? [] : names.filter((_, team) => alliances[team] === winningAlliance)
       const defeated = winningAlliance === null ? [] : names.filter((_, team) => alliances[team] !== winningAlliance)
@@ -359,6 +454,13 @@ export class SignalLobby extends DurableObject {
   async disconnect(socket) {
     const state = socket.deserializeAttachment() || {}
     if (!state.code || state.closing) { await this.scheduleExpiry(); return }
+    // v1.813（A-22）：洽談訪客離開只通知房主，不動房間與邀請。
+    if (state.role === 'visitor') {
+      const { host } = this.room(state.code)
+      if (host) send(host.socket, { type: 'pre-join-chat-left', visitorId: state.visitorId })
+      await this.scheduleExpiry()
+      return
+    }
     if (state.role === 'host') await this.ctx.storage.delete(INVITE_PREFIX + state.code)
     const { host, guests } = this.room(state.code)
     if (state.role === 'host') {
@@ -367,6 +469,13 @@ export class SignalLobby extends DurableObject {
         guest.state.closing = true
         guest.socket.serializeAttachment(guest.state)
         try { guest.socket.close(1000, '房主已離開') } catch {}
+      }
+      // v1.813（A-22）：房主離開，洽談中的訪客也收到明確的結束通知。
+      for (const visitor of this.sockets().filter(({ state: member }) => member.role === 'visitor' && member.code === state.code)) {
+        send(visitor.socket, { type: 'pre-join-chat-ended', message: '房主已離開，洽談已結束。' })
+        visitor.state.closing = true
+        visitor.socket.serializeAttachment(visitor.state)
+        try { visitor.socket.close(1000, '房主已離開') } catch {}
       }
     } else if (host) send(host.socket, { type: 'peer-left', peerId: state.peerId })
     await this.scheduleExpiry()

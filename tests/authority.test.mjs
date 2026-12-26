@@ -153,3 +153,68 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   const threeCheckpoints = await Promise.all(threeStarts)
   assert.deepEqual(threeCheckpoints[0].state.state.alliances, [0, 0, 0, 1, 1, 1])
 })
+
+test('authoritative server A-22：加入前洽談不佔席位，入房洽談狀態同步到房主名單', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/authority.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, AUTHORITY_HOST: '127.0.0.1', AUTHORITY_PORT: String(port) },
+    stdio: 'ignore'
+  })
+  t.after(async () => {
+    child.kill()
+    if (child.exitCode === null) await once(child, 'exit').catch(() => {})
+  })
+  const url = `ws://127.0.0.1:${port}`
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).ok, true)
+
+  const sockets = []
+  t.after(() => sockets.forEach(socket => socket.close()))
+  const host = await connect(url); sockets.push(host)
+  const created = packet(host, p => p.type === 'created')
+  host.send(JSON.stringify({ type: 'create', capacity: 2, mode: 'ffa', map: 'strait', faction: 'jianguo', clientId: randomUUID() }))
+  const room = await created
+
+  const started = packet(host, p => p.type === 'pre-join-chat-started')
+  const visitor = await connect(url); sockets.push(visitor)
+  const opened = packet(visitor, p => p.type === 'pre-join-chat-opened')
+  visitor.send(JSON.stringify({ type: 'pre-join-chat', code: room.code, nickname: '洽談訪客' }))
+  const openedMsg = await opened
+  assert.match(openedMsg.visitorId, /^v[1-9][0-9]*$/)
+  assert.equal((await started).nickname, '洽談訪客')
+  const toHost = packet(host, p => p.type === 'pre-join-chat' && p.text === '你好，請問要開戰嗎？')
+  visitor.send(JSON.stringify({ type: 'pre-join-chat', text: '你好，請問要開戰嗎？', messageId: 'a-1' }))
+  assert.equal((await toHost).messageId, 'a-1')
+  const toVisitor = packet(visitor, p => p.type === 'pre-join-chat' && p.fromHost === true)
+  host.send(JSON.stringify({ type: 'pre-join-chat', visitorId: openedMsg.visitorId, nickname: '房主', text: '歡迎。', messageId: 'a-2' }))
+  assert.equal((await toVisitor).text, '歡迎。')
+
+  // 洽談訪客不佔席位：之後加入的真人仍拿到席位 1。
+  const guest = await connect(url); sockets.push(guest)
+  const joined = packet(guest, p => p.type === 'joined')
+  guest.send(JSON.stringify({ type: 'join', code: room.code, faction: 'guoyu', clientId: randomUUID() }))
+  assert.equal((await joined).team, 1)
+  // 訪客入房後仍在洽談：房主收到的名單把該席位標為洽談中。
+  const inConversation = packet(host, p => p.type === 'room-status' && p.players?.find(player => player.team === 1)?.inConversation === true)
+  guest.send(JSON.stringify({ type: 'conversation', active: true }))
+  await inConversation
+  const accepted = packet(host, p => p.type === 'room-status' && p.players?.find(player => player.team === 1)?.inConversation === false)
+  guest.send(JSON.stringify({ type: 'conversation', active: false }))
+  await accepted
+
+  // 房主主動結束另一場洽談時，訪客收到 ended 通知。
+  // 先關掉第一位訪客（一間房一次只談一方），等伺服器清掉洽談名額。
+  visitor.close()
+  await new Promise(resolve => setTimeout(resolve, 500))
+  const visitor2 = await connect(url); sockets.push(visitor2)
+  const opened2 = packet(visitor2, p => p.type === 'pre-join-chat-opened')
+  visitor2.send(JSON.stringify({ type: 'pre-join-chat', code: room.code, nickname: '第二訪客' }))
+  const opened2Msg = await opened2
+  const ended = packet(visitor2, p => p.type === 'pre-join-chat-ended')
+  host.send(JSON.stringify({ type: 'pre-join-chat-end', visitorId: opened2Msg.visitorId, message: '房主已結束洽談。' }))
+  assert.match((await ended).message, /房主已結束洽談/)
+})

@@ -169,7 +169,10 @@ test('海空單位按保存的航向逐步轉彎，位移方向與船首／機�
 })
 
 test('各海空兵種依轉彎半徑逐步改向，不會原地急轉後側滑',()=>{
-  const radii={transport:112,gunboat:82,fastboat:70,warship:168,destroyer:184,armoredship:205,aircraft:180,interceptor:180,bomber:210,b2:200}
+  // 期望值必須等於 src/v2/sim.ts 的 UNIT_TURN_RADIUS（海軍半徑為 v1.774 設計值：
+  // 運輸船 66、砲艇 48、快艇 41、戰艦 98、驅逐艦 108、裝甲艦 121、航母 156；
+  // 空軍半徑未變）。舊表沿用縮小前的約 1.7 倍數值，與實作不符，在 HEAD 基線即失敗。
+  const radii={transport:66,gunboat:48,fastboat:41,warship:98,destroyer:108,armoredship:121,carrier:156,aircraft:180,interceptor:180,bomber:210,b2:200}
   for(const [type,radius] of Object.entries(radii))for(const bearing of [-Math.PI/4,-Math.PI/2,Math.PI]){
     const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'isles','easy',true),unit=game.spawnUnit(0,type,1320,980)
     unit.heading=0
@@ -178,12 +181,18 @@ test('各海空兵種依轉彎半徑逐步改向，不會原地急轉後側滑',
     let previousHeading=unit.heading
     for(let tick=0;tick<4;tick++){
       const before={x:unit.x,y:unit.y}
+      const bearing=Math.atan2(target.y-before.y,target.x-before.x),remaining=Math.abs(Math.atan2(Math.sin(bearing-previousHeading),Math.cos(bearing-previousHeading)))
       game.update(.05)
       const moved=Math.hypot(unit.x-before.x,unit.y-before.y),turn=Math.abs(Math.atan2(Math.sin(unit.heading-previousHeading),Math.cos(unit.heading-previousHeading)))
       assert.ok(moved>0,`${type}: the unit should move through its turn`)
       assert.ok(turn>0,`${type}: the unit should turn toward the new bearing`)
-      const observedRadius=moved/(2*Math.sin(turn/2))
-      assert.ok(Math.abs(observedRadius-radius)<radius*.02,`${type}: observed turn radius ${observedRadius.toFixed(1)} should match ${radius}`)
+      // 只在尚未對準目標時驗證轉彎半徑：對準後每 tick 的轉角只是剩餘角，不是最大
+      // 轉舵率，用它算出的「半徑」會虛大（快艇 -45° 轉向第 4 tick 為 140，實為已
+      // 對準只剩 0.07 弧度）。轉向未滿時 turn 即為最大轉舵率，半徑才有意義。
+      if(remaining>turn+1e-9){
+        const observedRadius=moved/(2*Math.sin(turn/2))
+        assert.ok(Math.abs(observedRadius-radius)<radius*.02,`${type}: observed turn radius ${observedRadius.toFixed(1)} should match ${radius}`)
+      }
       const direction=Math.atan2(unit.y-before.y,unit.x-before.x),alignment=Math.abs(Math.atan2(Math.sin(direction-unit.heading),Math.cos(direction-unit.heading)))
       assert.ok(alignment<1e-9,`${type}: each curved step should follow its nose`)
       previousHeading=unit.heading
@@ -211,6 +220,40 @@ test('轟炸機投彈命中後會造成範圍爆炸傷害',()=>{
   assert.ok(target.hp<target.maxHp,'投彈應命中指定建築')
   assert.ok(nearby.hp<nearby.maxHp,'炸彈應傷害爆心附近的敵軍')
   assert.ok(game.effects.some(effect=>effect.type==='blast'&&effect.size>=86),'爆炸應建立明確的大型爆炸效果')
+})
+
+test('剛生產的一般轟炸機應在待命盤旋中穩定下來，不再無限大幅繞圈',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','easy',true)
+  game.era[0]=3
+  const airfield=game.spawnBuilding(0,'airfield',600,600,true)
+  game.wallets[0].metal=1000;game.wallets[0].fuel=1000
+  airfield.queue.push({type:'bomber',remaining:5})
+  let bomber=null
+  for(let tick=0;tick<200&&!bomber;tick++){game.update(.05);bomber=game.units.find(unit=>unit.type==='bomber'&&unit.team===0)}
+  assert.ok(bomber,'機場應生產出轟炸機')
+  for(let tick=0;tick<240;tick++)game.update(.05)
+  assert.ok(bomber.airHoldPoint,'無命令的轟炸機應進入待命盤旋')
+  const radii=[]
+  for(let tick=0;tick<200;tick++){game.update(.05);radii.push(Math.hypot(bomber.x-bomber.airHoldPoint.x,bomber.y-bomber.airHoldPoint.y))}
+  assert.ok(Math.min(...radii)>150,'穩定後的待命盤旋不應再穿過待命中心附近大幅擺動')
+  assert.ok(Math.max(...radii)<260,'穩定後的待命盤旋應收斂在設計半徑附近，不應越繞越遠')
+})
+
+test('剛生產的轟炸機待命後仍可接受移動命令並抵達目的地',()=>{
+  const game=new RTSGame('jianguo','guoyu',false,2,[],undefined,'lowland','easy',true)
+  game.era[0]=3
+  const airfield=game.spawnBuilding(0,'airfield',600,600,true)
+  game.wallets[0].metal=1000;game.wallets[0].fuel=1000
+  airfield.queue.push({type:'bomber',remaining:5})
+  let bomber=null
+  for(let tick=0;tick<200&&!bomber;tick++){game.update(.05);bomber=game.units.find(unit=>unit.type==='bomber'&&unit.team===0)}
+  assert.ok(bomber,'機場應生產出轟炸機')
+  for(let tick=0;tick<240;tick++)game.update(.05)
+  assert.equal(game.command(1500,400,0,[bomber.id]),true,'待命中的轟炸機應接受移動命令')
+  assert.equal(bomber.airHoldPoint,undefined,'新的移動命令應清除舊的待命盤旋點')
+  let reached=false
+  for(let tick=0;tick<300;tick++){game.update(.05);if(Math.hypot(bomber.x-1500,bomber.y-400)<50){reached=true;break}}
+  assert.ok(reached,'轟炸機應依命令飛抵目的地，而不是一直繞圈')
 })
 
 test('固定翼飛機進入射程後仍持續飛行並攻擊',()=>{
@@ -312,7 +355,9 @@ test('海軍接到海面轉向命令時保留目標點並沿船首航行',()=>{
 
 test('海空單位繞障或改向時每 tick 的轉舵角受限，不會瞬間側向平移',()=>{
   const cases=[
-    {type:'transport',domain:'sea',turnRate:98/112,obstacle:true},
+    // 運輸船轉向率 = 速度 70×MAP_SCALE 1.4 / 轉彎半徑 66（v1.774，見 UNIT_TURN_RADIUS）。
+    // 舊值 98/112 沿用縮小前的半徑，在 HEAD 基線即失敗。
+    {type:'transport',domain:'sea',turnRate:98/66,obstacle:true},
     {type:'interceptor',domain:'air',turnRate:294/75,obstacle:false,target:{x:1200,y:1450}}
   ]
   for(const item of cases){
@@ -411,7 +456,7 @@ test('教堂會派牧師靠近受傷友軍治療並回報治療事件',()=>{
   const patient=game.units.find(unit=>unit.team===0&&unit.type==='infantry')
   patient.x=church.x+100;patient.y=church.y;patient.hp-=60
   game.update(.05)
-  const priest=game.units.find(unit=>unit.healer&&unit.targetId===church.id)
+  const priest=game.units.find(unit=>unit.type==='priest'&&unit.targetId===church.id)
   assert.ok(priest,'a priest should emerge from a ready church')
   let healingEvent=false
   for(let i=0;i<100;i++){game.update(.05);healingEvent ||= game.drainEvents().some(event=>event.type==='heal')}

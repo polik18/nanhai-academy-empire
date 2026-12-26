@@ -49,6 +49,9 @@ try {
   })
   hostPage.on('pageerror', error => console.error(`HOST PAGE ERROR: ${error.message}`))
   await hostPage.goto(`http://${host}:${appPort}/?test-christmas=off`)
+  // v1.815（盤點 A-24）：公開邀請須有可辨識稱呼，匿名不得公開；
+  // E2E 先填稱呼，否則開局前公開邀請按鈕會依 25 項規則拒絕。
+  await hostPage.locator('#player-nickname').fill('房主')
   await hostPage.locator('#create-room').click()
   await hostPage.locator('#room-share-code').filter({ hasText: /^[A-HJ-NP-Z2-9]{6}$/ }).waitFor()
   const code = await hostPage.locator('#room-share-code').textContent()
@@ -205,6 +208,9 @@ try {
   const soloPage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   soloPage.on('pageerror', error => console.error(`SOLO PAGE ERROR: ${error.message}`))
   await soloPage.goto(`http://${host}:${appPort}/?test-christmas=off`)
+  // v1.815（盤點 A-24）：戰局中公開邀請與開局前同一驗證，匿名不得公開；
+  // E2E 先填稱呼，否則戰局中 toggle 會拒絕上架。
+  await soloPage.locator('#player-nickname').fill('單人玩家')
   await soloPage.locator('#play').click()
   await soloPage.locator('#top-hud').waitFor({ state: 'visible' })
   await soloPage.locator('#matchmaking-toggle').click()

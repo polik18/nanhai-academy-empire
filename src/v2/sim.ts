@@ -3,7 +3,7 @@ export type Team = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Resource = 'food' | 'wood' | 'stone' | 'metal' | 'fuel'
 export type Wallet = Record<Resource, number>
 export type Domain = 'land' | 'sea' | 'air'
-export type UnitType = 'worker' | 'priest' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'carrier' | 'aircraft' | 'interceptor' | 'bomber' | 'b2' | 'aa-vehicle' | 'giant-mech'
+export type UnitType = 'worker' | 'priest' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'carrier' | 'carrier-plane' | 'aircraft' | 'interceptor' | 'bomber' | 'b2' | 'aa-vehicle' | 'giant-mech'
 export type BuildingType = 'hq' | 'barracks' | 'range' | 'stable' | 'forge' | 'dock' | 'airfield' | 'house' | 'farm' | 'mine' | 'quarry' | 'church' | 'outpost' | 'tower' | 'windfarm' | 'shelter' | 'nuclear-plant' | 'mech-yard' | 'wall' | 'gate'
 export type Point = { x: number; y: number }
 export type AIDifficulty = 'easy' | 'standard' | 'hard'
@@ -183,7 +183,7 @@ export const FACTIONS: Record<Faction, { name: string; color: string; slogan: st
   shiyou: { name: '國語實幼', color: '#b99ae8', slogan: '採集 +8% · 金屬燃料 +30% · 海空傷害 +15%', gather: 1.08, strategicGather: 1.2, armor: 1, mobility: 1, naval: 1.15 }
 }
 export const RESOURCE_NAMES: Record<Resource, string> = { food: '食物', wood: '木材', stone: '石材', metal: '金屬', fuel: '能源' }
-export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', priest: '神父', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', carrier: '航空母艦', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', b2: 'B-2 核轟炸機', 'aa-vehicle': '防空砲車', 'giant-mech': '巨神兵' }
+export const UNIT_NAMES: Record<UnitType, string> = { worker: '拓荒者', priest: '神父', infantry: '步兵', archer: '弓箭兵', cavalry: '騎兵', cannon: '野戰炮', transport: '運輸船', gunboat: '武裝帆船', fastboat: '魚雷艇', warship: '戰艦', destroyer: '防空驅逐艦', armoredship: '鐵甲戰艦', carrier: '航空母艦', 'carrier-plane': '艦載機', aircraft: '偵察機', interceptor: '截擊機', bomber: '轟炸機', b2: 'B-2 核轟炸機', 'aa-vehicle': '防空砲車', 'giant-mech': '巨神兵' }
 export const BUILDING_NAMES: Record<BuildingType, string> = { hq: '主城', barracks: '兵營', range: '靶場', stable: '馬廄', forge: '鑄造所', dock: '港口', airfield: '機場', house: '民居', farm: '農田', mine: '礦坑', quarry: '石礦', church: '教堂', outpost: '前哨', tower: '防禦塔', windfarm: '風力發電站', shelter: '防空洞', 'nuclear-plant': '核電廠', 'mech-yard': '機甲工坊', wall: '城牆', gate: '城門' }
 const empty = (): Wallet => ({ food: 0, wood: 0, stone: 0, metal: 0, fuel: 0 })
 const cost = (data: Partial<Wallet>): Wallet => ({ ...empty(), ...data })
@@ -204,6 +204,11 @@ export const UNIT: Record<UnitType, { era: number; domain: Domain; home: Buildin
   destroyer: { era: 3, domain: 'sea', home: 'dock', cost: cost({ wood: 140, metal: 180, fuel: 120 }), hp: 520, damage: 40, range: 290, speed: 72, cooldown: 1.4, pop: 5 },
   armoredship: { era: 3, domain: 'sea', home: 'dock', cost: cost({ wood: 320, metal: 360, fuel: 250 }), hp: 980, damage: 88, range: 365, speed: 47, cooldown: 2.25, pop: 8 },
   carrier: { era: 4, domain: 'sea', home: 'dock', cost: cost({ food: 520, wood: 820, stone: 260, metal: 1180, fuel: 860 }), hp: 1900, damage: 190, range: 560, speed: 32, cooldown: 5, pop: 15 },
+  // v1.788（20 項）：艦載機是航母的編隊單位，不可手動訓練（見
+  // trainFailureReason），也不佔人口（人口已算在航母的 15 人上）。
+  // 單機傷害 12、冷卻 2 秒，七機齊射約 42／秒，與航母舊有的抽象
+  // 投射物（190／5 秒 ≈ 38／秒）接近，不另做平衡調整。
+  'carrier-plane': { era: 4, domain: 'air', home: 'dock', cost: cost({}), hp: 90, damage: 12, range: 260, speed: 190, cooldown: 2, pop: 0 },
   aircraft: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 110, fuel: 60 }), hp: 125, damage: 9, range: 180, speed: 215, cooldown: 1.5, pop: 2 },
   interceptor: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 120, fuel: 70 }), hp: 145, damage: 24, range: 240, speed: 210, cooldown: .9, pop: 3 },
   bomber: { era: 3, domain: 'air', home: 'airfield', cost: cost({ metal: 185, fuel: 135 }), hp: 230, damage: 52, range: 220, speed: 128, cooldown: 3, pop: 5 },
@@ -217,13 +222,19 @@ const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
   // Smaller craft answer the helm more closely; large hulls retain a wider
   // but reduced arc so swept-hull shore and building guards remain effective.
   transport:66,gunboat:48,fastboat:41,warship:98,destroyer:108,armoredship:121,carrier:156,
-  aircraft:180,interceptor:180,bomber:210,b2:200
+  aircraft:180,interceptor:180,bomber:210,b2:200,'carrier-plane':170
 }
-export const AIR_SORTIE_SECONDS:Partial<Record<UnitType,number>>={aircraft:72,interceptor:58,bomber:48,b2:108}
+export const AIR_SORTIE_SECONDS:Partial<Record<UnitType,number>>={aircraft:72,interceptor:58,bomber:48,b2:108,'carrier-plane':42}
+// v1.788（20 項）：航母七機編隊。待命／整補中的艦載機不是單位，
+// 只記在航母身上的待命數與整補佇列裡（不會被誤打、不用額外快照
+// 欄位）；出動後才成為真實單位。返艦整補 6 秒，戰損後重建 30 秒。
+export const CARRIER_WING_SIZE=7
+export const CARRIER_WING_SERVICE_SECONDS=6
+export const CARRIER_WING_REBUILD_SECONDS=30
 const AIRFIELD_SERVICE_SECONDS=12
 export const MECH_REPAIR_RATE=24
 export const WORKER_DEMOLISH_RATE=24
-export const TRAIN_TIME: Record<UnitType,number> = { worker:3, priest:0, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, carrier:58, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
+export const TRAIN_TIME: Record<UnitType,number> = { worker:3, priest:0, infantry:5, archer:5, cavalry:5, cannon:5, transport:5, gunboat:5, fastboat:6, warship:9, destroyer:9, armoredship:13, carrier:58, 'carrier-plane':0, aircraft:9, interceptor:5, bomber:5, b2:42, 'aa-vehicle':10, 'giant-mech':42 }
 export const RESEARCH_TIME: Record<TechId, number> = { logistics: 8, weapons: 10, fortress: 10, naval: 12, aviation: 14, ironwall: 12, swiftcavalry: 12, tidewing: 14, deepmining: 12, recycling: 12, renewables: 14, trade: 10, 'nuclear-engineering': 22, 'giant-mech-engineering': 24, 'strategic-nuclear-weapons': 30 }
 export const ERA_TIME: Record<number, number> = { 1: 14, 2: 20, 3: 26, 4: 36 }
 export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: number; radius: number; buildTime: number }> = {
@@ -248,10 +259,55 @@ export const BUILDING: Record<BuildingType, { era: number; cost: Wallet; hp: num
   wall: { era: 0, cost: cost({ wood: 18, stone: 34 }), hp: 560, radius: 18, buildTime: 4 },
   gate: { era: 0, cost: cost({ wood: 42, stone: 58, metal: 12 }), hp: 680, radius: 23, buildTime: 6 }
 }
+// v1.781（A-11）：牆線段數的唯一算法。預覽（render.ts ghost）與實際
+// 落點（main.ts runBuildAt）共用同一函數，預覽不再保留 64 段硬上限——
+// 地圖最長斜線約 3651 單位、牆段間距 46，需 81 段，舊預覽只畫 65 段且
+// 以全長均分，落點與實際最多差 730 單位。段數只由起終點距離與牆／門
+// 半徑決定，地圖邊界限制線長，不需任意截斷。
+export function wallLineSegments(type:'wall'|'gate',length:number){
+  const spacing=BUILDING[type].radius*2+10
+  const steps=length<1?0:Math.ceil(length/spacing)
+  return{spacing,steps,segments:steps===0?1:steps+1}
+}
 function buildingCommandPickRadius(type:BuildingType){
   const radius=BUILDING[type].radius
   const width=type==='mine'||type==='quarry'?130:type==='church'?Math.max(112,Math.min(156,radius*3.2)):type==='mech-yard'?Math.max(150,Math.min(200,radius*3.6)):type==='wall'?radius*3:type==='gate'?radius*3.35:Math.max(82,Math.min(190,radius*2.7))
   return Math.max(radius+18,width/2+12)
+}
+// v1.768（A-9）／v1.773（A-10）：點選要對齊建築圖像。圖像以建築中心為錨點向上繪製
+// （圖集／專用圖的錨點為高度 0.88 處、礦坑／石礦／防空洞為 0.78 處），
+// 只按寬度算的圓形半徑蓋得住水平外緣，卻蓋不住圖像頂部：實測圖像頂部
+// 中央可見像素距中心 60–123 單位、7–24% 可見像素落在圓外，點屋頂就
+// 命令失敗。本函數回傳與 render.ts 同一幾何的圖像矩形（半寬／頂部／
+// 底部，皆含 12 單位邊界），拆除（A-9）與工坊返修（A-10）分支皆以
+// 「圓內或矩形內」判定。城牆／城門圖像繞連接軸旋轉、軸對齊矩形無法表
+// 達，且實測圓形已蓋住其可見像素（最大可見距離 27.5／42.0，小於半徑
+// 39／50.5），故不另設矩形。機甲工坊與核電廠另取專用圖與圖集備援（專
+// 用圖下載中畫圖集格）兩者中較大的矩形；專用圖高寬比取自素材檔（教堂
+// 702/768、機甲工坊／核電廠 512/768）。
+function buildingImagePickRect(type:BuildingType):{halfWidth:number;top:number;bottom:number}|undefined{
+  if(type==='wall'||type==='gate')return undefined
+  const radius=BUILDING[type].radius,margin=12
+  const size=Math.max(82,Math.min(190,radius*2.7))
+  if(type==='mine'||type==='quarry')return{halfWidth:65+margin,top:130*.78+margin,bottom:130*.22+margin}
+  if(type==='shelter')return{halfWidth:56+margin,top:112*.78+margin,bottom:112*.22+margin}
+  let width=size,height=size
+  if(type==='church'){width=Math.max(112,Math.min(156,radius*3.2));height=width*702/768}
+  else if(type==='mech-yard'){width=Math.max(150,Math.min(200,radius*3.6));height=width*512/768}
+  else if(type==='nuclear-plant'){height=size*512/768}
+  const tall=Math.max(height,size)
+  return{halfWidth:Math.max(width,size)/2+margin,top:tall*.88+margin,bottom:tall*.12+margin}
+}
+function demolishPickHit(building:{x:number;y:number;type:BuildingType},x:number,y:number){
+  const rect=buildingImagePickRect(building.type)
+  if(!rect)return false
+  return Math.abs(x-building.x)<=rect.halfWidth&&building.y-y<=rect.top&&y-building.y<=rect.bottom
+}
+// v1.773（A-10）：工坊返修點選與拆除共用同一圖像矩形。機甲工坊圖像
+// 寬 180、矩形頂部 130.8，但舊圓形半徑只有 102，點圖像上緣側邊
+// （如 dx+81、dy-65，距中心 103.9）會落到圓外、變成一般移動。
+function repairPickHit(building:{x:number;y:number;type:BuildingType},x:number,y:number){
+  return demolishPickHit(building,x,y)
 }
 export const ERA_COST: Wallet[] = [empty(), cost({ food: 320, wood: 200 }), cost({ food: 440, stone: 200, metal: 130 }), cost({ food: 530, metal: 350, fuel: 120 }), cost({ food: 720, stone: 260, metal: 480, fuel: 420 })]
 export const TECHNOLOGIES: Record<TechId, { name: string; era: number; building: BuildingType; cost: Wallet; description: string; faction?: Faction }> = {
@@ -282,20 +338,24 @@ export const COUNTERS: Record<UnitType | 'tower', Partial<Record<UnitType | Buil
   gunboat: { transport: 1.5, fastboat: .8, warship: 1.15 },
   fastboat: { transport: 1.65, gunboat: 1.25, warship: .65, destroyer: .5, armoredship: .45, carrier: .35 },
   warship: { transport: 1.25, fastboat: 1.3, gunboat: 1.2, carrier: .7, hq: 1.2, barracks: 1.2, range: 1.2, stable: 1.2, forge: 1.2, dock: 1.2, airfield: 1.2, house: 1.2, outpost: 1.2, tower: 1.2 },
-  destroyer: { aircraft: 1.5, interceptor: 1.3, bomber: 1.5, b2: 1.5, carrier: 1.1, transport: .85, fastboat: .75, gunboat: .9, warship: .9, armoredship: .85 },
+  destroyer: { aircraft: 1.5, interceptor: 1.3, bomber: 1.5, b2: 1.5, 'carrier-plane': 1.5, carrier: 1.1, transport: .85, fastboat: .75, gunboat: .9, warship: .9, armoredship: .85 },
   armoredship: { transport: 1.4, gunboat: 1.3, warship: 1.35, carrier: .72, hq: 1.55, barracks: 1.45, range: 1.45, stable: 1.45, forge: 1.45, dock: 1.45, airfield: 1.45, house: 1.45, outpost: 1.45, tower: 1.45 },
-  carrier: { transport: 1.8, gunboat: 1.35, fastboat: .7, warship: 1.25, destroyer: .9, armoredship: 1.35, aircraft: .55, interceptor: .55, bomber: .7, b2: .6, hq: 1.25, dock: 1.35, airfield: 1.35, tower: 1.25 },
+  carrier: { transport: 1.8, gunboat: 1.35, fastboat: .7, warship: 1.25, destroyer: .9, armoredship: 1.35, aircraft: .55, interceptor: .55, bomber: .7, b2: .6, 'carrier-plane': .55, hq: 1.25, dock: 1.35, airfield: 1.35, tower: 1.25 },
+  // v1.788（20 項）：艦載機的相剋與轟炸機相近，但以艦艇與建築為主
+  // （戰艦／驅逐艦／鐵甲艦／航母 1.2–1.35），所以自動出動時會先打船
+  // 與設施，而不是先追步兵。
+  'carrier-plane': { hq: 1.2, tower: 1.1, warship: 1.25, gunboat: 1.15, destroyer: 1.3, armoredship: 1.35, carrier: 1.2, transport: 1.1 },
   aircraft: { tower: .45 },
-  interceptor: { aircraft: 1.5, bomber: 1.4, b2: 1.5, destroyer: .6 },
+  interceptor: { aircraft: 1.5, bomber: 1.4, b2: 1.5, 'carrier-plane': 1.4, destroyer: .6 },
   bomber: { hq: 1.6, tower: 1.35, warship: 1.25, gunboat: 1.2, destroyer: 1.4, armoredship: 1.55, carrier: 1.25 },
-  'aa-vehicle': { aircraft: 1.25, interceptor: .9, bomber: 1.5, b2: 1.5, infantry: .35, archer: .35, cavalry: .35, cannon: .35, 'giant-mech': 1 },
+  'aa-vehicle': { aircraft: 1.25, interceptor: .9, bomber: 1.5, b2: 1.5, 'carrier-plane': 1.5, infantry: .35, archer: .35, cavalry: .35, cannon: .35, 'giant-mech': 1 },
   'giant-mech': { infantry: 1.6, archer: 1.45, cavalry: 1.35, cannon: .8, 'aa-vehicle': 1.35, aircraft: 1.2, interceptor: .8, bomber: 1.25, b2: 1.25, gunboat: 1.2, fastboat: 1.2, warship: .9, destroyer: .85, armoredship: .8, carrier: .65 },
   b2: { hq: 1, tower: 1 },
-  tower: { aircraft: 1.5, interceptor: 1.5, bomber: 1.5, b2: 1.5 }
+  tower: { aircraft: 1.5, interceptor: 1.5, bomber: 1.5, b2: 1.5, 'carrier-plane': 1.5 }
 }
 export type PatrolOrder = { origin: Point; destination: Point; towardDestination: boolean }
 export type CombatBehavior = 'attack' | 'defense' | 'patrol'
-export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; heading?: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; healer?: boolean; aiResourceTarget?: Resource; healingTargetId?: number; aiRecoveryBuildingId?: number; repairBuildingId?: number; behavior?: CombatBehavior; demolishTarget?: boolean; aiArmyTransport?: boolean; aiTransportDestinationRegion?: number; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point; airFlightRemaining?: number; airReturning?: boolean; airServiceRemaining?: number; airReturnTarget?: Point | null; airReturnTargetId?: number | null; airHoldPoint?: Point; nuclearBombLoaded?: boolean; nuclearReloadRemaining?: number; nuclearReloadTotal?: number; nuclearCountdown?: number; nuclearTargetTeam?: Team; nuclearAim?: Point; nuclearDefenseGroupCommitted?: boolean }
+export type UnitState = Point & { id: number; type: UnitType; team: Team; hp: number; maxHp: number; heading?: number; target: Point | null; targetId: number | null; harvestId: number | null; attackTimer: number; carrying: number; carryResource: Resource | null; embarkedOn: number | null; boardTargetId: number | null; buildingId?: number; shelteredIn?: number; healer?: boolean; aiResourceTarget?: Resource; healingTargetId?: number; aiRecoveryBuildingId?: number; repairBuildingId?: number; behavior?: CombatBehavior; demolishTarget?: boolean; aiArmyTransport?: boolean; aiTransportDestinationRegion?: number; attackMove?: boolean; patrol?: PatrolOrder; guardPoint?: Point; airFlightRemaining?: number; airReturning?: boolean; airServiceRemaining?: number; airReturnTarget?: Point | null; airReturnTargetId?: number | null; airHoldPoint?: Point; nuclearBombLoaded?: boolean; nuclearReloadRemaining?: number; nuclearReloadTotal?: number; nuclearCountdown?: number; nuclearTargetTeam?: Team; nuclearAim?: Point; nuclearDefenseGroupCommitted?: boolean; carrierId?: number; carrierSlot?: number; carrierState?: 'sortie' | 'returning'; carrierWingReady?: number; carrierWingServicing?: Array<{ slot: number; remaining: number }> }
 export type BuildingState = Point & { id: number; type: BuildingType; team: Team; hp: number; maxHp: number; progress: number; queue: Array<{ type: UnitType; remaining: number; nuclearBombLoaded?: boolean }>; rallyPoint?: Point; demolishStartHp?: number; demolishWork?: number }
 export type ResourceNode = Point & { id: number; type: Resource; amount: number; maxAmount: number; regrowthRate?: number; sourceBuildingId?: number; starterFor?: Team; ruinId?: number; ruinBuildingType?: BuildingType }
 export type NuclearShockZone = Point & { radius: number; remaining: number; duration: number }
@@ -316,6 +376,18 @@ export type GameSnapshot = {
   nuclearBombQueue?: Array<{ remaining: number; total: number } | null>
   falloutZones?: Array<Point & { radius: number }>
   nuclearShockZones?: NuclearShockZone[]
+  // v1.816（A-25）：移動路徑表。move() 的 A* 航線、停滯追蹤、重試
+  // 視窗與沿岸脫困方向只存在這四張表裡，快照漏掉它們時，中途還原
+  // 的船艦會直接朝目標直航、不再沿原航線走（實測：戰艦航線進行中
+  // 還原，還原後第一個 tick 即與原局分歧，航向差約 0.12 弧度；追打
+  // 它的轟炸機因盤旋中心跟著戰艦走，也同步分歧）。四表只在非空時
+  // 寫入快照（與 nuclearWarheads 等選填欄位同一做法），無航線的局
+  // 雜湊不變；陣列以單位 id 排序，往返雜湊穩定。還原時原樣帶回，
+  // 舊版無此欄位的快照視為空表，仍可還原。
+  movementRoutes?: Array<{ id: number; goal: Point; waypoints: Point[]; index: number; bypassObstacleId?: number; bypassDirection?: 1 | -1; openWaterDetour?: boolean }>
+  movementProgress?: Array<{ id: number; goal: Point; bestDistance: number; lastProgressTick: number; bypassObstacleId?: number; bypassBearing?: number; bypassArcProgress?: number }>
+  movementRetryAt?: Array<{ id: number; goal: Point; tick: number }>
+  movementCoastEscape?: Array<{ id: number; heading: number; tick: number }>
   wallets: Wallet[]
   units: UnitState[]
   buildings: BuildingState[]
@@ -335,6 +407,9 @@ export type GameSnapshot = {
   alarmClearClock?: number
   airRaidActive?: boolean
   airRaidTeams?: Team[]
+  // v1.787（26 項）：多人一致停戰。只由權威端以確定性 tick 區間設定；
+  // 停戰期間 damage() 與核爆都不造成傷害，核打擊倒數凍結，到 tick 即恢復。
+  ceasefire?: { startTick: number; endTick: number; durationSeconds: number; proposer: Team }
   aiLostBuildings?: string[]
   aiEnabled: boolean
   aiTeams: Team[]
@@ -352,15 +427,24 @@ export type GameCheckpointTransfer =
   | { kind: 'full'; state: GameCheckpoint }
   | { kind: 'delta'; delta: GameCheckpointDelta }
 const ENTITY_KEYS = ['units', 'buildings', 'nodes'] as const
+// v1.816（A-25）：快照裡的移動表欄位。快照只在表非空時寫入，所以航線
+// 生滅會改變欄位集合；差量把「缺欄位」視為空表，才能以差量傳送航線
+// 出現／消失，否則每次航線生滅都退回完整快照（航母編隊測試即因此
+// 拿不到差量）。套用差量時，空陣列代表刪欄位、非空陣列代表寫入。
+const MOVEMENT_SNAPSHOT_KEYS = ['movementRoutes', 'movementProgress', 'movementRetryAt', 'movementCoastEscape'] as const
 export function diffCheckpoint(previous: GameCheckpoint, next: GameCheckpoint): GameCheckpointDelta | null {
   if (previous.version !== 9 || next.version !== 9) return null
   const previousFields = Object.keys(previous.state).filter(key => !(ENTITY_KEYS as readonly string[]).includes(key)).sort()
   const nextFields = Object.keys(next.state).filter(key => !(ENTITY_KEYS as readonly string[]).includes(key)).sort()
-  if (stableStringify(previousFields) !== stableStringify(nextFields)) return null
+  const fieldDiff = [...previousFields.filter(key => !nextFields.includes(key)), ...nextFields.filter(key => !previousFields.includes(key))]
+  if (fieldDiff.some(key => !(MOVEMENT_SNAPSHOT_KEYS as readonly string[]).includes(key))) return null
   const fields: Record<string, unknown> = {}
-  for (const key of Object.keys(next.state) as Array<keyof GameSnapshot>) {
+  for (const key of [...new Set([...Object.keys(previous.state), ...Object.keys(next.state)])] as Array<keyof GameSnapshot>) {
     if ((ENTITY_KEYS as readonly string[]).includes(key)) continue
-    if (stableStringify(previous.state[key]) !== stableStringify(next.state[key])) fields[key] = structuredClone(next.state[key])
+    const isMovement = (MOVEMENT_SNAPSHOT_KEYS as readonly string[]).includes(key)
+    const previousValue = previous.state[key] === undefined && isMovement ? [] : previous.state[key]
+    const nextValue = next.state[key] === undefined && isMovement ? [] : next.state[key]
+    if (stableStringify(previousValue) !== stableStringify(nextValue)) fields[key] = structuredClone(nextValue)
   }
   const entities: GameCheckpointDelta['entities'] = {}
   for (const key of ENTITY_KEYS) {
@@ -403,6 +487,15 @@ export function applyCheckpointDelta(previous: GameCheckpoint, input: unknown): 
       if (typeof value !== 'boolean') return null
       if (value) state.draw = true
       else delete state.draw
+      continue
+    }
+    // v1.816（A-25）：移動表欄位可由差量新增或刪除（空陣列＝刪欄位，
+    // 與快照「非空才寫入」對齊）。其他欄位仍不接受憑空新增，沿用舊
+    // 規則；最終雜湊會再驗證整份狀態，形狀不合法的差量在還原時拒絕。
+    if ((MOVEMENT_SNAPSHOT_KEYS as readonly string[]).includes(key)) {
+      if (!Array.isArray(value)) return null
+      if (value.length) (state as unknown as Record<string, unknown>)[key] = structuredClone(value)
+      else delete (state as unknown as Record<string, unknown>)[key]
       continue
     }
     if (!Object.prototype.hasOwnProperty.call(state, key)) return null
@@ -448,10 +541,51 @@ type ReplayCommand =
   | { kind: 'surrender'; team: Team }
   | { kind: 'shelter'; buildingId:number; ids:number[]; team:Team; enter:boolean }
   | { kind: 'manufacture-nuclear-bomb'; team: Team }
+  | { kind: 'ceasefire'; team: Team; durationSeconds: number }
   | { kind: 'set-ai-teams'; team: Team; teams: Team[] }
 export type ReplayAction = ReplayCommand & { tick: number }
 export type GameReplay = { version: 1 | 2; initial: GameCheckpoint; endTick: number; actions: ReplayAction[]; finalHash: string }
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+// v1.766（A-14）：牆／門連接軸的唯一算法。渲染（render.ts building()）與
+// 模擬碰撞（structureAxes／structureDistance／structureNormal，逐步碰撞與
+// A* 尋路皆走這兩者）共用同一鄰段集合與同一軸向計算。A-13 只收斂了渲染
+// 側（一步直連），模擬仍取 90 內所有鄰段：轉角相鄰段會把另一臂首段
+// （對角約 65 處）當成連接方向，多出一條 45° 幽靈軸，碰撞擋住渲染上是
+// 開口的對角缺口（實測 (944,830) sim 距 8.2、渲染距 30.0）；城門主軸
+// 也會被對角鄰段拉偏約 12°（78° vs 90°）。一步直連門檻與 A-13 相同：
+// 兩段拼接間距＋8（牆 54、門 64），一步 46／56 在內、對角二階 65.1／
+// 79.2 在外；間距 82 的斜線段（浮點進位致步數多一格、接點跳段）兩側
+// 皆視為無鄰段、軸向一致回落 0°，不另修落點邏輯。
+export function fortificationDirectNeighbors(buildings: BuildingState[], building: BuildingState): BuildingState[] {
+  if (building.type !== 'wall' && building.type !== 'gate') return []
+  return buildings.filter(other => other.id !== building.id && other.team === building.team && (other.type === 'wall' || other.type === 'gate') && D(other, building) <= Math.max(BUILDING[building.type].radius, BUILDING[other.type].radius) * 2 + 18).sort((a, b) => a.id - b.id)
+}
+export function fortificationAxes(building: { x: number; y: number }, neighbors: Array<{ id: number; x: number; y: number }>): { dominant: number; connections: number[] } {
+  const axis = neighbors.reduce((sum, other) => { const angle = Math.atan2(other.y - building.y, other.x - building.x); return { x: sum.x + Math.cos(2 * angle), y: sum.y + Math.sin(2 * angle) } }, { x: 0, y: 0 })
+  const nearest = [...neighbors].sort((a, b) => a.id - b.id)[0]
+  const fallback = nearest ? Math.atan2(nearest.y - building.y, nearest.x - building.x) : 0
+  const dominant = Math.hypot(axis.x, axis.y) > .01 ? Math.atan2(axis.y, axis.x) / 2 : fallback
+  const connections: number[] = []
+  for (const neighbor of neighbors) { const direction = Math.atan2(neighbor.y - building.y, neighbor.x - building.x), candidate = ((direction % Math.PI) + Math.PI) % Math.PI; if (!connections.some(existing => Math.abs(Math.sin(candidate - existing)) < .22)) connections.push(candidate) }
+  return { dominant, connections }
+}
+// v1.787（26 項）：停戰秒數與 tick 換算（每秒 20 tick）。數值與
+// src/v2/ceasefire.ts 的 CEASEFIRE_DURATIONS 相同；sim.ts 不直接 import
+// ceasefire.ts，因為專案的 extensionless import 在 Node 類型剝離跑測試時
+// 無法解析、tsc 也不允許寫 .ts 副檔名，tests/ceasefire.test.mjs 會驗證
+// 兩邊接受的秒數一致。
+const CEASEFIRE_TICKS_PER_SECOND = 20
+const CEASEFIRE_DURATIONS = [30, 60, 120, 300] as const
+function isValidCeasefireDuration(value: unknown): value is (typeof CEASEFIRE_DURATIONS)[number] {
+  return typeof value === 'number' && Number.isInteger(value) && (CEASEFIRE_DURATIONS as readonly number[]).includes(value)
+}
+function ceasefireEndTick(startTick: number, durationSeconds: number): number {
+  return startTick + Math.max(0, Math.trunc(durationSeconds)) * CEASEFIRE_TICKS_PER_SECOND
+}
+function ceasefireRemainingSeconds(startTick: number, endTick: number, currentTick: number): number {
+  if (!Number.isInteger(startTick) || !Number.isInteger(endTick) || !Number.isInteger(currentTick)) return 0
+  return Math.max(0, Math.ceil((endTick - currentTick) / CEASEFIRE_TICKS_PER_SECOND))
+}
 function segmentDistance(point: Point, start: Point, end: Point) {
   const dx = end.x - start.x, dy = end.y - start.y
   const length = dx * dx + dy * dy
@@ -514,12 +648,19 @@ export class RTSGame {
   private alarmClearClock = 0
   private airRaidActive = false
   private airRaidTeams = new Set<Team>()
+  // v1.787（26 項）：進行中的停戰（null＝未停戰）。只存確定性的 tick 區間，
+  // 所以快照、差量同步與重播都能原樣還原剩餘秒數。
+  private ceasefire: { startTick: number; endTick: number; durationSeconds: number; proposer: Team } | null = null
   private aiEnabled: boolean
   private aiTeams: Team[]
   private aiLostBuildings = new Set<string>()
-  private movementRoutes = new Map<number,{goal:Point;waypoints:Point[];index:number;bypassObstacleId?:number;bypassDirection?:1|-1}>()
+  private movementRoutes = new Map<number,{goal:Point;waypoints:Point[];index:number;bypassObstacleId?:number;bypassDirection?:1|-1;openWaterDetour?:boolean}>()
   private movementProgress = new Map<number,{goal:Point;bestDistance:number;lastProgressTick:number;bypassObstacleId?:number;bypassBearing?:number;bypassArcProgress?:number}>()
   private movementRetryAt = new Map<number,{goal:Point;tick:number}>()
+  // v1.789（21 項）：沿岸脫困方向。船艦在近岸死鎖時以原地迴轉轉向與岸線平行的方向，
+  // 之後每 tick 改朝此方向轉向，直到駛出深水或逾時，否則迴轉爭取到的船頭會被下一
+  // tick 的前進步伐重設回死鎖角度。
+  private movementCoastEscape = new Map<number,{heading:number;tick:number}>()
   aiDifficulty: AIDifficulty = 'easy'
   private warnings = new Set<string>()
   private replayStart: GameCheckpoint | null = null
@@ -702,7 +843,13 @@ export class RTSGame {
     if(this.alarmClearClock)state.alarmClearClock=this.alarmClearClock
     if(this.airRaidActive)state.airRaidActive=true
     if(this.airRaidTeams.size)state.airRaidTeams=[...this.airRaidTeams].sort()
+    if(this.ceasefire)state.ceasefire=structuredClone(this.ceasefire)
     if(this.aiLostBuildings.size)state.aiLostBuildings=[...this.aiLostBuildings].sort()
+    // v1.816（A-25）：移動表以 id 排序寫入快照，還原後逐 tick 行為與原局一致。
+    if(this.movementRoutes.size)state.movementRoutes=[...this.movementRoutes.entries()].sort((a,b)=>a[0]-b[0]).map(([id,route])=>({id,goal:{x:route.goal.x,y:route.goal.y},waypoints:route.waypoints.map(point=>({...point})),index:route.index,...(route.bypassObstacleId!==undefined?{bypassObstacleId:route.bypassObstacleId}:{}),...(route.bypassDirection!==undefined?{bypassDirection:route.bypassDirection}:{}),...(route.openWaterDetour!==undefined?{openWaterDetour:route.openWaterDetour}:{})}))
+    if(this.movementProgress.size)state.movementProgress=[...this.movementProgress.entries()].sort((a,b)=>a[0]-b[0]).map(([id,progress])=>({id,goal:{x:progress.goal.x,y:progress.goal.y},bestDistance:progress.bestDistance,lastProgressTick:progress.lastProgressTick,...(progress.bypassObstacleId!==undefined?{bypassObstacleId:progress.bypassObstacleId}:{}),...(progress.bypassBearing!==undefined?{bypassBearing:progress.bypassBearing}:{}),...(progress.bypassArcProgress!==undefined?{bypassArcProgress:progress.bypassArcProgress}:{})}))
+    if(this.movementRetryAt.size)state.movementRetryAt=[...this.movementRetryAt.entries()].sort((a,b)=>a[0]-b[0]).map(([id,retry])=>({id,goal:{x:retry.goal.x,y:retry.goal.y},tick:retry.tick}))
+    if(this.movementCoastEscape.size)state.movementCoastEscape=[...this.movementCoastEscape.entries()].sort((a,b)=>a[0]-b[0]).map(([id,escape])=>({id,heading:escape.heading,tick:escape.tick}))
     if (this.draw) state.draw = true
     return state
   }
@@ -713,6 +860,21 @@ export class RTSGame {
   checkpointFor(team: Team): GameCheckpoint {
     const state = this.snapshotState()
     state.units = state.units.filter(unit => this.isAlly(team, unit.team) || this.isVisible(team, unit) || unit.type==='b2'&&unit.nuclearCountdown!==undefined&&unit.nuclearTargetTeam!==undefined&&this.isAlly(team,unit.nuclearTargetTeam))
+    // v1.816（A-25）：分席快照的移動表只留己方單位——航線目標與
+    // 脫困方向會洩漏敵艦去向。己方航線照常帶回，還原後己方船艦不
+    // 會因失去航線而改道；可見敵艦的航線不帶（與既有做法一致：分席
+    // 快照本就不保證敵方行為完整重現，只保證己方狀態可還原）。
+    {
+      const alliedIds = new Set(state.units.filter(unit => this.isAlly(team, unit.team)).map(unit => unit.id))
+      if (state.movementRoutes) state.movementRoutes = state.movementRoutes.filter(entry => alliedIds.has(entry.id))
+      if (state.movementProgress) state.movementProgress = state.movementProgress.filter(entry => alliedIds.has(entry.id))
+      if (state.movementRetryAt) state.movementRetryAt = state.movementRetryAt.filter(entry => alliedIds.has(entry.id))
+      if (state.movementCoastEscape) state.movementCoastEscape = state.movementCoastEscape.filter(entry => alliedIds.has(entry.id))
+      if (state.movementRoutes?.length === 0) delete state.movementRoutes
+      if (state.movementProgress?.length === 0) delete state.movementProgress
+      if (state.movementRetryAt?.length === 0) delete state.movementRetryAt
+      if (state.movementCoastEscape?.length === 0) delete state.movementCoastEscape
+    }
     for(const unit of state.units)if(!this.isAlly(team,unit.team)){delete unit.aiResourceTarget;if(unit.nuclearTargetTeam===undefined||!this.isAlly(team,unit.nuclearTargetTeam))delete unit.nuclearTargetTeam}
     state.buildings = state.buildings.filter(building => this.isAlly(team, building.team) || this.isVisible(team, building))
     state.nodes = state.nodes.filter(node => this.isVisible(team, node))
@@ -772,6 +934,23 @@ export class RTSGame {
         (unit.airReturnTargetId!==undefined&&(duration===undefined||unit.airReturnTargetId!==null&&(!Number.isInteger(unit.airReturnTargetId)||unit.airReturnTargetId<1)))||
         (unit.airHoldPoint!==undefined&&(duration===undefined||!unit.airHoldPoint||!Number.isFinite(unit.airHoldPoint.x)||!Number.isFinite(unit.airHoldPoint.y)||unit.airHoldPoint.x<0||unit.airHoldPoint.x>WORLD.width||unit.airHoldPoint.y<0||unit.airHoldPoint.y>WORLD.height))
     }))return false
+    // v1.788（20 項）：艦載機編隊欄位。艦載機必須掛在同隊航母名下，
+    // 席位 0–6 每艘航母唯一；航母的待命數與整補佇列只在航母身上，
+    // 整補／重建剩餘秒數不超過 30 秒；三者相加不超過七架。
+    if(state.units.some(unit=>{
+      const plane=unit.type==='carrier-plane',carrier=unit.type==='carrier'
+      return (unit.carrierId!==undefined&&(!plane||!Number.isInteger(unit.carrierId)||unit.carrierId<1))||
+        (unit.carrierSlot!==undefined&&(!plane||!Number.isInteger(unit.carrierSlot)||unit.carrierSlot<0||unit.carrierSlot>CARRIER_WING_SIZE-1))||
+        (unit.carrierState!==undefined&&(!plane||(unit.carrierState!=='sortie'&&unit.carrierState!=='returning')))||
+        (unit.carrierWingReady!==undefined&&(!carrier||!Number.isInteger(unit.carrierWingReady)||unit.carrierWingReady<0||unit.carrierWingReady>CARRIER_WING_SIZE))||
+        (unit.carrierWingServicing!==undefined&&(!carrier||!Array.isArray(unit.carrierWingServicing)||unit.carrierWingServicing.some(entry=>!entry||!Number.isInteger(entry.slot)||entry.slot<0||entry.slot>CARRIER_WING_SIZE-1||!Number.isFinite(entry.remaining)||entry.remaining<0||entry.remaining>CARRIER_WING_REBUILD_SECONDS)||new Set(unit.carrierWingServicing.map(entry=>entry.slot)).size!==unit.carrierWingServicing.length))
+    }))return false
+    if(state.units.some(unit=>unit.type==='carrier-plane'&&unit.carrierId!==undefined&&!state.units.some(carrier=>carrier.id===unit.carrierId&&carrier.type==='carrier'&&carrier.team===unit.team)))return false
+    if(state.units.some(unit=>unit.type==='carrier-plane'&&unit.carrierId!==undefined&&state.units.some(other=>other!==unit&&other.type==='carrier-plane'&&other.carrierId===unit.carrierId&&other.carrierSlot===unit.carrierSlot)))return false
+    for(const carrier of state.units.filter(unit=>unit.type==='carrier')){
+      const total=(carrier.carrierWingReady??0)+(carrier.carrierWingServicing?.length??0)+state.units.filter(unit=>unit.type==='carrier-plane'&&unit.carrierId===carrier.id).length
+      if(total>CARRIER_WING_SIZE)return false
+    }
     if(state.units.some(unit=>unit.repairBuildingId!==undefined&&(!Number.isInteger(unit.repairBuildingId)||unit.repairBuildingId<1||unit.type!=='giant-mech')))return false
     if (state.units.some(unit=>unit.aiTransportDestinationRegion!==undefined&&(!Number.isInteger(unit.aiTransportDestinationRegion)||unit.aiTransportDestinationRegion<0||unit.aiTransportDestinationRegion>=MAPS.isles.islands.length||state.mapId!=='isles'||unit.type!=='transport'))) return false
     if (state.nodes.some(node => !node || !Number.isInteger(node.id) || node.id < 1 || !['food','wood','stone','metal','fuel'].includes(node.type) || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.amount) || node.amount < 0 || !Number.isFinite(node.maxAmount) || node.maxAmount <= 0 || node.maxAmount < node.amount || (node.regrowthRate !== undefined && (!Number.isFinite(node.regrowthRate) || node.regrowthRate < 0)))) return false
@@ -793,14 +972,32 @@ export class RTSGame {
     if ((state.alarmClock !== undefined && (!Number.isFinite(state.alarmClock) || state.alarmClock < 0)) || (state.alarmClearClock !== undefined && (!Number.isFinite(state.alarmClearClock) || state.alarmClearClock < 0)) || (state.airRaidActive !== undefined && typeof state.airRaidActive !== 'boolean')) return false
     if (state.draw !== undefined && typeof state.draw !== 'boolean') return false
     if (!Number.isInteger(state.tick) || state.tick < 0 || !Number.isFinite(state.time) || state.time < 0 || !Number.isInteger(state.id) || state.id < 1 || !Number.isFinite(state.aiClock) || typeof state.aiEnabled !== 'boolean' || (state.winner !== null && (!Number.isInteger(state.winner) || state.winner < 0 || state.winner >= state.factions.length))) return false
+    // v1.787（26 項）：停戰區間必須自洽（結束 tick ＝ 開始 tick ＋ 秒數×20），否則拒絕快照。
+    if (state.ceasefire !== undefined && (!state.ceasefire || !Number.isInteger(state.ceasefire.startTick) || state.ceasefire.startTick < 0 || !Number.isInteger(state.ceasefire.endTick) || state.ceasefire.endTick <= state.ceasefire.startTick || !isValidCeasefireDuration(state.ceasefire.durationSeconds) || state.ceasefire.endTick !== ceasefireEndTick(state.ceasefire.startTick, state.ceasefire.durationSeconds) || !Number.isInteger(state.ceasefire.proposer) || state.ceasefire.proposer < 0 || state.ceasefire.proposer >= state.factions.length)) return false
+    // v1.816（A-25）：移動表驗證。只驗形狀與範圍，不要求 id 仍在
+    // 單位列——陣亡單位的殘留航線在原局本就存在，還原時須原樣帶回，
+    // 否則還原後重算的雜湊會與快照雜湊不符而被拒；move() 只會以單位
+    // id 查表，殘留項目本身不影響行為。
+    {
+      const inWorld = (point: unknown): point is Point => !!point && typeof point === 'object' && Number.isFinite((point as Point).x) && Number.isFinite((point as Point).y) && (point as Point).x >= 0 && (point as Point).x <= WORLD.width && (point as Point).y >= 0 && (point as Point).y <= WORLD.height
+      const noDupIds = (entries: Array<{ id: number }>): boolean => new Set(entries.map(entry => entry.id)).size === entries.length
+      if (state.movementRoutes !== undefined && (!Array.isArray(state.movementRoutes) || !noDupIds(state.movementRoutes) || state.movementRoutes.some(entry => !entry || !Number.isInteger(entry.id) || entry.id < 1 || !inWorld(entry.goal) || !Array.isArray(entry.waypoints) || entry.waypoints.some(point => !inWorld(point)) || !Number.isInteger(entry.index) || entry.index < 0 || entry.index > entry.waypoints.length || (entry.bypassObstacleId !== undefined && (!Number.isInteger(entry.bypassObstacleId) || entry.bypassObstacleId < 1)) || (entry.bypassDirection !== undefined && entry.bypassDirection !== 1 && entry.bypassDirection !== -1) || (entry.openWaterDetour !== undefined && typeof entry.openWaterDetour !== 'boolean')))) return false
+      if (state.movementProgress !== undefined && (!Array.isArray(state.movementProgress) || !noDupIds(state.movementProgress) || state.movementProgress.some(entry => !entry || !Number.isInteger(entry.id) || entry.id < 1 || !inWorld(entry.goal) || !Number.isFinite(entry.bestDistance) || entry.bestDistance < 0 || !Number.isInteger(entry.lastProgressTick) || entry.lastProgressTick < 0 || entry.lastProgressTick > state.tick || (entry.bypassObstacleId !== undefined && (!Number.isInteger(entry.bypassObstacleId) || entry.bypassObstacleId < 1)) || (entry.bypassBearing !== undefined && !Number.isFinite(entry.bypassBearing)) || (entry.bypassArcProgress !== undefined && (!Number.isFinite(entry.bypassArcProgress) || entry.bypassArcProgress < 0))))) return false
+      if (state.movementRetryAt !== undefined && (!Array.isArray(state.movementRetryAt) || !noDupIds(state.movementRetryAt) || state.movementRetryAt.some(entry => !entry || !Number.isInteger(entry.id) || entry.id < 1 || !inWorld(entry.goal) || !Number.isInteger(entry.tick) || entry.tick < 0))) return false
+      if (state.movementCoastEscape !== undefined && (!Array.isArray(state.movementCoastEscape) || !noDupIds(state.movementCoastEscape) || state.movementCoastEscape.some(entry => !entry || !Number.isInteger(entry.id) || entry.id < 1 || !Number.isFinite(entry.heading) || !Number.isInteger(entry.tick) || entry.tick < 0 || entry.tick > state.tick))) return false
+    }
     if (hashText(stableStringify(state)) !== checkpoint.hash) return false
 
     const candidate = Object.assign(Object.create(Object.getPrototypeOf(this)), this) as RTSGame
     candidate.unitBuckets = new Map(this.unitBuckets)
     candidate.buildingBuckets = new Map(this.buildingBuckets)
-    candidate.movementRoutes = new Map()
-    candidate.movementProgress = new Map()
-    candidate.movementRetryAt = new Map()
+    // v1.816（A-25）：移動表原樣帶回。舊版快照無此欄位時為空表；
+    // 沿岸脫困表舊寫法未清掉（沿用還原前遊戲的殘留表），一併改為
+    // 由快照決定，否則舊船的脫困方向會套到新局同 id 單位身上。
+    candidate.movementRoutes = new Map((state.movementRoutes ?? []).map(entry => [entry.id, { goal:{x:entry.goal.x,y:entry.goal.y}, waypoints: entry.waypoints.map(point => ({ ...point })), index: entry.index, ...(entry.bypassObstacleId !== undefined ? { bypassObstacleId: entry.bypassObstacleId } : {}), ...(entry.bypassDirection !== undefined ? { bypassDirection: entry.bypassDirection } : {}), ...(entry.openWaterDetour !== undefined ? { openWaterDetour: entry.openWaterDetour } : {}) }]))
+    candidate.movementProgress = new Map((state.movementProgress ?? []).map(entry => [entry.id, { goal:{x:entry.goal.x,y:entry.goal.y}, bestDistance: entry.bestDistance, lastProgressTick: entry.lastProgressTick, ...(entry.bypassObstacleId !== undefined ? { bypassObstacleId: entry.bypassObstacleId } : {}), ...(entry.bypassBearing !== undefined ? { bypassBearing: entry.bypassBearing } : {}), ...(entry.bypassArcProgress !== undefined ? { bypassArcProgress: entry.bypassArcProgress } : {}) }]))
+    candidate.movementRetryAt = new Map((state.movementRetryAt ?? []).map(entry => [entry.id, { goal:{x:entry.goal.x,y:entry.goal.y}, tick: entry.tick }]))
+    candidate.movementCoastEscape = new Map((state.movementCoastEscape ?? []).map(entry => [entry.id, { heading: entry.heading, tick: entry.tick }]))
     candidate.factions = [...state.factions]
     candidate.playerNames = state.playerNames ? [...state.playerNames] : candidate.factions.map((_, team) => team === 0 ? '玩家' : `玩家 ${team + 1}`)
     candidate.alliances = [...state.alliances]
@@ -833,6 +1030,7 @@ export class RTSGame {
     candidate.aiClock = state.aiClock
     candidate.aiDifficulty = state.aiDifficulty ?? 'standard'
     candidate.alarmClock=state.alarmClock??0;candidate.alarmClearClock=state.alarmClearClock??0;candidate.airRaidActive=state.airRaidActive??false;candidate.airRaidTeams=new Set(state.airRaidTeams??[])
+    candidate.ceasefire=state.ceasefire?structuredClone(state.ceasefire):null
     candidate.aiEnabled = state.aiEnabled
     candidate.aiTeams = [...state.aiTeams]
     candidate.aiLostBuildings = new Set(state.aiLostBuildings??[])
@@ -947,6 +1145,29 @@ export class RTSGame {
     this.recordReplay({ kind: 'surrender', team })
     return true
   }
+  // v1.787（26 項）：只有權威端在全員同意後呼叫。startTick 以目前 tick 為準，
+  // 所以房主與各客端的快照／差量同步算出同一個 endTick，倒數是確定性的。
+  // 停戰期間移動、採集、生產、訓練、升級、聊天都照常；只有傷害被擋下。
+  startCeasefire(proposer: Team, durationSeconds: number): boolean {
+    if (this.winner !== null || this.draw || this.ceasefire !== null) return false
+    if (!Number.isInteger(proposer) || proposer < 0 || proposer >= this.factions.length) return false
+    if (!isValidCeasefireDuration(durationSeconds)) return false
+    const startTick = this.tick
+    this.ceasefire = { startTick, endTick: ceasefireEndTick(startTick, durationSeconds), durationSeconds, proposer }
+    this.events.push({ type: 'warning', team: proposer, message: `停戰開始：${durationSeconds} 秒內雙方不能造成傷害或摧毀建築，可以移動、採集、生產與聊天；到時自動恢復交戰。` })
+    this.recordReplay({ kind: 'ceasefire', team: proposer, durationSeconds })
+    return true
+  }
+  isCeasefireActive(): boolean {
+    return this.ceasefire !== null && this.tick >= this.ceasefire.startTick && this.tick < this.ceasefire.endTick
+  }
+  ceasefireState(): { startTick: number; endTick: number; durationSeconds: number; proposer: Team } | null {
+    return this.ceasefire ? structuredClone(this.ceasefire) : null
+  }
+  ceasefireRemainingSeconds(): number {
+    if (!this.ceasefire) return 0
+    return ceasefireRemainingSeconds(this.ceasefire.startTick, this.ceasefire.endTick, this.tick)
+  }
   setFaction(team: Team, faction: Faction) {
     if (this.tick !== 0 || team < 0 || team >= this.factions.length || !(faction in FACTIONS)) return false
     this.factions[team] = faction
@@ -1039,12 +1260,8 @@ export class RTSGame {
   private collisionRadius(unit:UnitState|undefined){return unit?.type==='giant-mech'?GIANT_MECH_COLLISION_RADIUS:unit?.type==='carrier'?38:15}
   private structureAxes(building:BuildingState):number[]{
     if(building.type!=='wall'&&building.type!=='gate')return[0]
-    const neighbors=this.buildings.filter(other=>other.id!==building.id&&other.team===building.team&&(other.type==='wall'||other.type==='gate')&&D(other,building)<90).sort((a,b)=>a.id-b.id)
-    const axis=neighbors.reduce((sum,other)=>{const angle=Math.atan2(other.y-building.y,other.x-building.x);return{x:sum.x+Math.cos(2*angle),y:sum.y+Math.sin(2*angle)}},{x:0,y:0})
-    const nearest=neighbors[0],fallback=nearest?Math.atan2(nearest.y-building.y,nearest.x-building.x):0,dominant=Math.hypot(axis.x,axis.y)>.01?Math.atan2(axis.y,axis.x)/2:fallback
+    const {dominant,connections}=fortificationAxes(building,fortificationDirectNeighbors(this.buildings,building))
     if(building.type==='gate')return[dominant]
-    const connections:number[]=[]
-    for(const neighbor of neighbors){const direction=Math.atan2(neighbor.y-building.y,neighbor.x-building.x),candidate=((direction%Math.PI)+Math.PI)%Math.PI;if(!connections.some(existing=>Math.abs(Math.sin(candidate-existing))<.22))connections.push(candidate)}
     return connections.length>1?connections:[dominant]
   }
   private structureDistance(building:BuildingState,point:Point){
@@ -1163,6 +1380,7 @@ export class RTSGame {
   trainFailureReason(type: UnitType, team: Team = 0, producerId?: number) {
     if (this.winner !== null || this.draw) return '戰局已結束，不能再訓練部隊。'
     if (type === 'priest') return '神父由教會在有傷兵需要治療時派出，不需手動訓練。'
+    if (type === 'carrier-plane') return '艦載機由航母攜帶，不需手動訓練。'
     if (this.era[team] < UNIT[type].era) return `需要進入${ERAS[UNIT[type].era]}才能訓練${UNIT_NAMES[type]}。`
     if (type === 'giant-mech' && !this.hasTech(team, 'giant-mech-engineering')) return '需要先完成「巨神兵工程」研究。'
     if (type === 'b2' && !this.hasTech(team, 'strategic-nuclear-weapons')) return '需要先完成「戰略核武」研究。'
@@ -1247,6 +1465,10 @@ export class RTSGame {
     if(type==='quarry'&&!this.nodes.some(node=>node.type==='stone'&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&D(node,{x,y})<=180))return '石礦必須蓋在石堆附近（180 單位內），完工後會慢慢補充石材。'
     return ''
   }
+  // v1.765（A-13）：牆線段位是否已落在既有己方牆／門上。轉角／分叉的接點本就有一段牆，
+  // 拉線經過該點不應視為重疊失敗——main.ts runBuildAt 遇此跳過續建（多人權威端逐段獨立處理亦同）。
+  // 門檻與 buildFailureReason 的重疊判定一致（兩半徑＋8）；敵方牆段或非牆建築不算已銜接。
+  fortificationJoined(type:BuildingType,x:number,y:number,team:Team){return this.buildings.some(building=>building.team===team&&(building.type==='wall'||building.type==='gate')&&D(building,{x,y})<BUILDING[type].radius+BUILDING[building.type].radius+8)}
   build(type: BuildingType, x: number, y: number, team: Team = 0, workerIds: number[] = [...this.selected]) {
     const reason=this.buildFailureReason(type,x,y,team,workerIds)
     if(reason){this.alertOnce(`build:${reason}`,reason);return false}
@@ -1333,15 +1555,21 @@ export class RTSGame {
     // within the old route's 48-unit tolerance or a stall retry is pending.
     // Otherwise ships can keep following a stale A* corner after the player
     // has redirected them to a nearby safe point.
-    for(const id of validIds){this.movementRoutes.delete(id);this.movementProgress.delete(id);this.movementRetryAt.delete(id);const unit=this.units.find(value=>value.id===id);if(unit&&AIR_SORTIE_SECONDS[unit.type])delete unit.airHoldPoint}
+    for(const id of validIds){this.movementRoutes.delete(id);this.movementProgress.delete(id);this.movementRetryAt.delete(id);this.movementCoastEscape.delete(id);const unit=this.units.find(value=>value.id===id);if(unit&&AIR_SORTIE_SECONDS[unit.type])delete unit.airHoldPoint}
     if(mode==='demolish'){
-      const nearestOwnedBuilding=this.buildings.filter(value=>value.team===team).map(value=>({building:value,distance:D(value,{x,y})})).filter(value=>value.distance<=buildingCommandPickRadius(value.building.type)).sort((a,b)=>a.distance-b.distance||a.building.id-b.building.id)[0]?.building
+      const nearestOwnedBuilding=this.buildings.filter(value=>value.team===team).map(value=>({building:value,distance:D(value,{x,y})})).filter(value=>value.distance<=buildingCommandPickRadius(value.building.type)||demolishPickHit(value.building,x,y)).sort((a,b)=>a.distance-b.distance||a.building.id-b.building.id)[0]?.building
       const building=nearestOwnedBuilding?.type==='hq'?undefined:nearestOwnedBuilding
       const attackers=this.units.filter(unit=>validIds.includes(unit.id)&&unit.type!=='transport')
-      if(!building||!attackers.length){this.alertOnce('demolish-invalid','拆除模式需選取拓荒者或作戰部隊，再指定一座非主城的己方建築。');this.recordReplay({kind:'command',x,y,team,ids:validIds.filter(id=>this.units.some(unit=>unit.id===id&&unit.type!=='transport')),mode});return false}
+      // v1.771（A-7）：核倒數中的 B-2 已鎖定核打擊，拆除令不可能生效；
+      // 直接排除，不讓它掛上拆除旗標——倒數結束後旗標殘留（targetId
+      // 已清空）會擋住無彈 B-2 的返場補彈判斷。其他部隊照常執行拆除。
+      const countdownBombers=attackers.filter(unit=>unit.type==='b2'&&unit.nuclearCountdown!==undefined)
+      if(countdownBombers.length)this.alertOnce('demolish-countdown','B-2 核打擊倒數中，無法改派拆除任務。')
+      const effectiveAttackers=attackers.filter(unit=>!(unit.type==='b2'&&unit.nuclearCountdown!==undefined))
+      if(!building||!effectiveAttackers.length){if(countdownBombers.length&&building)this.alertOnce('demolish-countdown','B-2 核打擊倒數中，無法改派拆除任務。');else if(nearestOwnedBuilding?.type==='hq')this.alertOnce('demolish-hq','拆除模式只能指定非主城的己方建築。');else this.alertOnce('demolish-invalid','拆除模式需選取拓荒者或作戰部隊，再指定一座非主城的己方建築。');this.recordReplay({kind:'command',x,y,team,ids:validIds.filter(id=>this.units.some(unit=>unit.id===id&&unit.type!=='transport')),mode});return false}
       if(!this.units.some(unit=>unit.demolishTarget&&(unit.targetId===building.id||unit.airReturnTargetId===building.id))){building.demolishStartHp=building.hp;building.demolishWork=0}
-      for(const unit of attackers){unit.targetId=building.id;unit.target=null;unit.harvestId=null;unit.demolishTarget=true;unit.attackMove=false;if(unit.airReturning){unit.airReturnTarget=null;unit.airReturnTargetId=building.id;unit.targetId=null}delete unit.patrol;delete unit.guardPoint}
-      this.recordReplay({kind:'command',x,y,team,ids:attackers.map(unit=>unit.id),mode})
+      for(const unit of effectiveAttackers){unit.targetId=building.id;unit.target=null;unit.harvestId=null;unit.demolishTarget=true;unit.attackMove=false;if(unit.airReturning){unit.airReturnTarget=null;unit.airReturnTargetId=building.id;unit.targetId=null}this.clearStandingOrder(unit)}
+      this.recordReplay({kind:'command',x,y,team,ids:effectiveAttackers.map(unit=>unit.id),mode})
       return true
     }
     if(mode==='behavior-attack'||mode==='behavior-defense'){
@@ -1359,7 +1587,7 @@ export class RTSGame {
     }
     const friendlyTransport=this.units.find(unit=>unit.team===team&&unit.type==='transport'&&unit.embarkedOn===null&&D(unit,{x,y})<38)
     const target=this.units.find(u=>u.embarkedOn===null&&!this.isAlly(u.team,team)&&D(u,{x,y})<28)??this.buildings.find(b=>!this.isAlly(b.team,team)&&D(b,{x,y})<BUILDING[b.type].radius+12)
-    const repairYard=mode==='move'?this.buildings.filter(building=>building.team===team&&building.type==='mech-yard'&&building.hp>0&&building.progress>=1&&D(building,{x,y})<=buildingCommandPickRadius(building.type)).sort((a,b)=>D(a,{x,y})-D(b,{x,y})||a.id-b.id)[0]:undefined
+    const repairYard=mode==='move'?this.buildings.filter(building=>building.team===team&&building.type==='mech-yard'&&building.hp>0&&building.progress>=1&&(D(building,{x,y})<=buildingCommandPickRadius(building.type)||repairPickHit(building,x,y))).sort((a,b)=>D(a,{x,y})-D(b,{x,y})||a.id-b.id)[0]:undefined
     const airAttackWarning=this.commandAirAttackWarning(x,y,team,validIds)
     const unfinished=mode==='move'&&!friendlyTransport?this.unfinishedBuildingAt(x,y,team):undefined
     const node=this.nodes.find(n=>(n.amount>0||this.isNaturalRegrowthNode(n))&&!this.inFallout(n)&&D(n,{x,y})<(n.type==='stone'?58:42))
@@ -1372,12 +1600,15 @@ export class RTSGame {
         delete u.patrol;delete u.guardPoint
         continue
       }
-      if(repairYard&&u.type==='giant-mech'&&u.hp<u.maxHp){u.repairBuildingId=repairYard.id;u.target=null;u.targetId=null;u.harvestId=null;u.attackMove=false;delete u.patrol;delete u.guardPoint;continue}
+      if(repairYard&&u.type==='giant-mech'&&u.hp<u.maxHp){u.repairBuildingId=repairYard.id;u.target=null;u.targetId=null;u.harvestId=null;u.attackMove=false;this.clearStandingOrder(u);continue}
       if(friendlyTransport&&u.type!=='transport'&&UNIT[u.type].domain==='land'){
         u.behavior='attack';u.attackMove=false;delete u.patrol;delete u.guardPoint;u.boardTargetId=friendlyTransport.id;u.targetId=null;u.harvestId=null;u.target=null;continue
       }
       delete u.repairBuildingId
       delete u.demolishTarget
+      // v1.788（20 項）：玩家直接對返艦中的艦載機下令時，取消返艦，
+      // 改以出擊狀態執行新命令；續航照常走，到時仍會返艦。
+      if(u.type==='carrier-plane'&&u.carrierState==='returning'){u.carrierState='sortie';delete u.airHoldPoint}
       u.boardTargetId=null
       if(u.type!=='worker'&&u.type!=='transport')u.behavior=mode==='patrol'?'patrol':mode==='guard'?'defense':'attack'
       const attackTarget=target&&('queue'in target||this.canAttackUnit(u.type,target.type))?target:undefined
@@ -1416,6 +1647,167 @@ export class RTSGame {
     ship.target=null
     return true
   }
+  // A fixed-wing orbit is only flyable when its radius is at least the
+  // aircraft's minimum turn radius: following a tighter moving orbit point
+  // needs a turn rate above the steering limit, so the aircraft chases it
+  // forever in a wide, erratic swing instead of settling on the orbit.
+  // The regular bomber (turn radius 210) could never track the designed
+  // 126-unit hold orbit or its ~136-unit attack orbit, so from the moment
+  // it was produced it circled endlessly and only rarely reached a firing
+  // position. v1.795（A-4）：量測確認偵察機（180）、截擊機（180）、
+  // B-2（200）同病——待命 20–40 秒半徑標準差仍 54–64、擺動 88–281，
+  // 核倒數撤離盤旋標準差約 100、拆除目標消失後待命標準差約 125；
+  // 下限改為全部固定翼都取轉彎半徑 ×1.15（偵察機／截擊機 207、
+  // B-2 230），艦載機與轟炸機沿用舊值。B-2 撤離盤旋亦同。
+  private airOrbitRadius(u:UnitState,baseRadius:number){
+    return Math.max(baseRadius,(UNIT_TURN_RADIUS[u.type]??230)*1.15)
+  }
+  // A fixed-wing aircraft joins its orbit by aiming at a point a fixed lead
+  // ahead of its own angle around the orbit centre, instead of chasing a
+  // point whose phase is set by the global clock. The clock-phased point
+  // could sit anywhere relative to a freshly produced aircraft, so it spent
+  // ~30s swinging through the hold point before settling on a stable circle;
+  // the relative phase puts it on a stable circle (radius = design radius
+  // * cos(lead), ~226 for the bomber) within a few seconds. v1.795
+  // （A-4）：偵察機／截擊機／B-2 的時鐘相位盤旋點同樣與剛生產或剛失去
+  // 目標的飛機位置無關，待命與守點盤旋 20–40 秒仍大幅擺動；全部固定翼
+  // 改以自身相對盤旋中心角度＋固定前置角決定盤旋點，艦載機與轟炸機
+  // 沿用舊做法，B-2 撤離盤旋亦同。
+  private airOrbitAngle(u:UnitState,centre:Point,direction:number,baseAngle:number){
+    const lead=.35
+    const angle=Math.hypot(u.x-centre.x,u.y-centre.y)>1?Math.atan2(u.y-centre.y,u.x-centre.x):(u.heading??0)
+    return angle+direction*lead
+  }
+  // v1.797（A-6）：倒數期間的撤離軌道角。B-2 若在軌道圓內（例如機場在
+  // 倒數中段被毀、待命中心設在當下位置，B-2 正好在圓心），相對相位
+  // 軌道點會讓它從圓心向外螺旋、繞出約 400 半徑的大弧切進爆心（實
+  // 測 P1：圓心距爆心 587、軌道本身近側 357 安全，但 B-2 螺旋到 194
+  // 而被自己的核爆炸死；P3 D=350：倒數開始距圓心 218，螺旋到距爆
+  // 心 165 而炸死）。圓內時改用遠離爆心側的軌道角（圓心→遠離爆心
+  // 方向），先飛到遠側再接正常盤旋；只在倒數最後 5 秒（nuclearCountdown
+  // ≤ 5）生效——前段倒數與停戰凍結（倒數凍在 8 秒以上）完全不受影
+  // 響，正常盤旋相位不被打亂（整圓觸發若全程生效，會在 30 秒停戰盤
+  // 旋中反覆打斷軌道、打亂進場相位，S6 迴歸引爆時 175 而炸死）；最
+  // 後 5 秒若還在圓內，才是真正需要緊急遠離的時刻。只在倒數期間
+  // （nuclearAim 存在）生效。逐 tick 由現有位置確定性算出，不新增
+  // 狀態欄位，快照／重播不用改。
+  private nuclearEgressOrbitAngle(u:UnitState,centre:Point,orbitRadius:number,direction:number,baseAngle:number){
+    const angle=this.airOrbitAngle(u,centre,direction,baseAngle)
+    const aim=u.nuclearAim
+    if(!aim)return angle
+    if(u.nuclearCountdown===undefined||u.nuclearCountdown>5)return angle
+    if(Math.hypot(u.x-centre.x,u.y-centre.y)>=orbitRadius)return angle
+    const d=D(centre,aim)
+    if(d<1)return angle
+    const farAngle=Math.atan2(centre.y-aim.y,centre.x-aim.x)
+    const uAngle=Math.hypot(u.x-centre.x,u.y-centre.y)>1?Math.atan2(u.y-centre.y,u.x-centre.x):(u.heading??0)
+    // 已在遠側（圓心角與遠離爆心方向差 <0.6）時交回正常盤旋、繼續飛
+    // 行：遠側點是固定點，B-2 到了會卡在 move() 到達容差內不動（實測
+    // 無機場 r=150：最後 2.7 秒零位移），交回相對相位後軌道點隨位置
+    // 移動，B-2 繼續繞圈不停駐。
+    if(Math.abs(Math.atan2(Math.sin(farAngle-uAngle),Math.cos(farAngle-uAngle)))<.6)return angle
+    return farAngle
+  }
+  // v1.794（A-3）：重型固定翼返航進場。轟炸機／B-2 轉彎半徑 200–210，
+  // 從近處以未對準的航向直飛固定整補點時，move() 會追著該點落入半徑
+  // 約一圈轉彎半徑的穩定繞圈：實測 8 個進場角度裡，轟炸機 4 個、B-2
+  // 3 個角度永遠進不了整補，最接近機場中心 129–147（整補半徑 90），
+  // 返航任務就此凍結。改飛標準進場：跑道軸線是機場中心到整補點的
+  // 方向；未對準或還沒越過進場點時，先飛到整補點外 500 處的進場點
+  // （夠遠，轉一圈也能對準），再沿軸線直飛整補點。已對準、已越過
+  // 進場點、或離整補點 700 以上時直接飛整補點，遠處進場行為不變。
+  // 只看當下幾何，不新增狀態欄位，所以快照／重播不用改。
+  private airServiceApproachPoint(u:UnitState,airfield:BuildingState,servicePoint:Point):Point{
+    const dx=servicePoint.x-airfield.x,dy=servicePoint.y-airfield.y,len=Math.hypot(dx,dy)||1,ax=dx/len,ay=dy/len
+    const along=(u.x-servicePoint.x)*ax+(u.y-servicePoint.y)*ay
+    const bearing=Math.atan2(servicePoint.y-u.y,servicePoint.x-u.x),heading=u.heading??bearing
+    const aligned=Math.abs(Math.atan2(Math.sin(bearing-heading),Math.cos(bearing-heading)))<.8
+    if(along>400||(along>0&&aligned)||D(u,servicePoint)>700)return servicePoint
+    const fix={x:servicePoint.x+ax*500,y:servicePoint.y+ay*500}
+    // 進場點必須可達：出界、在永久核災焦土內、或去路穿過焦土時
+    // move() 會在地圖邊界／焦土邊緣把飛機永遠卡住（實測：B-2 核爆後
+    // 返航，進場點落在爆心 23 處，飛機卡在焦土邊緣 152 處不動，
+    // 連整補都進不了；見 tests/v2.test.mjs:802 戰略核武測試），
+    // 改回直飛整補點（舊行為）。去路以 100 單位取樣並留 100 餘裕，
+    // 因飛機轉彎時的實際路徑會偏離直線約一個轉彎半徑。
+    const nearFallout=(p:Point,margin:number)=>this.falloutZones.some(zone=>D(zone,p)<zone.radius+margin)
+    // v1.795（A-4）：倒數期間焦土尚未生成，但落點已定（nuclearAim）；
+    // 東側進場點若在落點附近，引爆後會落在焦土裡。把待爆落點視為
+    // 虛擬焦土（半徑 NUCLEAR_FALLOUT_RADIUS），否則 B-2 末段會朝爆
+    // 心方向的東側點飛、引爆時停在爆心旁，返航還要從焦土邊緣轉向
+    // （實測：引爆時距機場 407、距爆心 246，返航在焦土邊緣卡死）。
+    const pendingBlast=u.nuclearBombLoaded&&u.nuclearAim?{x:u.nuclearAim.x,y:u.nuclearAim.y,radius:NUCLEAR_FALLOUT_RADIUS}:null
+    const nearFalloutOrBlast=(p:Point,margin:number)=>(pendingBlast?D(pendingBlast,p)<pendingBlast.radius+margin:false)||nearFallout(p,margin)
+    const fixUsable=(p:Point):boolean=>{
+      if(p.x<20||p.x>WORLD.width-20||p.y<20||p.y>WORLD.height-20||nearFalloutOrBlast(p,100))return false
+      const dist=D(u,p),steps=Math.max(1,Math.ceil(dist/100))
+      for(let i=1;i<steps;i++){if(nearFalloutOrBlast({x:u.x+(p.x-u.x)*i/steps,y:u.y+(p.y-u.y)*i/steps},100))return false}
+      return true
+    }
+    if(fixUsable(fix))return fix
+    // v1.795（A-4）：東側進場點不可用（焦土／出界）時，改用西側
+    // 進場點（整補點反向 250）分段進場：先飛到西側點，再沿跑道
+    // 軸線直飛整補點。否則近處未對準的直飛會以轉彎半徑繞著整補
+    // 點打轉（實測距機場 123–277、35 秒進不了整補）。西側點只在
+    // 未對準時回傳（對準時直飛即可），且到點後（15 內）改回整補
+    // 點——這兩個條件讓它在飛往西側點途中不跳變：飛往西側點時
+    // 航向朝西、與整補點方位差約 π，始終未對準；到點後改直飛，
+    // 沿軸線向東正是對準方向。上一版 `along<-400 即改直飛` 會在
+    // 距西側點 100 處翻回直飛、再翻回西側點，兩次大迴圈多花 12 秒。
+    // 距離取 250 而非東側的 500：西側點只是掉頭分段，不必留整段
+    // 進場跑道；500 時 B-2 要多飛 250 才掉頭，掉頭半圓又衝過頭
+    // 290，整補在引爆後 10 秒才開始、裝回核彈要 35.1 秒（超標
+    // 0.1 秒）；250 時倒數內即可完成掉頭並對準東飛。
+    const westFix={x:servicePoint.x-ax*250,y:servicePoint.y-ay*250}
+    if(!aligned&&D(u,westFix)>15&&fixUsable(westFix))return westFix
+    return servicePoint
+  }
+  // v1.788（20 項）：航母七機編隊管理。只由 update() 每 tick 呼叫
+  // 一次，全部用 tick／距離／id 等確定性輸入，不用隨機與時間，
+  // 所以存檔、重播與多人快照與一般單位一致。
+  private carrierWingTarget(carrier:UnitState){
+    const range=this.attackRange(carrier)
+    // 玩家（或 AI）給航母的指定目標優先：只要目標還活著就只打它，
+    // 即使還在射程外也不改打別的，等航母靠近到射程內再出動。
+    const ordered=this.units.find(v=>v.id===carrier.targetId&&v.embarkedOn===null&&!this.isAlly(v.team,carrier.team)&&this.canAttackUnit('carrier',v.type))??this.buildings.find(v=>v.id===carrier.targetId&&!this.isAlly(v.team,carrier.team))
+    if(ordered)return D(ordered,carrier)<=range?ordered:undefined
+    const candidates=[...this.units.filter(v=>v.embarkedOn===null&&!this.isAlly(v.team,carrier.team)&&this.canAttackUnit('carrier',v.type)&&this.isVisible(carrier.team,v)&&D(v,carrier)<=range),...this.buildings.filter(b=>!this.isAlly(b.team,carrier.team)&&this.isVisible(carrier.team,b)&&D(b,carrier)<=range)]
+    // 依射程與目標類型：COUNTERS 越高越優先（艦艇／建築在前），
+    // 同分以距離、id 決定，結果確定。
+    return candidates.sort((a,b)=>D(carrier,a)/(COUNTERS.carrier[a.type]??1)-D(carrier,b)/(COUNTERS.carrier[b.type]??1)||a.id-b.id)[0]
+  }
+  private updateCarrierWings(dt:number){
+    for(const carrier of this.units.filter(unit=>unit.type==='carrier'&&unit.hp>0).sort((a,b)=>a.id-b.id)){
+      const airborne=this.units.filter(unit=>unit.type==='carrier-plane'&&unit.carrierId===carrier.id)
+      // 舊存檔／手動建立的航母沒有編隊欄位：第一次見到就補滿七架
+      // 待命；已有出動機或整補中的不補（戰損不立即重生，見下段）。
+      if(carrier.carrierWingReady===undefined)carrier.carrierWingReady=Math.max(0,CARRIER_WING_SIZE-airborne.length-(carrier.carrierWingServicing?.length??0))
+      if(carrier.carrierWingServicing===undefined)carrier.carrierWingServicing=[]
+      if(carrier.carrierWingServicing.length){
+        for(const entry of carrier.carrierWingServicing)entry.remaining=Math.max(0,entry.remaining-dt)
+        const done=carrier.carrierWingServicing.filter(entry=>entry.remaining<=0)
+        if(done.length){carrier.carrierWingReady=Math.min(CARRIER_WING_SIZE,carrier.carrierWingReady+done.length);carrier.carrierWingServicing=carrier.carrierWingServicing.filter(entry=>entry.remaining>0)}
+      }
+      const focus=this.carrierWingTarget(carrier)
+      if(focus&&carrier.carrierWingReady>0){
+        const usedSlots=new Set([...airborne.map(unit=>unit.carrierSlot),...carrier.carrierWingServicing.map(entry=>entry.slot)])
+        let launched=0
+        while(carrier.carrierWingReady>0){
+          const slot=[0,1,2,3,4,5,6].find(value=>!usedSlots.has(value))
+          if(slot===undefined)break
+          usedSlots.add(slot)
+          const angle=slot/CARRIER_WING_SIZE*Math.PI*2,plane=this.spawnUnit(carrier.team,'carrier-plane',carrier.x+Math.cos(angle)*48,carrier.y+Math.sin(angle)*48)
+          plane.carrierId=carrier.id;plane.carrierSlot=slot;plane.carrierState='sortie';plane.airFlightRemaining=AIR_SORTIE_SECONDS['carrier-plane'];plane.targetId=focus.id;plane.target=null;plane.attackMove=false;delete plane.airHoldPoint
+          carrier.carrierWingReady--;launched++
+        }
+        if(launched>0)this.events.push({type:'warning',team:carrier.team,message:`航空母艦出動 ${launched} 架艦載機。`})
+      }
+      // 集火：航母改打新目標時，出動中的艦載機一律跟著換目標。
+      if(focus)for(const plane of this.units.filter(unit=>unit.type==='carrier-plane'&&unit.carrierId===carrier.id&&unit.carrierState==='sortie'&&unit.hp>0)){
+        if(plane.targetId!==focus.id){plane.targetId=focus.id;plane.target=null;delete plane.airHoldPoint}
+      }
+    }
+  }
   private movementSpeed(u:UnitState,speedMultiplier=1,timeOffset=0){
     const stat=UNIT[u.type],wading=u.type==='giant-mech'&&!isLandAt(this.mapId,u.x,u.y),shockFactor=this.nuclearShockFactor(u,timeOffset),urgentShockCompensation=speedMultiplier>1?speedMultiplier/shockFactor:speedMultiplier
     return stat.speed*MAP_SCALE*this.faction(u.team).mobility*(NAVAL_COMBAT_TYPES.includes(u.type)&&this.hasTech(u.team,'naval')?1.2:1)*(u.type==='cavalry'&&this.factions[u.team]==='guoyu'&&this.hasTech(u.team,'swiftcavalry')?1.25:1)*urgentShockCompensation*(wading?.48:1)*shockFactor
@@ -1427,7 +1819,7 @@ export class RTSGame {
       if(D(u,p)<=gap)return false
     }
     const destinationDistance=D(u,p),stat=UNIT[u.type],speed=this.movementSpeed(u,speedMultiplier),turnRadius=UNIT_TURN_RADIUS[u.type]??(stat.domain==='sea'?190:230),arrivalGap=stat.domain==='sea'?gap+(gap<60?Math.min(34,Math.max(20,this.collisionRadius(u)*.9)):1):gap+1
-    if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);return true}
+    if(destinationDistance<=arrivalGap){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);this.movementCoastEscape.delete(u.id);return true}
     const start={x:u.x,y:u.y}
     const approachBuildingId=this.buildings.find(building=>building.type!=='wall'&&building.type!=='gate'&&D(building,p)<=gap+this.collisionRadius(u)+1)?.id
     const hasIslands=MAPS[this.mapId].islands.length>0
@@ -1455,7 +1847,13 @@ export class RTSGame {
         const shoreNormal=coastNormalAt(this.mapId,point.x,point.y),localStep=D(start,point)<=Math.max(1,speed*dt*1.05),clearance=(localStep&&heading!==undefined?navalHullTurnClearance(u.type,this.collisionRadius(u),u.heading??heading,heading,shoreNormal):navalHullClearance(u.type,this.collisionRadius(u),heading,shoreNormal))+7
         if(isLandAt(this.mapId,point.x,point.y))return false
         const shoreGap=coastDistance(this.mapId,point.x,point.y)-clearance
-        if(shoreGap>=0)return true
+        // v1.789（21 項）：岸距檢查留 5 單位寬容。clearance 已含 7 單位安全餘裕，
+        // 寬容 5 後船體掃掠邊緣仍離岸至少 2 單位、船身中心仍在水中（isLandAt 另
+        // 行檢查），不會觸岸或上岸。需要寬容是因為海岸細節波浪會讓掃掠淨距在
+        // 一步之內擺動數十單位：嚴格的 >=0 會把明明可以通行的淺水切成一堵牆，
+        // 船在岸距 110 的水域每步都差 2–4 單位而被判不合法，只能前進一格、倒退
+        // 兩格地蠕行；A* 鄰格也因此全數被封，連航線都建不出來。
+        if(shoreGap>=-5)return true
         // A ship can be left inside its own shore-clearance envelope after a
         // tight turn or a route correction. Requiring the next hull pose to be
         // fully clear makes every small steering step fail, so allow only
@@ -1506,12 +1904,16 @@ export class RTSGame {
     const shipProbe={x:start.x+Math.cos(shipProbeHeading)*shipProbeDistance,y:start.y+Math.sin(shipProbeHeading)*shipProbeDistance}
     const seaObstacleAhead=stat.domain==='sea'&&(!validTerrain(shipProbe,shipProbeHeading)||blockedByBuilding(shipProbe)||blockedByFallout(shipProbe))
     let route=this.movementRoutes.get(u.id)
-    if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);route=undefined}
-    else if(route)route.goal={...p}
+    if(route&&D(route.goal,p)>48){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);this.movementCoastEscape.delete(u.id);route=undefined}
+    // v1.816（A-25）：航線目標只取純座標。move() 的目的地常是單位／
+    // 建築物件本身（帶 hp、targetId 等全部欄位），舊寫法 {...p} 會把
+    // 整份單位快照拷進航線目標；目標只用 x／y 比對距離，其餘欄位
+    // 從未被讀取，卻會隨單位移動而過時、撐大快照。以下各處同理。
+    else if(route)route.goal={x:p.x,y:p.y}
     const routeCaptureRadius=stat.domain==='sea'?Math.max(24,Math.min(56,turnRadius*.16)):18
     if(route){
       while(route.index<route.waypoints.length&&D(u,route.waypoints[route.index])<routeCaptureRadius)route.index++
-      if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);route=undefined}
+      if(route.index>=route.waypoints.length){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.delete(u.id);this.movementCoastEscape.delete(u.id);route=undefined}
       else if(stat.domain==='sea'){
         // Ships need room to turn. Advance along a safe, clear lookahead segment
         // instead of orbiting a tight A* corner waypoint they can no longer hit.
@@ -1537,7 +1939,7 @@ export class RTSGame {
       const bypassObstacle=route.bypassObstacleId===undefined?undefined:this.buildings.find(building=>building.id===route!.bypassObstacleId)
       const bypassBearing=bypassObstacle?Math.atan2(u.y-bypassObstacle.y,u.x-bypassObstacle.x):undefined
       if(!progress||D(progress.goal,p)>48){
-        this.movementProgress.set(u.id,{goal:{...p},bestDistance:routeDistance,lastProgressTick:this.tick})
+        this.movementProgress.set(u.id,{goal:{x:p.x,y:p.y},bestDistance:routeDistance,lastProgressTick:this.tick})
       }else if(bypassObstacle&&bypassBearing!==undefined&&route.bypassDirection!==undefined){
         if(progress.bypassObstacleId!==bypassObstacle.id||progress.bypassBearing===undefined){
           progress.bypassObstacleId=bypassObstacle.id;progress.bypassBearing=bypassBearing;progress.bypassArcProgress=0;progress.lastProgressTick=this.tick
@@ -1553,26 +1955,102 @@ export class RTSGame {
           // Tangential ship motion can keep its distance from a waypoint flat
           // while turning around an obstruction. Count angular progress, but
           // cap the bypass arc so a hull cannot circle the same obstacle forever.
-          this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.set(u.id,{goal:{...p},tick:this.tick+10});route=undefined
+          this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.set(u.id,{goal:{x:p.x,y:p.y},tick:this.tick+10});route=undefined
         }
       }else if(routeDistance<progress.bestDistance-5){
         progress.bestDistance=routeDistance;progress.lastProgressTick=this.tick;delete progress.bypassObstacleId;delete progress.bypassBearing;delete progress.bypassArcProgress
       }else if(this.tick-progress.lastProgressTick>=60){
-        // A nominal A* path can still fail to make headway when a hull cannot
-        // reach its next corner under the turn-radius constraint. Discard this
-        // local route promptly and let the normal blocker probe build a fresh
-        // path from the ship's actual position instead of leaving it in an
-        // orbit for several more seconds.
-        this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.set(u.id,{goal:{...p},tick:this.tick+10});route=undefined
+        // v1.789（21 項）：A nominal A* path can still fail to make headway when a hull cannot
+        // reach its next corner under the turn-radius constraint. If the hull is
+        // inside its own near-shore approach margin, rebuilding the same route
+        // from the same pocket only replays the same trap: the probe fires
+        // again, the first waypoint is a short hop, and the ship creeps back
+        // to the same blocked step. Detour first to deep water for this hull,
+        // where the ship actually has room to complete its turn; the original
+        // goal resumes from there with a fresh route. A detour route that
+        // stalls again falls back to the plain discard below instead of
+        // detouring forever. The deep-water point is scanned along the ship's
+        // current heading, not straight offshore: reaching a point due south
+        // would itself require the turn the ship cannot make yet, while the
+        // water ahead along the hull is reachable without turning at all.
+        const insideApproachMargin=coastDistance(this.mapId,u.x,u.y)<navalApproachMargin(u.type)
+        let deepWater:Point|null=null
+        if(insideApproachMargin){
+          const scanHeading=u.heading??0,margin=navalApproachMargin(u.type)
+          for(let distance=24;distance<=600;distance+=24){
+            const candidate={x:u.x+Math.cos(scanHeading)*distance,y:u.y+Math.sin(scanHeading)*distance}
+            if(candidate.x<25||candidate.x>WORLD.width-25||candidate.y<25||candidate.y>WORLD.height-25)break
+            if(coastDistance(this.mapId,candidate.x,candidate.y)>=margin){deepWater=candidate;break}
+          }
+          deepWater??=coastalPoint(this.mapId,u,'sea',margin)
+        }
+        if(deepWater&&D(u,deepWater)>routeCaptureRadius&&!route.openWaterDetour){
+          route={goal:{x:p.x,y:p.y},waypoints:[deepWater],index:0,openWaterDetour:true};this.movementRoutes.set(u.id,route);this.movementProgress.set(u.id,{goal:{x:p.x,y:p.y},bestDistance:D(u,deepWater),lastProgressTick:this.tick});this.movementRetryAt.delete(u.id)
+        }else{
+          // Discard this local route promptly and let the normal blocker probe build a fresh
+          // path from the ship's actual position instead of leaving it in an
+          // orbit for several more seconds.
+          this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);this.movementRetryAt.set(u.id,{goal:{x:p.x,y:p.y},tick:this.tick+10});route=undefined
+        }
       }
     }else if(!route)this.movementProgress.delete(u.id)
     let movementTarget=route?.waypoints[route.index]??p
     let d=D(u,movementTarget), desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x), angle=desiredAngle
     const steered=stat.domain==='sea'||stat.domain==='air'
-    const previousHeading=u.heading??desiredAngle,navigationDistance=route?D(u,route.waypoints[route.index]):destinationDistance,navigationGap=route?routeCaptureRadius:arrivalGap,approachSpan=Math.max(72,turnRadius*1.25),approachFactor=stat.domain==='sea'?clamp((navigationDistance-navigationGap)/approachSpan,.28,1):1,stepSpeed=speed*approachFactor,turnBudget=steered?Math.min(Math.PI,stepSpeed/turnRadius*dt):0
-    const steerToward=(targetAngle:number)=>{
+    const previousHeading=u.heading??desiredAngle,navigationDistance=destinationDistance,navigationGap=route?routeCaptureRadius:arrivalGap,approachSpan=Math.max(72,turnRadius*1.25),approachFactor=stat.domain==='sea'?clamp((navigationDistance-navigationGap)/approachSpan,.28,1):1,stepSpeed=speed*approachFactor,
+    // v1.789（21 項）：接近路點的減速只縮短每步前進距離，不應同時壓低轉舵率——
+    // 減速中的船轉得更慢，靠近 A* 路點時幾乎轉不動，只能以 28% 速度蠕行還追不上
+    // 路點。轉舵預算改以未減速的船速計算（與 v1.688 倒退脫困同理），減速時實際
+    // 轉彎半徑反而縮小，慢船轉得更緊；接近最終目標的減速與到達判定仍照常。
+    // 靠近中途路點不再減速：減速依據改為到最終目標的距離，經過路點時保持全速。
+    turnBudget=steered?Math.min(Math.PI,speed/turnRadius*dt):0
+    // v1.789（21 項）：船體迴轉受岸距限制。船頭與岸線法線的夾角決定船體掃掠
+    // 需要的岸距：沿岸平行時只需船寬，橫對岸線時需要整個半船長。淺水裡若照
+    // 目標方向一直轉向，船尾會先掃到岸，之後前進步伐永遠不合法、只能原地
+    // 來回。限制轉向：用與 validTerrain 局部步伐同一條公式（轉向掃掠淨距＋7）
+    // 檢查轉向後的船頭，其需求不得超過現有岸距；往岸距需求較小的方向轉
+    // （回正、沿岸）永遠允許，那是脫困方向。船沿岸開到水深處，限制自然放
+    // 寬，再繼續轉向；在深水（岸距大於半船長＋船寬）時限制恆成立，不影響
+    // 正常迴轉。只限轉舵角，不原地轉向、不放寬任何碰撞或岸距檢查。倒退脫困
+    // 選船頭時也用同一條，否則船頭會經由 reverseHeading 繞過這道限制往南蠕動。
+    const shoreBeam=this.collisionRadius(u),shoreNormal=coastNormalAt(this.mapId,start.x,start.y),shoreCoast=coastDistance(this.mapId,start.x,start.y),shoreClearanceAt=(heading:number)=>navalHullTurnClearance(u.type,shoreBeam,previousHeading,heading,shoreNormal)+7,shoreCurrentClearance=shoreClearanceAt(previousHeading),shoreTurnAllowed=(heading:number)=>stat.domain!=='sea'||shoreClearanceAt(heading)<=shoreCoast||shoreClearanceAt(heading)<=shoreCurrentClearance
+    const steerToward=(targetAngle:number,chooseTurnSide=false)=>{
       const delta=Math.atan2(Math.sin(targetAngle-previousHeading),Math.cos(targetAngle-previousHeading))
+      if(chooseTurnSide&&stat.domain==='sea'&&Math.abs(delta)>2.6){
+        // v1.789（21 項）：近 180° 掉頭時，最短角度永遠是同一個方向（+π，畫面座標
+        // 為向南），南側沒有迴轉空間（世界邊緣或岸線）時船會把船頭頂進死角再也
+        // 轉不出來。兩側各試一步，只選船體實際能走的那側；兩側都可行時選迴轉
+        // 後岸距較大的一側。只影響掉頭方向，不改轉舵率、不原地轉向。
+        const stepLength=Math.max(.1,stepSpeed*dt)
+        const sides=[turnBudget,-turnBudget].map(sign=>{
+          const candidateAngle=previousHeading+sign,candidate={x:start.x+Math.cos(candidateAngle)*stepLength,y:start.y+Math.sin(candidateAngle)*stepLength}
+          return{sign,valid:validTerrain(candidate,candidateAngle)&&!blockedByBuilding(candidate,start,candidateAngle),coast:coastDistance(this.mapId,candidate.x,candidate.y)}
+        })
+        const feasible=sides.filter(side=>side.valid)
+        if(feasible.length===1){angle=previousHeading+feasible[0].sign;return}
+        if(feasible.length===2){const better=feasible[0].coast>=feasible[1].coast?feasible[0]:feasible[1];angle=previousHeading+better.sign;return}
+      }
+      // v1.796（A-5）：倒數期間待爆落點已定，近 180° 掉頭時短邊一側
+      // 可能是爆心方向。待爆落點在致死包絡內時，改走長邊（繞開爆
+      // 心）掉頭：實測停戰後末段進場，短邊掉頭弧最南到爆心 67 處，
+      // 引爆時 B-2 距爆心 245、致死半徑 260，當場炸死；而且撤離盤
+      // 旋直飛整補點也是同一個 180° 掉頭，光擋進場翻轉不夠，掉頭側
+      // 本身必須改。落點只在 B-2 倒數期間存在（nuclearAim），其他
+      // 單位沒有待爆落點，不受影響。掉頭側由落點相對航向決定（落
+      // 點在航向的正角側時往反方向轉），逐 tick 重算；轉過北側後
+      // 短邊方向自然改為北側，方向一致、不會來回擺動。只改掉頭方
+      // 向，不改轉舵率、不原地轉向。
+      if(chooseTurnSide&&stat.domain==='air'&&Math.abs(delta)>2.6&&u.nuclearAim&&D(u,u.nuclearAim)<=NUCLEAR_LETHAL_RADIUS+(UNIT_TURN_RADIUS[u.type]??230)*2+40){
+        const blastBearing=Math.atan2(u.nuclearAim.y-u.y,u.nuclearAim.x-u.x),blastSide=Math.atan2(Math.sin(blastBearing-previousHeading),Math.cos(blastBearing-previousHeading))
+        angle=previousHeading+(blastSide>0?-turnBudget:turnBudget)
+        return
+      }
       angle=previousHeading+Math.max(-turnBudget,Math.min(turnBudget,delta))
+      if(angle!==previousHeading&&!shoreTurnAllowed(angle)){
+        let lo=0,hi=1
+        for(let attempt=0;attempt<10;attempt++){const mid=(lo+hi)/2,candidate=previousHeading+(angle-previousHeading)*mid;if(shoreTurnAllowed(candidate))lo=mid;else hi=mid}
+        angle=previousHeading+(angle-previousHeading)*lo
+      }
     }
     const stepToward=(target:Point,targetGap:number,direction:number)=>{
       const maxStep=stepSpeed*dt,dx=target.x-u.x,dy=target.y-u.y,forward=dx*Math.cos(direction)+dy*Math.sin(direction),lateralSquared=Math.max(0,dx*dx+dy*dy-forward*forward)
@@ -1592,6 +2070,7 @@ export class RTSGame {
       const startShoreGap=coastDistance(this.mapId,start.x,start.y)-navalHullClearance(u.type,this.collisionRadius(u),previousHeading,coastNormalAt(this.mapId,start.x,start.y))-7
       let best:Point|null=null,bestScore=Infinity
       for(const heading of headings){
+        if(!shoreTurnAllowed(heading))continue
         const candidate={x:start.x-Math.cos(heading)*distance,y:start.y-Math.sin(heading)*distance}
         if(!validTerrain(candidate,heading)||blockedByBuilding(candidate,start,heading))continue
         const candidateShoreGap=coastDistance(this.mapId,candidate.x,candidate.y)-navalHullClearance(u.type,this.collisionRadius(u),heading,coastNormalAt(this.mapId,candidate.x,candidate.y))-7
@@ -1604,7 +2083,7 @@ export class RTSGame {
       return best
     }
     if(steered){
-      steerToward(desiredAngle)
+      steerToward(desiredAngle,true)
     }
     let step=stepToward(movementTarget,movementTarget===p?gap:4,angle)
     let next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
@@ -1640,8 +2119,18 @@ export class RTSGame {
       steerToward(escapeAngle)
       step=stepSpeed*dt
       next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
-      if(!validTerrain(next,angle)||blockedByBuilding(next)){step=0;next={...start}}
-    }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
+      if(!validTerrain(next,angle)||blockedByBuilding(next)){
+        // v1.789（21 項）：轉向後的脫困步伐若仍撞上船體包絡，不能直接停住——
+        // 停住時船頭凍結（v1.687：船頭只跟隨實際位移），下一 tick 會算出完全相同
+        // 的失敗步伐，永遠原地循環；而且尾段的倒退備援只在 next 本身不合法時
+        // 才跑，next 被重設回起點後它永遠不會觸發。先試倒退脫困：倒退 1 步會
+        // 實際移動船身，船頭可隨倒退方向微調，下一 tick 才有新的轉向幾何；
+        // 真的連倒退都不合法，才停在原地等航線重建／深水脫困接手。
+        const reversed=reverseEscape()
+        if(reversed){next=reversed}
+        else{step=0;next={...start}}
+      }
+    }else if(route&&(blockedByBuilding(next)||blockedByFallout(next))){this.movementRoutes.delete(u.id);this.movementProgress.delete(u.id);route=undefined;movementTarget=p;d=D(u,p);desiredAngle=Math.atan2(p.y-u.y,p.x-u.x);if(steered)steerToward(desiredAngle,true);else angle=desiredAngle;step=stepToward(p,gap,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     else if(route&&stat.domain==='sea'&&route.bypassObstacleId!==undefined){
       // Keep the chosen side until the whole turning arc has cleared this
       // obstacle. A single safe step beside a building is not enough: dropping
@@ -1715,14 +2204,64 @@ export class RTSGame {
             for(let candidate=last;candidate>index;candidate--)if(clearDirectSegment(anchor,rawWaypoints[candidate])){chosen=candidate;break}
             waypoints.push(rawWaypoints[chosen]);anchor=rawWaypoints[chosen];index=chosen+1
           }
-          route={goal:{...p},waypoints,index:0};this.movementRoutes.set(u.id,route);this.movementRetryAt.delete(u.id);this.movementProgress.set(u.id,{goal:{...p},bestDistance:D(u,waypoints[0]),lastProgressTick:this.tick})
-          movementTarget=route.waypoints[0];d=D(u,movementTarget);desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x);if(steered)steerToward(desiredAngle);else angle=desiredAngle;step=stepToward(movementTarget,4,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
+          // v1.789（21 項）：停滯追蹤的基準必須是整條航線的剩餘長度，不是只到第一個
+          // 路點的距離。舊寫法把 bestDistance 設為 D(u, waypoints[0])（常只有幾十
+          // 單位），之後每 tick 算出的整條航線長度永遠比它大，進展判定永遠不成立，
+          // 於是每條海軍航線不論有沒有前進，60 tick 後一律被當成停滯丟棄重建——
+          // 航母這種慢船根本走不完一條航線，永遠在重建同一條航線的循環裡。
+          route={goal:{x:p.x,y:p.y},waypoints,index:0};this.movementRoutes.set(u.id,route);this.movementRetryAt.delete(u.id);this.movementProgress.set(u.id,{goal:{x:p.x,y:p.y},bestDistance:waypoints.reduce((total,point,waypointIndex)=>total+D(waypointIndex===0?u:waypoints[waypointIndex-1],point),0),lastProgressTick:this.tick})
+          movementTarget=route.waypoints[0];d=D(u,movementTarget);desiredAngle=Math.atan2(movementTarget.y-u.y,movementTarget.x-u.x);if(steered)steerToward(desiredAngle,true);else angle=desiredAngle;step=stepToward(movementTarget,4,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}
         }
       }
-      if(!route)this.movementRetryAt.set(u.id,{goal:{...p},tick:this.tick+20})
+      if(!route)this.movementRetryAt.set(u.id,{goal:{x:p.x,y:p.y},tick:this.tick+20})
+    }
+    // v1.789（21 項）補完：沿岸脫困期間，船頭改朝脫困方向（與岸線平行、往深水走），
+    // 不再每 tick 被拉回目標方位——否則原地迴轉爭取到的船頭會被下一 tick 的前進步伐
+    // 重設回死鎖角度，船永遠在原地來回。脫困方向只在近岸區間內有效，駛出深水或
+    // 逾時（900 tick）即恢復正常轉向。
+    const coastEscape=this.movementCoastEscape.get(u.id)
+    if(coastEscape&&stat.domain==='sea'){
+      if(coastDistance(this.mapId,u.x,u.y)>=navalApproachMargin(u.type)||this.tick-coastEscape.tick>900)this.movementCoastEscape.delete(u.id)
+      else if(steered){steerToward(coastEscape.heading);step=stepToward(movementTarget,movementTarget===p?gap:4,angle);next={x:u.x+Math.cos(angle)*step,y:u.y+Math.sin(angle)*step}}
     }
     if(!validTerrain(next,angle)){
-      if(blockedByFallout(next))next=start
+      if(blockedByFallout(next)){
+        next=start
+        // v1.796（A-5）：焦土邊緣原地轉向。固定翼在焦土邊緣時，前進
+        // 一步會進焦土而被擋下；船頭只在實際位移時更新，轉向進度每
+        // tick 被丟棄，飛機永遠面朝焦土卡住（實測：B-2 核爆後返航，
+        // 停在爆心 152 處、航向 -0.78，70 秒不動，整補／補彈全斷，
+        // 倒數跨返航門檻的返航鏈就此斷掉）。零位移時以本 tick 的轉
+        // 舵預算原地轉向目標方位，不移動、不瞬間轉向；轉到可飛的
+        // 方向後下一步即恢復移動。只限空中單位——地面／海上另有
+        // 各自的脫困路徑，不動。
+        // 續：航向已對準目標方位、但第一步仍擦進焦土時（實測：B-2
+        // 核爆後返航，A* 航線第一路點在焦土邊緣另一側，24 單位取樣
+        // 的 clearDirectSegment 漏掉射線 3.5–14.7 單位處的 0.15 深
+        // 入，航線每 tick 重建、航向已收斂、原地轉向不再進展，飛機
+        // 永遠卡在爆心 150 處），光轉向目標方位不夠——必須往脫困
+        // 側繼續轉。從目標方位往兩側掃描（各 12 格轉舵預算內），找
+        // 最近的下一步不進焦土的航向：已在該航向一格內就直接飛過
+        // 去；還遠時從目前航向往該方向轉一格——必須從目前航向起
+        // 算，否則每 tick 的目標轉向會把進展拉回原地（實測：兩側取
+        // 離焦土較遠者會選回原航向，航向凍在 2.560）。掃描是從同
+        // 一位置確定性算出，逐 tick 重算即可累積，不必另存狀態。
+        if(steered&&stat.domain==='air'&&u.heading!==undefined){
+          u.heading=angle
+          const stepPoint=(heading:number)=>({x:start.x+Math.cos(heading)*step,y:start.y+Math.sin(heading)*step})
+          let escapeHeading:number|undefined
+          for(let offset=1;offset<=12;offset++){
+            const plus=angle+offset*turnBudget,minus=angle-offset*turnBudget
+            if(validTerrain(stepPoint(plus),plus)){escapeHeading=plus;break}
+            if(validTerrain(stepPoint(minus),minus)){escapeHeading=minus;break}
+          }
+          if(escapeHeading!==undefined){
+            const deltaToEscape=Math.atan2(Math.sin(escapeHeading-previousHeading),Math.cos(escapeHeading-previousHeading))
+            if(Math.abs(deltaToEscape)<=turnBudget+1e-9){u.heading=escapeHeading;next=stepPoint(escapeHeading)}
+            else u.heading=previousHeading+Math.sign(deltaToEscape)*turnBudget
+          }
+        }
+      }
       else if(stat.domain==='sea'){
         let best:Point|null=null,bestScore=Infinity
         const candidates=[angle,...Array.from({length:10},(_,index)=>previousHeading+(index%2===0?1:-1)*turnBudget*(Math.floor(index/2)+1)/5)]
@@ -1773,6 +2312,27 @@ export class RTSGame {
     if(u.type==='cavalry'&&this.tick%20===u.id%20)this.events.push({type:'hoof',x:u.x,y:u.y,team:u.team,unitType:'cavalry'})
     u.x=clamp(u.x,20,WORLD.width-20);u.y=clamp(u.y,20,WORLD.height-20)
     if(steered&&Math.hypot(u.x-start.x,u.y-start.y)>.05)u.heading=reversing?reverseHeading:Math.atan2(u.y-start.y,u.x-start.x)
+    // v1.789（21 項）補完：船艦完全卡住（本 tick 零位移、未抵達）且身處近岸區間時，
+    // 船頭斜角會讓任何前進／倒退步伐的掃掠淨距都比現況差，轉舵掃掠又擋住改向，
+    // 形成死鎖（船面對著目標卻動不了，且船頭只在移動時更新；注意：死鎖時按當前
+    // 位置算出的岸距包絡可能仍為正——擋住步伐的是下一點法線轉動後的掃掠淨距，
+    // 所以觸發條件是「零位移＋近岸」，不是「已在包絡內」）。此時以半速轉舵率原
+    // 地把船頭轉向與岸線平行的方向（掃掠淨距最小），不移動、不瞬間轉向；只往
+    // 掃掠淨距不增加的方向轉。轉向目標取前方 48 單位岸距較大的那側（往深水走），
+    // 並記下脫困方向供之後每 tick 轉向，直到駛出深水或逾時。
+    if(next.x===start.x&&next.y===start.y&&D(u,p)>arrivalGap+.05&&stat.domain==='sea'&&u.heading!==undefined&&!blockedByBuilding(start)){
+      const pivotHeading=u.heading,pivotNormal=coastNormalAt(this.mapId,start.x,start.y),pivotBeam=this.collisionRadius(u),pivotCoast=coastDistance(this.mapId,start.x,start.y)
+      if(pivotCoast<navalApproachMargin(u.type)){
+        const normalHeading=Math.atan2(pivotNormal.y,pivotNormal.x),currentClearance=navalHullClearance(u.type,pivotBeam,pivotHeading,pivotNormal)
+        const parallelHeadings=[normalHeading+Math.PI/2,normalHeading-Math.PI/2].sort((a,b)=>coastDistance(this.mapId,start.x+Math.cos(b)*48,start.y+Math.sin(b)*48)-coastDistance(this.mapId,start.x+Math.cos(a)*48,start.y+Math.sin(a)*48))
+        for(const parallel of parallelHeadings){
+          const delta=Math.atan2(Math.sin(parallel-pivotHeading),Math.cos(parallel-pivotHeading))
+          if(Math.abs(delta)<1e-3){this.movementCoastEscape.set(u.id,{heading:parallel,tick:this.tick});break}
+          const newHeading=pivotHeading+Math.sign(delta)*Math.min(Math.abs(delta),turnBudget*.5)
+          if(navalHullTurnClearance(u.type,pivotBeam,pivotHeading,newHeading,pivotNormal)<=currentClearance+1e-6){u.heading=newHeading;this.movementCoastEscape.set(u.id,{heading:parallel,tick:this.tick});break}
+        }
+      }
+    }
     return D(u,p)<=arrivalGap+.05
   }
   private landSite(point:Point,clearance:number):Point {
@@ -1813,6 +2373,16 @@ export class RTSGame {
     const stat=UNIT[unit.type],shiyouRange=this.factions[unit.team]==='shiyou'&&this.hasTech(unit.team,'tidewing')&&(stat.domain==='air'||NAVAL_COMBAT_TYPES.includes(unit.type))?1.15:1
     return stat.range*shiyouRange
   }
+  // 防禦守點的有效接戰包絡：地面／海上單位只能打到守點武器射程內的目標；
+  // 空中單位在守點上空盤旋，包絡再加盤旋半徑。超出包絡的目標不應獨佔
+  // 守軍的接戰狀態，否則守軍會盯著打不到的敵人、忽略射程內的敵人。
+  private defenseEnvelope(unit:UnitState){
+    const range=this.attackRange(unit)
+    return range+(UNIT[unit.type].domain==='air'?this.airOrbitRadius(unit,Math.max(92,Math.min(170,range*.54))):0)
+  }
+  // 守點／巡邏線被清除時，行為也要同步回到攻擊，否則單位會頂著防禦／巡邏
+  // 行為卻沒有守點／路線，變成無限追擊（v1.793，A-2）。
+  private clearStandingOrder(unit:UnitState){delete unit.patrol;delete unit.guardPoint;if(unit.behavior==='defense'||unit.behavior==='patrol')unit.behavior='attack'}
   canAttackAir(type:UnitType){return this.canAttackUnit(type,'aircraft')}
   commandAirAttackWarning(x:number,y:number,team:Team,unitIds:number[]){
     const target=this.units.find(unit=>unit.embarkedOn===null&&!this.isAlly(unit.team,team)&&D(unit,{x,y})<28)
@@ -1821,6 +2391,9 @@ export class RTSGame {
     return rejected?`${rejected} 個不能對空的單位已略過；地面請改用防空砲車，或派艦艇、空軍迎擊；防禦塔會自動攻擊進入射程的敵機。`:undefined
   }
   private damage(target: UnitState|BuildingState, amount:number, type:UnitType|'tower', team:Team, demolish=false) {
+    // v1.787（26 項）：停戰期間一切傷害與拆除都不生效。這是唯一攔截點：
+    // 單位／塔／投射物／轟炸機投彈／拆除都經此處，核爆另走 explodeNuclear 的攔截。
+    if(this.isCeasefireActive())return
     if(!('queue'in target)&&!this.canAttackUnit(type,target.type))return
     if(!('queue' in target)&&target.shelteredIn!==undefined&&type!=='tower'&&UNIT[type].domain==='air')return
     let bonus=COUNTERS[type][target.type]??1
@@ -1952,6 +2525,8 @@ export class RTSGame {
     }
   }
   private explodeNuclear(x:number,y:number,team:Team){
+    // v1.787（26 項）：停戰期間核爆不發生、不扣血、不留焦土（B-2 核倒數同時凍結）。
+    if(this.isCeasefireActive())return
     const pending:Array<{x:number;y:number;team:Team}>=[{x,y,team}]
     for(let index=0;index<pending.length&&index<16;index++){
       const blast=pending[index]
@@ -1966,17 +2541,45 @@ export class RTSGame {
         const previousHp=victim.hp
         victim.hp-=1600
         if('type'in victim&&victim.type==='giant-mech'&&victim.hp>0&&this.inFallout(victim)){
-          const awayAngle=Math.hypot(victim.x-blast.x,victim.y-blast.y)>.1?Math.atan2(victim.y-blast.y,victim.x-blast.x):(victim.id%2?0:Math.PI),escapeCandidates:Point[]=[]
-          for(const radius of [NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+24,NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+72,NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+132])for(let direction=0;direction<16;direction++){const angle=awayAngle+direction*Math.PI/8;escapeCandidates.push({x:victim.x+Math.cos(angle)*radius,y:victim.y+Math.sin(angle)*radius})}
-          const escape=escapeCandidates.filter(point=>point.x>24&&point.x<WORLD.width-24&&point.y>24&&point.y<WORLD.height-24&&(isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH)&&!this.inFallout(point)&&!this.buildings.some(building=>building.hp>0&&D(building,point)<BUILDING[building.type].radius+GIANT_MECH_COLLISION_RADIUS+14)).sort((a,b)=>D(victim,a)-D(victim,b)||Math.abs(Math.atan2(Math.sin(Math.atan2(a.y-victim.y,a.x-victim.x)-awayAngle),Math.cos(Math.atan2(a.y-victim.y,a.x-victim.x)-awayAngle)))-Math.abs(Math.atan2(Math.sin(Math.atan2(b.y-victim.y,b.x-victim.x)-awayAngle),Math.cos(Math.atan2(b.y-victim.y,b.x-victim.x)-awayAngle)))||a.y-b.y||a.x-b.x)[0]
-          if(escape){victim.target={...escape};victim.targetId=null;victim.attackMove=false;delete victim.demolishTarget;delete victim.patrol;delete victim.guardPoint;this.movementRoutes.delete(victim.id);this.movementProgress.delete(victim.id);this.movementRetryAt.delete(victim.id)}
+          const escape=this.giantMechEscapePoint(victim,blast)
+          if(escape){victim.target={...escape};victim.targetId=null;victim.attackMove=false;delete victim.demolishTarget;this.clearStandingOrder(victim);this.movementRoutes.delete(victim.id);this.movementProgress.delete(victim.id);this.movementRetryAt.delete(victim.id)}
         }
         if('queue'in victim&&victim.type==='nuclear-plant'&&victim.progress>=1&&previousHp>0&&victim.hp<=0)pending.push({x:victim.x,y:victim.y,team:victim.team})
         this.effects.push({x:victim.x,y:victim.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:22,label:'核爆'})
       }
     }
+    // v1.807（A-16）：逃生目標可能被後一次核爆的焦土蓋住。巨神兵依第一次
+    // 核爆拿到逃生目標、走出焦土後，若第二次核爆（另一枚 B-2 或另一座
+    // 核電廠連鎖）的新焦土正好蓋住該目標，巨神兵會走到新焦土邊緣就停住：
+    // move() 擋下進焦土的步伐、目標永遠到不了，300 秒仍停在邊緣、也不自
+    // 動接敵（u.target 分支先於自動接敵）。連鎖爆全部跑完後再驗一次：目
+    // 標已落入焦土的巨神兵，以蓋住目標的焦土為準重算逃生點；實在無路時
+    // 清掉目標、讓它留在焦土外待命與自動接敵，不再抱著死目標空等。
+    for(const mech of this.units.filter(unit=>unit.type==='giant-mech'&&unit.hp>0&&unit.target&&unit.targetId===null&&!unit.demolishTarget)){
+      const covering=this.falloutZones.find(zone=>D(mech.target!,zone)<zone.radius)
+      if(!covering)continue
+      const escape=this.giantMechEscapePoint(mech,covering)
+      if(escape){mech.target={...escape};mech.attackMove=false;this.movementRoutes.delete(mech.id);this.movementProgress.delete(mech.id);this.movementRetryAt.delete(mech.id)}
+      else{mech.target=null;mech.attackMove=false}
+    }
   }
-  private targetScore(attacker:UnitState,target:UnitState) { return D(attacker,target)/(COUNTERS[attacker.type][target.type]??1) }
+  // v1.756 巨神兵核爆逃生點：從爆心外側找最近的可行走、非焦土、未被建築
+  // 堵住的位置。候選為三圈（焦土半徑＋機身半徑＋24／72／132）×16 方位，
+  // 取離巨神兵最近、再取偏離遠離爆心方向最小者；抽出共用，讓核爆受害
+  // 者分支與連鎖爆後的目標重驗走同一選擇，不再各寫一份。
+  // v1.807（A-16）：候選點還須「走得到」。move() 擋下任何一步焦土穿透量
+  // 不減的步伐，所以去路方向不得朝向任何身處焦土的爆心（候選點與爆心
+  // 的夾角須 ≥90°，否則直線去路先深入焦土、第一步即被擋，A* 首路點又
+  // 略偏、每 tick 建路刪路零位移——實測：雙爆重定向選了西側點，巨神兵
+  // 300 秒零位移）；直線去路也不得切進別處焦土（端點在焦土外、去路仍
+  // 可能穿過另一處焦土）。兩條件只剔除本來就走不到的候選點，順向逃生
+  // 的選擇不變。
+  private giantMechEscapePoint(victim:UnitState,blast:Point):Point|null{
+    const awayAngle=Math.hypot(victim.x-blast.x,victim.y-blast.y)>.1?Math.atan2(victim.y-blast.y,victim.x-blast.x):(victim.id%2?0:Math.PI),escapeCandidates:Point[]=[],containing=this.falloutZones.filter(zone=>D(victim,zone)<zone.radius)
+    for(const radius of [NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+24,NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+72,NUCLEAR_FALLOUT_RADIUS+GIANT_MECH_COLLISION_RADIUS+132])for(let direction=0;direction<16;direction++){const angle=awayAngle+direction*Math.PI/8;escapeCandidates.push({x:victim.x+Math.cos(angle)*radius,y:victim.y+Math.sin(angle)*radius})}
+    return escapeCandidates.filter(point=>point.x>24&&point.x<WORLD.width-24&&point.y>24&&point.y<WORLD.height-24&&(isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH)&&!this.inFallout(point)&&!this.buildings.some(building=>building.hp>0&&D(building,point)<BUILDING[building.type].radius+GIANT_MECH_COLLISION_RADIUS+14)&&containing.every(zone=>(point.x-victim.x)*(zone.x-victim.x)+(point.y-victim.y)*(zone.y-victim.y)<=0)&&this.falloutZones.every(zone=>containing.includes(zone)||segmentDistance(zone,victim,point)>=zone.radius)).sort((a,b)=>D(victim,a)-D(victim,b)||Math.abs(Math.atan2(Math.sin(Math.atan2(a.y-victim.y,a.x-victim.x)-awayAngle),Math.cos(Math.atan2(a.y-victim.y,a.x-victim.x)-awayAngle)))-Math.abs(Math.atan2(Math.sin(Math.atan2(b.y-victim.y,b.x-victim.x)-awayAngle),Math.cos(Math.atan2(b.y-victim.y,b.x-victim.x)-awayAngle)))||a.y-b.y||a.x-b.x)[0]??null
+  }
+  private targetScore(attacker:UnitState,target:UnitState|BuildingState) { return D(attacker,target)/(COUNTERS[attacker.type][target.type]??1) }
   private applyReplayAction(action: ReplayAction) {
     switch (action.kind) {
       case 'command': this.command(action.x, action.y, action.team, action.ids, action.mode); break
@@ -1992,6 +2595,7 @@ export class RTSGame {
       case 'cancel-research': this.cancelResearch(action.team); break
       case 'trade': this.trade(action.deal, action.team); break
       case 'manufacture-nuclear-bomb': this.manufactureNuclearBomb(action.team); break
+      case 'ceasefire': this.startCeasefire(action.team, action.durationSeconds); break
       case 'set-ai-teams': this.setAiTeams(action.teams); break
       case 'surrender': this.surrender(action.team); break
     }
@@ -2012,6 +2616,9 @@ export class RTSGame {
     }
     if(this.winner!==null||this.draw)return
     dt=Math.min(dt,.1);this.tick++;this.time+=dt;for(const zone of this.nuclearShockZones)zone.remaining=Math.max(0,zone.remaining-dt);this.nuclearShockZones=this.nuclearShockZones.filter(zone=>zone.remaining>0);this.rebuildUnitBuckets()
+    // v1.787（26 項）：停戰到 tick 即自動結束（勝負判定在同一個 update 後段照常跑，
+    // 所以停戰期間投降的主城 HP 歸零仍會在倒數內判定勝負，不被停戰擋下）。
+    if(this.ceasefire&&this.tick>=this.ceasefire.endTick){const ended=this.ceasefire;this.ceasefire=null;this.events.push({type:'warning',team:ended.proposer,message:'停戰結束，恢復交戰。'})}
     for (let team = 0; team < this.factions.length; team++) {
       const research = this.researchQueue[team]
       if (research) {
@@ -2052,14 +2659,25 @@ export class RTSGame {
     for(const building of this.buildings)if(building.progress>=1&&building.hp>0){const output=dt*this.nuclearShockFactor(building);if(building.type==='windfarm')this.wallets[building.team].fuel+=.4*output;else if(building.type==='nuclear-plant')this.wallets[building.team].fuel+=1.2*output}
     const buildingTeams=new Map(this.buildings.map(building=>[building.id,building.team]))
     for(const unit of this.units)if(unit.buildingId!==undefined&&(!buildingTeams.has(unit.buildingId)||buildingTeams.get(unit.buildingId)!==unit.team))delete unit.buildingId
+    // v1.755（A-17）：神父只治療教堂 230 內的陸上傷兵，治療中斷即釋放。
+    // 探測實測：受傷轟炸機在教堂旁待命盤旋時，神父會追著永遠追不上的
+    // 盤旋航線跑、30 秒零治療，還佔住該教堂唯一的神父名額，教堂旁另
+    // 一名受傷步兵 30 秒無人治療；焦土內的傷兵同理，神父停在焦土邊緣
+    // 30 秒零進展、教堂同樣被佔住。派發與治療中皆以同一條件驗證傷兵
+    // （陸域、未登船、未進防空洞、不在焦土、仍在教堂 230 內），任一失
+    // 效即撤回神父，教堂下一 tick 可為下一個有效傷兵重派。海空單位不
+    // 列入（艦載機／飛機另有返航整補，船艦無神父治療）；巨神兵為陸域
+    // 且實測可治（20 秒由 1436 治至 1892），不受影響。
     for(const church of this.buildings.filter(building=>building.type==='church'&&building.progress>=1&&building.hp>0)){
-      const wounded=this.units.filter(unit=>unit.team===church.team&&unit.type!=='priest'&&!unit.healer&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.hp<unit.maxHp-1&&D(unit,church)<=230).sort((a,b)=>D(a,church)-D(b,church)||a.id-b.id)[0]
+      const wounded=this.units.filter(unit=>unit.team===church.team&&unit.type!=='priest'&&!unit.healer&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.hp<unit.maxHp-1&&D(unit,church)<=230&&UNIT[unit.type].domain==='land'&&!this.inFallout(unit)).sort((a,b)=>D(a,church)-D(b,church)||a.id-b.id)[0]
       const priest=this.units.find(unit=>(unit.type==='priest'||unit.healer)&&unit.team===church.team&&unit.targetId===church.id)
       if(wounded&&!priest){const priestUnit=this.spawnUnit(church.team,'priest',church.x,church.y+BUILDING.church.radius+10);priestUnit.targetId=church.id;priestUnit.healingTargetId=wounded.id;priestUnit.target={x:wounded.x,y:wounded.y}}
     }
+    // v1.788（20 項）：航母編隊每 tick 先整補、再決定是否出動／集火。
+    this.updateCarrierWings(dt)
     for(const u of this.fairOrder(this.units)){
       if(u.embarkedOn!==null||u.shelteredIn!==undefined)continue
-      if(u.type==='priest'||u.healer){const church=this.buildings.find(building=>building.id===u.targetId&&building.type==='church'&&building.hp>0),patient=this.units.find(unit=>unit.id===u.healingTargetId&&unit.team===u.team&&unit.type!=='priest'&&!unit.healer&&unit.hp<unit.maxHp);if(!church||!patient){this.units=this.units.filter(unit=>unit.id!==u.id);continue}if(D(u,patient)>34){u.target={x:patient.x,y:patient.y};this.move(u,patient,dt,27);continue}u.target=null;const healed=Math.min(patient.maxHp-patient.hp,22*dt*this.nuclearShockFactor(u));patient.hp+=healed;if(healed>0&&this.tick%10===u.id%10){this.effects.push({type:'heal',x:patient.x,y:patient.y-10,time:.72,maxTime:.72,color:'#8dffb4',size:24});if(this.tick%24===u.id%24)this.events.push({type:'heal',x:patient.x,y:patient.y,team:u.team})}if(patient.hp>=patient.maxHp-.5)this.units=this.units.filter(unit=>unit.id!==u.id);continue}
+      if(u.type==='priest'||u.healer){const church=this.buildings.find(building=>building.id===u.targetId&&building.type==='church'&&building.hp>0),patient=this.units.find(unit=>unit.id===u.healingTargetId&&unit.team===u.team&&unit.type!=='priest'&&!unit.healer&&unit.hp<unit.maxHp&&UNIT[unit.type].domain==='land'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&!this.inFallout(unit));if(!church||!patient||D(patient,church)>230){this.units=this.units.filter(unit=>unit.id!==u.id);continue}if(D(u,patient)>34){u.target={x:patient.x,y:patient.y};this.move(u,patient,dt,27);continue}u.target=null;const healed=Math.min(patient.maxHp-patient.hp,22*dt*this.nuclearShockFactor(u));patient.hp+=healed;if(healed>0&&this.tick%10===u.id%10){this.effects.push({type:'heal',x:patient.x,y:patient.y-10,time:.72,maxTime:.72,color:'#8dffb4',size:24});if(this.tick%24===u.id%24)this.events.push({type:'heal',x:patient.x,y:patient.y,team:u.team})}if(patient.hp>=patient.maxHp-.5)this.units=this.units.filter(unit=>unit.id!==u.id);continue}
       if(u.buildingId!==undefined){const building=this.buildings.find(item=>item.id===u.buildingId&&item.progress<1);if(!building){delete u.buildingId;continue}const builders=this.units.filter(unit=>unit.buildingId===building.id).sort((a,b)=>a.id-b.id),index=builders.findIndex(unit=>unit.id===u.id),point=this.constructionWorkPoint(building,Math.max(0,index),Math.max(1,builders.length));if(point)this.move(u,point,dt,4);continue}
       const stat=UNIT[u.type],range=this.attackRange(u),urgentNuclearTarget=u.type==='interceptor'&&this.units.some(target=>target.id===u.targetId&&target.type==='b2'&&target.nuclearBombLoaded&&target.nuclearCountdown!==undefined);u.attackTimer=Math.max(0,u.attackTimer-dt*(urgentNuclearTarget?1.35:this.nuclearShockFactor(u)))
       if(u.boardTargetId!==null){
@@ -2102,7 +2720,7 @@ export class RTSGame {
       }
       if(u.type==='giant-mech'&&this.aiTeams.includes(u.team)&&u.hp/u.maxHp<.55&&u.repairBuildingId===undefined){
         const yard=this.buildings.filter(building=>building.team===u.team&&building.type==='mech-yard'&&building.hp>0&&building.progress>=1).sort((a,b)=>D(u,a)-D(u,b))[0]
-        if(yard){u.repairBuildingId=yard.id;u.target=null;u.targetId=null;u.attackMove=false;delete u.patrol;delete u.guardPoint}
+        if(yard){u.repairBuildingId=yard.id;u.target=null;u.targetId=null;u.attackMove=false;this.clearStandingOrder(u)}
       }
       if(u.type==='giant-mech'&&u.repairBuildingId!==undefined){
         let yard=this.buildings.find(building=>building.id===u.repairBuildingId&&building.team===u.team&&building.type==='mech-yard'&&building.hp>0&&building.progress>=1)
@@ -2110,7 +2728,13 @@ export class RTSGame {
         if(!yard){delete u.repairBuildingId;u.target=null;this.events.push({type:'warning',team:u.team,message:'機甲工坊已失去，巨神兵無法維修。'});continue}
         u.targetId=null;u.target=null;u.attackMove=false
         const serviceRadius=BUILDING['mech-yard'].radius+this.collisionRadius(u)+18
-        if(D(u,yard)>serviceRadius){this.move(u,yard,dt,serviceRadius);continue}
+        // v1.773（A-10）：返修進場與 move() 的到達容差對齊。move() 對陸
+        // 單位以 gap+1 判定抵達，巨神兵步進 1.5／tick 會停在 D=108.000…
+        // 000182（浮點誤差使 108 略大於 serviceRadius 108），每 tick
+        // 都判「未到」卻又不移動、永遠不回血；實測中心點選亦同樣卡
+        // 死，與出發距離奇偶有關（145 出發可修滿、150 出發永遠卡住）。
+        // 故以 serviceRadius+1 為進場門檻，與 move() 的抵達判定一致。
+        if(D(u,yard)>serviceRadius+1){this.move(u,yard,dt,serviceRadius);continue}
         u.hp=Math.min(u.maxHp,u.hp+MECH_REPAIR_RATE*dt*this.nuclearShockFactor(u))
         if(this.tick%20===u.id%20)this.effects.push({type:'heal',x:u.x,y:u.y-18,time:.8,maxTime:.8,color:'#82d7ed',size:34})
         if(u.hp>=u.maxHp-.5){u.hp=u.maxHp;delete u.repairBuildingId;this.events.push({type:'warning',team:u.team,message:'巨神兵已在機甲工坊完成維修，可重新出擊。'})}
@@ -2118,25 +2742,72 @@ export class RTSGame {
       }
       if(u.harvestId)u.harvestId=null
       if((u.attackMove||u.patrol||u.guardPoint)&&!u.targetId&&u.type!=='worker'&&u.type!=='transport'){
-        const radius=u.patrol?Math.max(range+18,36):Math.max(130,range+65)
+        const radius=Math.max(130,range+65)
         const guardRadius=Math.max(180,range+100)
-        const enemy=this.units.filter(v=>v.embarkedOn===null&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type)&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
+        const patrolLine=u.patrol
+        const enemy=this.units.filter(v=>v.embarkedOn===null&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type)&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)&&(!patrolLine||segmentDistance(v,patrolLine.origin,patrolLine.destination)<=180)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
+          ??(patrolLine?this.buildings.filter(b=>!this.isAlly(b.team,u.team)&&this.isVisible(u.team,b)&&D(b,u)<radius&&segmentDistance(b,patrolLine.origin,patrolLine.destination)<=180&&D(b,u)<=range+BUILDING[b.type].radius*.5).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]:undefined)
         if(enemy)u.targetId=enemy.id
       }
       const ownAirfield=UNIT[u.type].domain==='air'?this.buildings.filter(building=>building.team===u.team&&building.type==='airfield'&&building.hp>0&&building.progress>=1).sort((a,b)=>D(u,a)-D(u,b))[0]:undefined
       const airfieldServicePoint=ownAirfield?{x:ownAirfield.x+(ownAirfield.x<WORLD.width/2?1:-1)*(BUILDING.airfield.radius+32),y:ownAirfield.y}:undefined
       const sortieDuration=AIR_SORTIE_SECONDS[u.type]
-      const holdWithoutAirfield=()=>{
+      const holdWithoutAirfield=(centreOverride?:Point)=>{
         u.targetId=null;u.target=null;u.airHoldPoint??={x:u.x,y:u.y}
-        const hold=u.airHoldPoint,orbitRadius=126,turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=(this.time*orbitRate+u.id*.37)*direction
+        const hold=centreOverride??u.airHoldPoint,orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.nuclearEgressOrbitAngle(u,hold,orbitRadius,direction,(this.time*orbitRate+u.id*.37)*direction)
         this.move(u,{x:reflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0)
       }
+      // v1.797（A-6）：倒數期間的撤離軌道圓心必須防爆偏移。舊軌道以整
+      // 補點（或待命中心）為圓心、半徑 230；落點離圓心不到 490 時軌
+      // 道切進致死半徑 260——實測無機場、倒數開始時距落點 337（標準
+      // 攻擊幾何），B-2 繞倒數開始位置一圈、引爆時回到近側，距爆心
+      // 255 而被自己的核爆炸死；有機場、落點在整補點 300 外時飛行
+      // 路徑距爆心最近僅 11（B-2 id 奇偶翻轉的掃描），引爆時存活全
+      // 靠相位運氣。圓心沿「落點→圓心」方向外移，使圓心距落點 ≥ 軌
+      // 道半徑＋致死半徑＋40（=530），整圈軌道距落點 ≥300；B-2 飛
+      // 向偏移圓心即是遠離落點，倒數結束時必在安全圈上。只在倒數期
+      // 間（nuclearAim 存在）生效；逐 tick 由現有位置確定性算出，不
+      // 新增狀態欄位，快照／重播不用改。偏移圓心箝制在地圖內，避免
+      // 圓心出界時盤旋點鏡射把軌道折回落點側；機場／待命中心貼地圖
+      // 邊緣且落點在另一側的極端幾何，保證會打折扣（已知限制）。
+      // 末 8 秒進場分段仍由 A-5 閘門把關（進場點與去路須距爆心 300
+      // 以上），被擋時回到此處的安全軌道，兩者不衝突。
+      const egressCentre=(centre:Point):Point=>{
+        const aim=u.nuclearAim
+        if(!aim)return centre
+        const orbitRadius=this.airOrbitRadius(u,126)
+        const need=orbitRadius+NUCLEAR_LETHAL_RADIUS+40
+        const d=D(centre,aim)
+        if(d>=need)return centre
+        const dx=d<1?1:(centre.x-aim.x)/d,dy=d<1?0:(centre.y-aim.y)/d,shift=need-d
+        return {x:Math.min(WORLD.width-100,Math.max(100,centre.x+dx*shift)),y:Math.min(WORLD.height-100,Math.max(100,centre.y+dy*shift))}
+      }
       const flyNuclearEgress=()=>{
-        if(!airfieldServicePoint){holdWithoutAirfield();return}
-        const orbitRadius=126,turnRadius=UNIT_TURN_RADIUS[u.type]??230
-        if(D(u,airfieldServicePoint)>orbitRadius*1.25){this.move(u,airfieldServicePoint,dt,orbitRadius*.72);return}
-        const orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=(this.time*orbitRate+u.id*.37)*direction
-        this.move(u,{x:reflectWithinBounds(airfieldServicePoint.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(airfieldServicePoint.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0)
+        if(!airfieldServicePoint){u.airHoldPoint??={x:u.x,y:u.y};holdWithoutAirfield(egressCentre(u.airHoldPoint));return}
+        // v1.795（A-4）：撤離盤旋舊值寫死半徑 126、時鐘相位，B-2
+        // 轉彎半徑 200 追不上，10 秒倒數期間距整補點擺動 51–393；
+        // 改走與待命盤旋同一組半徑下限與相對相位。
+        const orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,centre=egressCentre(airfieldServicePoint)
+        if(D(u,centre)>orbitRadius*1.25){this.move(u,centre,dt,orbitRadius*.72);return}
+        const orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.nuclearEgressOrbitAngle(u,centre,orbitRadius,direction,(this.time*orbitRate+u.id*.37)*direction)
+        this.move(u,{x:reflectWithinBounds(centre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(centre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0)
+      }
+      // v1.788（20 項）：返艦中的艦載機不走機場返航流程，改回航母；
+      // 靠近甲板就降落（單位移除，進航母整補佇列 6 秒）。航母已沉
+      // 沒時改走一般空軍返航（機場／待命盤旋），不直接墜毀。
+      if(u.type==='carrier-plane'&&u.carrierState==='returning'){
+        const carrier=this.units.find(v=>v.id===u.carrierId&&v.type==='carrier'&&v.hp>0)
+        if(carrier){
+          u.target={x:carrier.x,y:carrier.y};u.targetId=null
+          if(D(u,carrier)<=75){
+            carrier.carrierWingServicing??=[]
+            if(!carrier.carrierWingServicing.some(entry=>entry.slot===u.carrierSlot))carrier.carrierWingServicing.push({slot:u.carrierSlot??0,remaining:CARRIER_WING_SERVICE_SECONDS})
+            this.units=this.units.filter(v=>v.id!==u.id)
+            this.events.push({type:'warning',team:u.team,message:'艦載機已返艦整補。'})
+          }else this.move(u,carrier,dt,14)
+          continue
+        }
+        delete u.carrierId;delete u.carrierSlot;u.carrierState='sortie';u.airReturning=true
       }
       if(sortieDuration){
         u.airFlightRemaining??=sortieDuration
@@ -2146,67 +2817,172 @@ export class RTSGame {
             u.target=null;u.airServiceRemaining=Math.max(0,u.airServiceRemaining-dt)
             if(u.airServiceRemaining===0){u.airFlightRemaining=sortieDuration;delete u.airServiceRemaining;delete u.airReturning;delete u.airHoldPoint;u.target=u.airReturnTarget??null;u.targetId=u.airReturnTargetId??null;delete u.airReturnTarget;delete u.airReturnTargetId;this.events.push({type:'warning',team:u.team,message:`${UNIT_NAMES[u.type]}已完成機場整補，再次出擊。`})}
             continue
-          }else if(airfieldServicePoint){u.targetId=null;u.target=airfieldServicePoint;this.move(u,airfieldServicePoint,dt,14);continue}
+          }else if(airfieldServicePoint){u.targetId=null;const approach=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint);u.target=approach;this.move(u,approach,dt,8);continue}
         }
         if(u.airReturning){
           if(ownAirfield&&airfieldServicePoint){
             delete u.airHoldPoint
             u.targetId=null
             if(D(u,ownAirfield)<=BUILDING.airfield.radius+45){u.airServiceRemaining=AIRFIELD_SERVICE_SECONDS;u.target=null;continue}
-            u.target=airfieldServicePoint;this.move(u,airfieldServicePoint,dt,14)
+            // 轟炸機拆除鏈死鎖：整補點在機場中心外 radius+32（77）處，整補
+            // 只在 radius+45（90）內開始；move() 的到達容差是 gap+1，舊值
+            // gap=14 會讓飛機停在最遠 77+15=92 處，永遠進不了整補、拆除
+            // 任務也永遠無法恢復。gap=8 時最遠停在 77+9=86，必在半徑內。
+            // v1.794（A-3）：近處未對準時不直飛整補點，改走進場點（見
+            // airServiceApproachPoint），否則重型固定翼會繞整補點打轉，
+            // 最近仍離機場中心 129–147，永遠進不了整補。
+            const approach=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint);u.target=approach;this.move(u,approach,dt,8)
           }else{
             holdWithoutAirfield()
           }
           continue
         }
         u.airFlightRemaining=Math.max(-30,u.airFlightRemaining-dt)
-        const returnReserve=ownAirfield&&airfieldServicePoint?D(u,airfieldServicePoint)/Math.max(1,this.movementSpeed(u))+8:0
+        // v1.788（20 項）：艦載機的續航預留以「回航母」距離算，續航
+        // 將盡時改返艦（不設 airReturning、不去機場）；航母已沉沒
+        // 才走下方一般返航流程。
+        const carrier=u.type==='carrier-plane'?this.units.find(v=>v.id===u.carrierId&&v.type==='carrier'&&v.hp>0):undefined
+        const returnReserve=u.type==='carrier-plane'?(carrier?D(u,carrier)/Math.max(1,this.movementSpeed(u))+8:0):ownAirfield&&airfieldServicePoint?D(u,airfieldServicePoint)/Math.max(1,this.movementSpeed(u))+8:0
         if(u.airFlightRemaining<=returnReserve&&u.nuclearCountdown===undefined){
+          if(u.type==='carrier-plane'&&carrier){
+            u.carrierState='returning';u.target={x:carrier.x,y:carrier.y};u.targetId=null;delete u.airHoldPoint
+            this.events.push({type:'warning',team:u.team,message:'艦載機續航將盡，正在返艦整補。'})
+            this.move(u,carrier,dt,14)
+            continue
+          }
           u.airReturning=true;u.airReturnTarget=u.target?{...u.target}:null;u.airReturnTargetId=u.targetId;u.targetId=null
           this.events.push({type:'warning',team:u.team,message:ownAirfield?`${UNIT_NAMES[u.type]}續航將盡，正在返航整補。`:`${UNIT_NAMES[u.type]}需要返航，但目前沒有可用機場。`})
-          if(ownAirfield&&airfieldServicePoint){if(D(u,ownAirfield)<=BUILDING.airfield.radius+45){u.airServiceRemaining=AIRFIELD_SERVICE_SECONDS;u.target=null}else{u.target=airfieldServicePoint;this.move(u,airfieldServicePoint,dt,14)}}else holdWithoutAirfield()
+          if(ownAirfield&&airfieldServicePoint){if(D(u,ownAirfield)<=BUILDING.airfield.radius+45){u.airServiceRemaining=AIRFIELD_SERVICE_SECONDS;u.target=null}else{const approach=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint);u.target=approach;this.move(u,approach,dt,8)}}else holdWithoutAirfield()
           continue
         }
       }
       if(u.type==='b2'&&!u.nuclearBombLoaded&&u.nuclearReloadRemaining!==undefined){
         if(!ownAirfield){this.nuclearWarheads[u.team]=Math.min(9,this.nuclearWarheads[u.team]+1);delete u.nuclearReloadRemaining;delete u.nuclearReloadTotal;this.events.push({type:'warning',team:u.team,message:'機場已失去，B-2 補彈中斷，預留核彈已返還庫存。'})}
         else if(D(u,ownAirfield)<=BUILDING.airfield.radius+45){u.nuclearReloadRemaining=Math.max(0,u.nuclearReloadRemaining-dt);u.target=null;if(u.nuclearReloadRemaining===0){u.nuclearBombLoaded=true;delete u.nuclearReloadRemaining;delete u.nuclearReloadTotal;this.events.push({type:'warning',team:u.team,message:'B-2 已在機場完成核彈裝載。'})}}
-        else if(airfieldServicePoint)u.target=airfieldServicePoint
+        else if(airfieldServicePoint){const approach=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint);u.target=approach}
       }
       if(u.type==='b2'&&!u.nuclearBombLoaded&&u.nuclearReloadRemaining===undefined&&ownAirfield&&this.nuclearWarheads[u.team]>0&&D(u,ownAirfield)<=BUILDING.airfield.radius+45){this.nuclearWarheads[u.team]--;u.nuclearReloadTotal=12;u.nuclearReloadRemaining=12;u.target=null;this.events.push({type:'warning',team:u.team,message:'B-2 已開始補彈，約需 12 秒。'})}
       let target=this.units.find(v=>v.id===u.targetId&&v.embarkedOn===null&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type)&&!this.isAlly(v.team,u.team))??this.buildings.find(v=>v.id===u.targetId&&(!this.isAlly(v.team,u.team)||u.demolishTarget))
-      if(u.type==='b2'&&!u.nuclearBombLoaded&&!u.demolishTarget){target=undefined;u.targetId=null;if(ownAirfield&&airfieldServicePoint&&D(u,ownAirfield)>BUILDING.airfield.radius+45)u.target=airfieldServicePoint}
-      if(u.type==='b2'&&u.nuclearBombLoaded&&u.nuclearCountdown!==undefined){u.nuclearCountdown=Math.max(0,u.nuclearCountdown-dt);if(u.nuclearCountdown===0){const aim=u.nuclearAim??u;u.nuclearBombLoaded=false;u.airReturning=true;u.airReturnTarget=null;u.airReturnTargetId=null;delete u.airHoldPoint;u.target=airfieldServicePoint??null;u.nuclearCountdown=undefined;delete u.nuclearTargetTeam;delete u.nuclearAim;delete u.nuclearDefenseGroupCommitted;this.explodeNuclear(aim.x,aim.y,u.team)}flyNuclearEgress();u.targetId=null;target=undefined}
+      if(u.type==='b2'&&!u.nuclearBombLoaded&&!u.demolishTarget){target=undefined;u.targetId=null;if(ownAirfield&&airfieldServicePoint&&D(u,ownAirfield)>BUILDING.airfield.radius+45)u.target=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint)}
+      if(u.type==='b2'&&u.nuclearBombLoaded&&u.nuclearCountdown!==undefined){if(!this.isCeasefireActive()){u.nuclearCountdown=Math.max(0,u.nuclearCountdown-dt);if(u.nuclearCountdown===0){const aim=u.nuclearAim??u;u.nuclearBombLoaded=false;u.airReturning=true;u.airReturnTarget=null;u.airReturnTargetId=null;delete u.airHoldPoint;u.target=airfieldServicePoint??null;u.nuclearCountdown=undefined;delete u.nuclearTargetTeam;delete u.nuclearAim;delete u.nuclearDefenseGroupCommitted;delete u.demolishTarget;this.explodeNuclear(aim.x,aim.y,u.team)}}
+        // v1.795（A-4）：倒數期間只由撤離盤旋移動 B-2，否則下方
+        // `if(u.target)` 會在同一 tick 再朝整補點（盤旋中心）直飛
+        // 一次——兩次 move() 互相打架，飛機會穿過盤旋中心（距整補
+        // 點最近 2.4）、半徑擺動 22–440，且以兩倍速飛行（量測倒數
+        // 期間移動 3056，速度上限應為 154×10=1540）；修復後撤離盤旋
+        // 收斂到設計半徑，倒數期間移動回到單倍速。
+        // 倒數末 8 秒改走進場分段：撤離盤旋結束時 B-2 正切向飛行，
+        // 引爆後再直飛會以轉彎半徑繞著整補點打轉、35 秒進不了整補
+        // （實測距機場 123–277）；末段先飛向進場點（東側可用時東
+        // 側、否則西側）分段，借用倒數時間完成轉向與對準，引爆時
+        // 已在進場軸線上或整補點附近，整補隨即開始。窗口取 8 秒是
+        // 量測值：6 秒時 B-2 引爆後還要 35.1 秒才裝回核彈（差 0.1
+        // 秒），8 秒讓它在引爆前走完西側點並開始掉頭。停戰凍結倒
+        // 數時不切換（避免在機場上空停住），繼續撤離盤旋。已到家
+        // （距整補點 ≤60）時不分段、繼續盤旋：否則直飛抵達後會在
+        // 整補點懸停到引爆（實測倒數期間只移動 1138，不到單倍速
+        // 應有的約 1540），違反倒數期間持續撤離飛行。
+        // v1.796（A-5）：末段進場只在致死區外才用。沿軸線越過整補點
+        // 400 後直接折返要 180° 掉頭，迴轉弧會向掉頭側甩出約兩個轉
+        // 彎半徑；落點若在掉頭側，弧線會切進致死半徑（實測：停戰結
+        // 束後末段進場，掉頭弧最南到爆心 67 處，引爆時 B-2 距爆心
+        // 245、致死半徑 260，當場炸死，返航鏈全斷）。只擋真正危險
+        // 的進場：(a) 進場點就是整補點、且需大角度掉頭、且掉頭包絡
+        // （當前位置為圓心、兩倍轉彎半徑）會進致死區；(b) 進場點本
+        // 身在致死區內；(c) 直飛進場點的線段切進致死區。進場點是
+        // 東西側進場點、且直飛線段安全時照常用（A-3：西側進場點距
+        // 爆心 773，必須照常進場預對準，否則引爆後 35 秒裝不回核
+        // 彈）；被擋時繼續撤離盤旋（撤離半徑 230，落點在整補點
+        // 514 外時最近 284，仍在致死區外；引爆後由正常返航鏈接手
+        // 整補）。
+        // v1.797（A-6）：末段進場只在整補點本身引爆時待得住才用。落點
+        // 在整補點致死半徑＋40 內時，預對準毫無意義——B-2 引爆時不
+        // 可能待在整補點附近；而且偏移量 ≥230（一個盤旋半徑），B-2
+        // 是從位移後的撤離軌道回頭接近進場點，進場方向不利，固定翼
+        // 以轉彎半徑 200 繞進場點打轉時會切進爆心（實測：只加偏移
+        // 軌道時，落點在整補點 100 外的 S2／D=100 幾何引爆時距爆心
+        // 76／154，當場炸死；修復前同幾何靠相位運氣存活）。這時整
+        // 段倒數都留在偏移撤離軌道上，爆炸後再由正常返航鏈接手。
+        // 西側進場點是掉頭分段（B-2 飛到該點再 180° 掉頭東飛整補點），
+        // 掉頭包絡可達轉彎直徑 400 外，進場點本身距爆心 300 以上並不
+        // 夠——實測落點在整補點東側 D=325–375（另一起點 D=400 僅剩
+        // 269）時，B-2 繞西側點打轉切進爆心 165–220 而炸死，且隨相
+        // 位翻轉（id 奇偶／起點不同，死的換另一邊）。西側點距爆心 ≤
+        // 致死＋轉彎直徑＋40（=700）時擋下進場、留在偏移撤離軌道上；
+        // 東側點是瞬時航點（B-2 經過即折回整補點），不套此限，A-3
+        // 幾何（D=514，東側點距爆心 437）仍照常預對準。
+        if(u.nuclearCountdown!==undefined&&u.nuclearCountdown<=8&&!this.isCeasefireActive()&&ownAirfield&&airfieldServicePoint&&D(u,airfieldServicePoint)>60&&(!u.nuclearAim||D(airfieldServicePoint,u.nuclearAim)>NUCLEAR_LETHAL_RADIUS+40)){const approach=this.airServiceApproachPoint(u,ownAirfield,airfieldServicePoint);const blast=u.nuclearAim;let approachSafe=true;if(blast){const turnDiameter=(UNIT_TURN_RADIUS[u.type]??230)*2;const directToService=D(approach,airfieldServicePoint)<=9;let bigTurn=false;if(directToService&&u.heading!==undefined){const bearingToService=Math.atan2(airfieldServicePoint.y-u.y,airfieldServicePoint.x-u.x);bigTurn=Math.abs(Math.atan2(Math.sin(bearingToService-u.heading),Math.cos(bearingToService-u.heading)))>1}const axisLen=Math.hypot(airfieldServicePoint.x-ownAirfield.x,airfieldServicePoint.y-ownAirfield.y)||1,westFix={x:airfieldServicePoint.x-(airfieldServicePoint.x-ownAirfield.x)/axisLen*250,y:airfieldServicePoint.y-(airfieldServicePoint.y-ownAirfield.y)/axisLen*250},isWestFix=D(approach,westFix)<=9;if(D(approach,blast)<=NUCLEAR_LETHAL_RADIUS+40)approachSafe=false;else if(directToService&&bigTurn&&D(u,blast)<=NUCLEAR_LETHAL_RADIUS+turnDiameter+40)approachSafe=false;else if(isWestFix&&D(approach,blast)<=NUCLEAR_LETHAL_RADIUS+turnDiameter+40)approachSafe=false;else if(segmentDistance(blast,u,approach)<=NUCLEAR_LETHAL_RADIUS+40)approachSafe=false}if(approachSafe){u.target=approach;this.move(u,approach,dt,8)}else flyNuclearEgress()}
+        else if(u.nuclearCountdown!==undefined)flyNuclearEgress()
+        u.targetId=null;target=undefined;continue}
       if(u.patrol&&target&&(!this.isVisible(u.team,target)||segmentDistance(target,u.patrol.origin,u.patrol.destination)>180)){u.targetId=null;target=undefined}
       const nuclearIntercept=u.type==='interceptor'&&target?.type==='b2'&&target.nuclearBombLoaded&&target.nuclearCountdown!==undefined
       const committedNuclearIntercept=(u.type==='interceptor'||u.type==='aa-vehicle')&&this.aiTeams.includes(u.team)&&target?.type==='b2'&&target.nuclearBombLoaded&&target.nuclearCountdown!==undefined
       if(u.guardPoint&&target&&!committedNuclearIntercept&&(!this.isVisible(u.team,target)||D(target,u.guardPoint)>Math.max(180,range+100))){u.targetId=null;target=undefined}
-      if(target&&u.patrol&&D(u,target)>range){u.targetId=null;target=undefined}
-      if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0),fixedWing=u.type==='aircraft'||u.type==='interceptor'||u.type==='bomber'||u.type==='b2'&&u.demolishTarget===true,inAttackEnvelope=fixedWing&&D(u,target)<=gap
+      if(u.guardPoint&&target&&!committedNuclearIntercept&&D(target,u.guardPoint)>this.defenseEnvelope(u)+('progress'in target?BUILDING[target.type].radius*.5:0)){
+        // 守軍盯著包絡外的目標時，若已有包絡內的敵人就改打後者；沒有包絡內
+        // 目標時繼續等原目標走近，不清空目標，避免反覆取得又丟棄。
+        const post=u.guardPoint
+        const inRange=this.units.filter(v=>v.embarkedOn===null&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type)&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,post)<=this.defenseEnvelope(u)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
+        if(inRange){u.targetId=inRange.id;target=inRange}
+      }
+      if(target&&u.patrol&&D(u,target)>Math.max(130,range+65)){u.targetId=null;target=undefined}
+      if(target){const gap=range+('progress'in target?BUILDING[target.type].radius*.5:0),fixedWing=u.type==='aircraft'||u.type==='interceptor'||u.type==='bomber'||u.type==='carrier-plane'||u.type==='b2'&&u.demolishTarget===true,inAttackEnvelope=fixedWing&&D(u,target)<=gap
         let attackPositionReached=false
         const holdDefensePosition=Boolean(u.guardPoint)&&UNIT[u.type].domain!=='air'
         const patrolAirDefense=Boolean(u.guardPoint)&&UNIT[u.type].domain==='air'&&!committedNuclearIntercept
         if(holdDefensePosition){
-          // Defense orders hold the chosen post: engage only targets already
-          // inside weapon range, and return to the post instead of chasing.
-          attackPositionReached=D(u,target)<=gap&&D(u,u.guardPoint!)<=16
-          if(!attackPositionReached&&D(u,u.guardPoint!)>10)this.move(u,u.guardPoint!,dt,10)
+          // Defense orders hold the chosen post: fire only inside weapon
+          // range, and step out only far enough to bring a target near the
+          // post into range. The target must stay within 64 of the post
+          // plus weapon range: a guard that chases a zone target to the
+          // far edge of guardRadius abandons its post, and in AI games a
+          // mobile threat can lure the whole defense away and decide the
+          // match before either side reaches the nuclear chain (v1.793).
+          attackPositionReached=D(u,target)<=gap
+          if(!attackPositionReached&&u.aiRecoveryBuildingId===undefined&&D(target,u.guardPoint!)<=64+gap)this.move(u,target,dt,gap)
+          else if(!attackPositionReached&&D(u,u.guardPoint!)>10)this.move(u,u.guardPoint!,dt,10)
         }else if(patrolAirDefense){
           // Fixed-wing defenders cannot hover. Keep them on a deterministic
           // loiter circuit around their post and let weapons engage only
           // targets already in range; never turn a defense order into pursuit.
-          const post=u.guardPoint!,orbitRadius=Math.max(92,Math.min(170,range*.54)),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=(this.time*orbitRate+u.id*.37)*direction,orbitPoint={x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
+          // v1.795（A-4）：守點盤旋半徑不得超過武器射程——盤旋圓上的飛機
+          // 距守點就是盤旋半徑，半徑超過射程時，站在守點上的目標永遠打
+          // 不到（量測：轟炸機守點 40 秒只發射 1 次、修復後的偵察機亦
+          // 只發射 1 次，殘血 106；截擊機半徑 197＜射程 240 不受影響）。
+          // 下限仍取轉彎半徑 ×1.15，達成半徑約為設計值 ×cos(前置角)。
+          const post=u.guardPoint!,orbitRadius=Math.min(this.airOrbitRadius(u,Math.max(92,Math.min(170,range*.54))),range),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,post,direction,(this.time*orbitRate+u.id*.37)*direction),orbitPoint={x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
           this.move(u,orbitPoint,dt,0)
           attackPositionReached=D(u,target)<=gap
         }else if(inAttackEnvelope){
-          const orbitDirection=u.id%2===0?1:-1,preferredRadius=Math.max(78,Math.min(150,range*.62)),targetClearance='queue'in target?this.unitObstacleClearance(u,target,u,u.heading)+24:this.collisionRadius(u)+this.collisionRadius(target)+36,orbitRadius=Math.max(preferredRadius,targetClearance),orbitRate=Math.min(.92,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/(UNIT_TURN_RADIUS[u.type]??230)*.78),orbitAngle=(this.time*orbitRate+u.id*.41)*orbitDirection,orbitPoint={x:reflectWithinBounds(target.x+Math.cos(orbitAngle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(target.y+Math.sin(orbitAngle)*orbitRadius,24,WORLD.height-24)}
+          // v1.771（A-7）：有彈 B-2 拆除完工核電廠時，核電廠依 v1.770 共用規則
+          // 引爆；舊盤旋半徑（轉彎半徑×1.15＝230）落在致死半徑 260 內，B-2
+          // 會被自己的拆除爆破炸死、已裝載核彈隨之連鎖引爆——一道拆除令
+          // 造成兩次核爆、核彈耗損，違反「保留已裝載核彈」（實測：爆心
+          // 201–217 處炸死、焦土 2 處）。盤旋半徑拉到致死半徑＋70（330），
+          // 追蹤移動盤旋點時切角內縮約 29 仍在致死圈外；仍在射程內
+          // （B-2 射程 320＋核電廠半徑一半＝344），照常投彈拆除。
+          const orbitDirection=u.id%2===0?1:-1,preferredRadius=Math.max(78,Math.min(150,range*.62)),targetClearance='queue'in target?this.unitObstacleClearance(u,target,u,u.heading)+24:this.collisionRadius(u)+this.collisionRadius(target)+36,demolishBlastClearance=u.type==='b2'&&u.demolishTarget===true&&u.nuclearBombLoaded===true&&'queue'in target&&target.type==='nuclear-plant'&&target.progress>=1?NUCLEAR_LETHAL_RADIUS+70:0,orbitRadius=this.airOrbitRadius(u,Math.max(preferredRadius,targetClearance,demolishBlastClearance)),orbitRate=Math.min(.92,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/(UNIT_TURN_RADIUS[u.type]??230)*.78),orbitAngle=this.airOrbitAngle(u,target,orbitDirection,(this.time*orbitRate+u.id*.41)*orbitDirection),orbitPoint={x:reflectWithinBounds(target.x+Math.cos(orbitAngle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(target.y+Math.sin(orbitAngle)*orbitRadius,24,WORLD.height-24)}
           // Track the moving orbit point with a one-unit tolerance. A larger
           // arrival deadband let the waypoint advance around the aircraft in
           // sub-gap increments, so a bomber could keep firing while appearing
           // to hover in place.
-          attackPositionReached=this.move(u,orbitPoint,dt,0,nuclearIntercept?1.2:1)
+          this.move(u,orbitPoint,dt,0,nuclearIntercept?1.2:1)
+          // A fixed-wing aircraft fires on its cooldown while it is inside
+          // weapon range and flying the attack orbit. Gating its shots on
+          // landing within one unit of the moving orbit point delayed its
+          // first bomb by ~7s for a bomber with a target already in range
+          // (and failed the HEAD baseline bomb test); v1.795（A-4）量測
+          // 偵察機對單位目標同病——攻擊盤旋 45 秒只發射 13 次、約理論
+          // 冷卻次數的 45%；盤旋本身讓飛機持續飛行，所以不會變成
+          // 停在原地射擊。全部固定翼改以射程內按冷卻開火。
+          attackPositionReached=true
         }else attackPositionReached=this.move(u,target,dt,gap,nuclearIntercept?NUCLEAR_INTERCEPT_SPEED_MULTIPLIER:1)
         if(attackPositionReached){
+          // v1.788（20 項）：航母本身不再發射抽象投射物——火力改由
+          // 艦載機打，否則同一輪會重複計算。航母只負責靠近到作戰
+          // 範圍、讓編隊出動，冷卻照常走。（此處 u.type 已被上方
+          // 盤旋分支窄化，轉型後再比對才不會被 tsc 判為不可能。）
+          if((u.type as UnitType)==='carrier'){u.attackTimer=stat.cooldown;continue}
           if(u.type==='b2'&&u.nuclearBombLoaded&&!u.demolishTarget){u.nuclearCountdown=10;u.nuclearTargetTeam=target.team;u.nuclearAim={x:target.x,y:target.y};u.target=airfieldServicePoint??null;this.events.push({type:'nuclear-global-alert',countdownSeconds:10,message:'全圖核警報：偵測到 B-2 核打擊倒數，落點情報未公開。'});this.events.push({type:'nuclear-warning',team:target.team,x:target.x,y:target.y,message:'核彈來襲：10 秒後爆炸，立即派截擊機或防空部隊攔截 B-2！'});continue}
           if(u.attackTimer<=0){u.attackTimer=stat.cooldown*(nuclearIntercept?0.7:1);const demolitionDamage=u.type==='worker'&&u.demolishTarget&&'queue'in target?WORKER_DEMOLISH_RATE*stat.cooldown:u.type==='b2'&&u.demolishTarget?UNIT.bomber.damage:stat.damage,projectileType=u.type==='b2'&&u.demolishTarget?'bomber':u.type;if(stat.range>50&&u.type!=='giant-mech'){this.projectiles.push({x:u.x,y:u.y,targetId:target.id,fromTeam:u.team,damage:demolitionDamage,speed:u.type==='bomber'||u.type==='b2'&&u.demolishTarget?315:u.type==='carrier'?315:u.type==='cannon'?310:u.type==='armoredship'?280:NAVAL_COMBAT_TYPES.includes(u.type)?370:470,type:projectileType,color:u.team===0?'#ffe29f':'#fca785',...(projectileType==='bomber'?{height:D(u,target)*.8}:{}) ,...(u.demolishTarget?{demolish:true}:{})});this.events.push({type:'shot',x:u.x,y:u.y,team:u.team,unitType:u.type})}else this.damage(target,demolitionDamage,u.type,u.team,Boolean(u.demolishTarget))}
         }continue
@@ -2228,17 +3004,24 @@ export class RTSGame {
         continue
       }
       if(u.target){if(this.move(u,u.target,dt,5)){if(u.patrol){u.patrol.towardDestination=!u.patrol.towardDestination;u.target={...(u.patrol.towardDestination?u.patrol.destination:u.patrol.origin)}}else{u.target=null;u.attackMove=false}}continue}
+      if(u.guardPoint&&UNIT[u.type].domain!=='air'&&D(u,u.guardPoint)>16){this.move(u,u.guardPoint,dt,10);continue}
       if(u.guardPoint&&UNIT[u.type].domain==='air'&&!u.airReturning){
-        const post=u.guardPoint,range=this.attackRange(u),orbitRadius=Math.max(92,Math.min(170,range*.54)),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=(this.time*orbitRate+u.id*.37)*direction
+        // v1.795（A-4）：無目標守點盤旋亦不得超過武器射程（同上，半徑
+        // 超過射程時守點上的目標永遠打不到）；下限仍取轉彎半徑 ×1.15。
+        const post=u.guardPoint,range=this.attackRange(u),orbitRadius=Math.min(this.airOrbitRadius(u,Math.max(92,Math.min(170,range*.54))),range),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,post,direction,(this.time*orbitRate+u.id*.37)*direction)
         this.move(u,{x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)},dt,0)
         continue
       }
       if(this.tick%4===0&&u.type!=='worker'&&(u.type!=='b2'||u.nuclearBombLoaded)){const radius=u.behavior==='attack'?Math.max(360,range+220):Math.max(130,range+65);const enemy=this.units.filter(v=>v.embarkedOn===null&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type)&&!this.isAlly(v.team,u.team)&&this.isVisible(u.team,v)&&D(v,u)<radius).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0];if(enemy)u.targetId=enemy.id}
-      if(sortieDuration&&!u.airReturning){
+      if(sortieDuration&&!u.airReturning&&u.nuclearReloadRemaining===undefined){
         // Fixed-wing aircraft keep moving while waiting for another mission
         // or after their current target is destroyed; they never hover in air.
+        // v1.794（A-3）：正在機場補彈的 B-2 除外——補彈只在機場半徑 90
+        // 內倒數，待命盤旋（半徑 126）會把它拖出半徑，補彈反覆中斷、
+        // 還會觸發返場進場點大繞圈，永遠裝不完；補彈時它算已降落，
+        // 與整補時凍結相同，裝完再恢復盤旋。
         u.airHoldPoint??={x:u.x,y:u.y}
-        const hold=u.airHoldPoint,orbitRadius=126,turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=(this.time*orbitRate+u.id*.37)*direction
+        const hold=u.airHoldPoint,orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,hold,direction,(this.time*orbitRate+u.id*.37)*direction)
         this.move(u,{x:reflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0)
       }
     }
@@ -2274,6 +3057,16 @@ export class RTSGame {
       this.emit('blast',b.x,b.y,b.team===0?1:0)
     }
     const sunkenShips=new Set(this.units.filter(unit=>unit.type==='transport'&&unit.hp<=0).map(unit=>unit.id))
+    // v1.788（20 項）：戰損的艦載機不立即重生，進航母整補佇列
+    // 30 秒後重建；航母本身也沉沒時不重建。
+    for(const plane of this.units.filter(unit=>unit.type==='carrier-plane'&&unit.hp<=0&&unit.carrierId!==undefined)){
+      const carrier=this.units.find(unit=>unit.id===plane.carrierId&&unit.type==='carrier'&&unit.hp>0)
+      if(!carrier)continue
+      carrier.carrierWingServicing??=[]
+      if(carrier.carrierWingServicing.some(entry=>entry.slot===plane.carrierSlot))continue
+      if(this.units.some(unit=>unit.type==='carrier-plane'&&unit.hp>0&&unit.carrierId===carrier.id&&unit.carrierSlot===plane.carrierSlot))continue
+      carrier.carrierWingServicing.push({slot:plane.carrierSlot??0,remaining:CARRIER_WING_REBUILD_SECONDS})
+    }
     this.units=this.units.filter(unit=>alive(unit)&&!(unit.embarkedOn!==null&&sunkenShips.has(unit.embarkedOn)))
     for(const unit of this.units)if(unit.embarkedOn!==null&&!this.units.some(ship=>ship.id===unit.embarkedOn&&ship.type==='transport'))unit.hp=0
     this.units=this.units.filter(alive);this.buildings=this.buildings.filter(alive)
@@ -2556,6 +3349,14 @@ export class RTSGame {
     const evacuatingWorkers=new Set<number>()
     for(const worker of exposedWorkers){
       if(shelteredByAir.has(worker.id))continue
+      // v1.763（A-20）：施工中的拓荒者不得因地面威脅逃跑棄工——逃跑會刪掉
+      // buildingId，使受威脅據點的防禦塔永遠蓋不完：防禦塔工地位於威脅
+      // 方向 152 處、威脅 200 處，建造者從派工起就一直在逃跑半徑（220）
+      // 內，每個 aiTurn 被指派、走不到工地又被拉走，實測 36 秒進度只到
+      // 0.27、建造者每秒換手一次。防禦塔正是為反制該威脅而建，建造者
+      // 留守把塔蓋完（9 秒）才是正確反應；若建造者陣亡，aiBuildBuilding
+      // 下個 aiTurn 會為未完工建築重派建造者。採集中的拓荒者仍照常逃跑。
+      if(worker.buildingId!==undefined)continue
       const nearby=visibleWorkerThreats.map(enemy=>({enemy,distance:D(worker,enemy),radius:Math.max(UNIT[enemy.type].domain==='sea'?180:220,Math.min(380,UNIT[enemy.type].range+120))})).filter(item=>item.distance<item.radius).sort((a,b)=>a.distance-b.distance||a.enemy.id-b.enemy.id)
       if(!nearby.length){if(worker.target){worker.target=null;worker.targetId=null}continue}
       let fleeX=0,fleeY=0
@@ -2858,14 +3659,20 @@ export class RTSGame {
         if(this.era[team]<UNIT[type].era||!producerAvailable)return null
         const count=this.units.filter(unit=>alliedAiTeams.includes(unit.team)&&unit.type===type&&unit.hp>0).length+this.buildings.filter(building=>alliedAiTeams.includes(building.team)&&building.hp>0).reduce((sum,building)=>sum+building.queue.filter(item=>item.type===type).length,0)
         const counterValue=visibleHostiles.reduce((sum,enemy)=>sum+Math.max(0,(COUNTERS[type][enemy.type]??1)-1),0)
-        return{type,count,score:counterValue-count*.7,target:Math.min(responseCap,Math.max(1,Math.ceil(counterValue*responseRatio)))}
-      }).filter((choice):choice is {type:UnitType;count:number;score:number;target:number}=>choice!==null).sort((a,b)=>b.score-a.score||counterTypes.indexOf(a.type)-counterTypes.indexOf(b.type))
+        // v1.767（A-19）：擴編與否只看「有沒有克制關係」（counterValue>0），
+        // 再由 target（需求比例×上限）決定補到幾名。舊的 score>.6 門檻
+        // （score=counterValue-count*.7）會在需求目標之前先截斷擴編：
+        // 實測 10 名遠處騎兵只補 3 名步兵（目標 5）、6 名步兵只補 3 名
+        // 弓兵（目標 4）、2 名遠處騎兵完全不補（目標 1），1.7 比例與
+        // 7 名上限只在特大威脅或騎兵近襲時才生效。score 仍留作排序依據。
+        return{type,count,counterValue,score:counterValue-count*.7,target:Math.min(responseCap,Math.max(1,Math.ceil(counterValue*responseRatio)))}
+      }).filter((choice):choice is {type:UnitType;count:number;counterValue:number;score:number;target:number}=>choice!==null).sort((a,b)=>b.score-a.score||counterTypes.indexOf(a.type)-counterTypes.indexOf(b.type))
       const immediateCavalryThreat=this.aiDifficulty==='hard'&&visibleHostiles.some(enemy=>enemy.type==='cavalry'&&D(hq,enemy)<520)
       const responseChoices=immediateCavalryThreat?[...choices].sort((a,b)=>Number(b.type==='infantry')-Number(a.type==='infantry')||b.score-a.score):choices
       const response=responseChoices.find(choice=>{
         const target=immediateCavalryThreat?Math.min(responseCap,Math.max(choice.target,choice.count+1)):choice.target
         const affordable=immediateCavalryThreat?this.canAfford(team,UNIT[choice.type].cost):canSpendWithoutBlockingEra(UNIT[choice.type].cost)
-        return (immediateCavalryThreat||choice.score>.6)&&choice.count<target&&affordable
+        return (immediateCavalryThreat||choice.counterValue>0)&&choice.count<target&&affordable
       })
       if(response)this.train(response.type,team)
     }
@@ -2920,20 +3727,26 @@ export class RTSGame {
       }).sort((a,b)=>a.score-b.score||a.building.id-b.building.id)[0]?.building
       if(objective){navalTargetsByUnit.set(unit.id,objective);navalTargetAssignments.set(objective.id,(navalTargetAssignments.get(objective.id)??0)+1)}
     }
-    const landStrikeUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&!unit.guardPoint&&unit.aiRecoveryBuildingId===undefined)
+    const landStrikeUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.type!=='priest'&&!unit.healer&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&!unit.guardPoint&&unit.aiRecoveryBuildingId===undefined)
     const assaultFocus=landStrikeUnits.length?{x:landStrikeUnits.reduce((sum,unit)=>sum+unit.x,0)/landStrikeUnits.length,y:landStrikeUnits.reduce((sum,unit)=>sum+unit.y,0)/landStrikeUnits.length}:hq
-    const threatSites=this.units.filter(unit=>unit.hp>0&&unit.type!=='worker'&&unit.embarkedOn===null&&UNIT[unit.type].domain==='land'&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)).map(unit=>{
+    const threatSites=this.units.filter(unit=>unit.hp>0&&unit.type!=='worker'&&unit.type!=='b2'&&unit.embarkedOn===null&&(UNIT[unit.type].domain==='land'||UNIT[unit.type].domain==='air')&&!this.isAlly(unit.team,team)&&this.isVisible(team,unit)).map(unit=>{
       const site=defenseSites.map(building=>({building,distance:D(building,unit)})).sort((a,b)=>a.distance-b.distance||a.building.id-b.building.id)[0]
       const range=site?.building.type==='hq'?520:site?390+BUILDING[site.building.type].radius*.35:0
-      return{unit,site,distance:site?.distance??Infinity,threatens:Boolean(site&&site.distance<range)}
+      // v1.777（A-18）：空中威脅也納入守軍分派，但只在武器射程可及據點時
+      // 才算威脅（與 nearbyDefenseThreat 的空域半徑一致：射程＋150，下限
+      // 260）；B-2 另走核警報攔截路徑，不在此分派。
+      const weaponReach=UNIT[unit.type].domain==='air'?Math.max(260,UNIT[unit.type].range+150):Infinity
+      return{unit,site,distance:site?.distance??Infinity,threatens:Boolean(site&&site.distance<Math.min(range,weaponReach))}
     }).filter(item=>item.threatens).sort((a,b)=>a.distance-b.distance||a.unit.id-b.unit.id)
     const baseThreats=threatSites.map(item=>item.unit)
     const threatSiteDistance=new Map(threatSites.map(item=>[item.unit.id,item.distance]))
     const defenseLimit=this.aiDifficulty==='hard'?10:this.aiDifficulty==='standard'?7:4
-    const defenseUnits=baseThreats.length?ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined&&(!unit.guardPoint||unit.behavior==='defense')).sort((a,b)=>Math.min(...baseThreats.map(threat=>D(a,threat)))-Math.min(...baseThreats.map(threat=>D(b,threat)))||a.id-b.id).slice(0,defenseLimit):[]
+    const defenseUnits=baseThreats.length?ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='land'&&unit.type!=='worker'&&unit.type!=='priest'&&!unit.healer&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined&&(!unit.guardPoint||unit.behavior==='defense')).sort((a,b)=>Math.min(...baseThreats.map(threat=>D(a,threat)))-Math.min(...baseThreats.map(threat=>D(b,threat)))||a.id-b.id).slice(0,defenseLimit):[]
     const defenseTargets=new Map<number,UnitState>(),threatAssignments=new Map<number,number>()
     for(const defender of defenseUnits){
-      const threats=[...baseThreats]
+      // v1.777（A-18）：只分派守軍打得到的威脅——地面單位不能對空，防空
+      // 砲車以外不要追轟炸機；神父已排除在守軍名單外（見 defenseUnits）。
+      const threats=[...baseThreats].filter(candidate=>this.canAttackUnit(defender.type,candidate.type))
       if(this.aiDifficulty==='hard')threats.sort((a,b)=>{
         const score=(candidate:UnitState)=>{
           const assigned=threatAssignments.get(candidate.id)??0,counter=COUNTERS[defender.type][candidate.type]??1
@@ -2962,7 +3775,7 @@ export class RTSGame {
     }
     const airTargetAssignments=new Map<number,UnitState|BuildingState>(),airAssignedCounts=new Map<number,number>()
     if(this.aiShouldAirSortie(team)||assaultReady){
-      const visibleAirUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='air'&&unit.type!=='b2'&&!(unit.type==='interceptor'&&unit.guardPoint)).sort((a,b)=>a.id-b.id)
+      const visibleAirUnits=ai.filter(unit=>unit.hp>0&&UNIT[unit.type].domain==='air'&&unit.type!=='b2'&&unit.type!=='carrier-plane'&&!(unit.type==='interceptor'&&unit.guardPoint)).sort((a,b)=>a.id-b.id)
       const visibleAirTargets:Array<UnitState|BuildingState>=[
         ...this.units.filter(enemy=>enemy.hp>0&&enemy.embarkedOn===null&&enemy.type!=='worker'&&enemy.type!=='transport'&&!this.isAlly(enemy.team,team)&&this.isVisible(team,enemy)),
         ...this.buildings.filter(building=>building.hp>0&&['barracks','range','stable','forge','dock','airfield','nuclear-plant','mech-yard','tower'].includes(building.type)&&!this.isAlly(building.team,team)&&this.isVisible(team,building)),
@@ -2978,11 +3791,25 @@ export class RTSGame {
         if(objective){airTargetAssignments.set(aircraft.id,objective);airAssignedCounts.set(objective.id,(airAssignedCounts.get(objective.id)??0)+1)}
       }
     }
-    if(target)for(const u of ai.filter(u=>u.type!=='worker'&&u.type!=='transport'&&!(u.type==='interceptor'&&u.guardPoint))){
+    // v1.777（A-18）：神父不是作戰單位，aiTurn 不得覆寫其治療命令——神父
+    // 的 targetId 一旦被改成威脅／出擊目標，下個 tick 即因找不到教堂而
+    // 被治療流程移除，治療中斷。神父的行動只由教堂治療流程驅動。
+    if(target)for(const u of ai.filter(u=>u.type!=='worker'&&u.type!=='priest'&&!u.healer&&u.type!=='transport'&&!(u.type==='interceptor'&&u.guardPoint))){
       if(u.aiRecoveryBuildingId!==undefined){const recovery=this.buildings.find(building=>building.id===u.aiRecoveryBuildingId&&building.team===team&&building.type==='church'&&building.hp>0);if(recovery&&u.hp/u.maxHp<.72){u.behavior='defense';u.targetId=null;u.target=u.guardPoint&&D(u,u.guardPoint)>32?{...u.guardPoint}:null;u.attackMove=false;delete u.patrol;continue}delete u.aiRecoveryBuildingId;delete u.guardPoint;if(u.behavior==='defense'){u.behavior='attack';u.targetId=null;u.target=null}}
       const assignedThreat=defenseTargets.get(u.id)
       if(assignedThreat){
-        u.behavior='defense';u.guardPoint={x:assignedThreat.x,y:assignedThreat.y};u.targetId=assignedThreat.id;u.target=null;u.attackMove=false;delete u.patrol
+        if(UNIT[assignedThreat.type].domain==='air'){
+          // v1.777（A-18）：空中威脅不設守點，防空砲車自由追擊。守點
+          // 機制（A-2：只在守點 64＋射程內出擊）對時速 128–215 的固
+          // 定翼是反效果——實測守點跟威脅跑：砲車時速 52 永遠追不上，
+          // 20 秒才打死一架、主城多掉 83 HP；守點錨在據點更糟：轟炸
+          // 機以 241 半徑繞主城、大多時間在 205 射程外，60 秒才打死、
+          // 主城剩 38 HP。自由追擊（與基線自動接敵相同走法）10 秒打
+          // 死；分派只負責把多架砲車按耐久／反制分到不同敵機。
+          u.behavior='attack';delete u.guardPoint;u.targetId=assignedThreat.id;u.target=null;u.attackMove=false;delete u.patrol
+        }else{
+          u.behavior='defense';u.guardPoint={x:assignedThreat.x,y:assignedThreat.y};u.targetId=assignedThreat.id;u.target=null;u.attackMove=false;delete u.patrol
+        }
         continue
       }
       if(UNIT[u.type].domain==='land'&&u.behavior==='defense'&&u.guardPoint&&!defenseTargets.has(u.id)){u.behavior='attack';delete u.guardPoint;u.targetId=null;u.target=null}
@@ -3003,14 +3830,23 @@ export class RTSGame {
         else{u.targetId=null;u.target={...navalRally}}
         continue
       }
-      if(UNIT[u.type].domain==='air'&&u.type!=='b2'){
-        if(!this.aiShouldAirSortie(team)&&!assaultReady)continue
-        const airObjective=airTargetAssignments.get(u.id)
-        if(airObjective){u.targetId=airObjective.id;u.target=null}
-        else if(assaultReady&&armyObjective){u.targetId=armyObjective.id;u.target=null}
-        else if(assaultReady&&target){u.targetId=target.id;u.target=null}
-        else{u.targetId=null;u.target=null}
-        continue
+      if(UNIT[u.type].domain==='air'&&u.type!=='b2'&&u.type!=='carrier-plane'){
+        if(!this.aiShouldAirSortie(team)&&!assaultReady){
+          // v1.763（A-20）：偵察機即使未到空軍出擊時間也可巡邏偵察——下方
+          // 的巡邏指派才是偵察機發現目標的唯一來源；其他空軍維持待命。
+          if(u.type!=='aircraft')continue
+        }else{
+          const airObjective=airTargetAssignments.get(u.id)
+          if(airObjective){u.targetId=airObjective.id;u.target=null;continue}
+          if(assaultReady&&armyObjective){u.targetId=armyObjective.id;u.target=null;continue}
+          if(assaultReady&&target){u.targetId=target.id;u.target=null;continue}
+          // 無可見目標且未總攻：偵察機改派巡邏偵察，其他空軍維持舊行為。
+          // 舊程式在此清空 target/targetId 並 continue，使偵察機原地閒置、
+          // 下方的巡邏指派永遠走不到：實測 500 秒對局 aiReconPatrol 呼叫
+          // 0 次，偵察機 330–480 秒無目標閒置，360 秒空軍出擊門檻開了
+          // 也因無可見目標而無攻勢，首個空襲目標拖到 480 秒總攻才出現。
+          if(u.type!=='aircraft'){u.targetId=null;u.target=null;continue}
+        }
       }
       if(assaultReady&&UNIT[u.type].domain==='land'&&u.type!=='aa-vehicle'){
         u.targetId=(landAssaultTargets.get(u.id)??armyObjective??target)?.id??null;u.target=null
@@ -3255,6 +4091,8 @@ export function loadReplay(value: unknown): RTSGame | null {
     else if (action.kind === 'cancel-research') actions.push(structuredClone(action))
     else if (action.kind === 'manufacture-nuclear-bomb') actions.push(structuredClone(action))
     else if(replay.version===2&&action.kind==='set-ai-teams'&&Array.isArray(action.teams)&&action.teams.length<=8&&action.teams.every(team=>Number.isInteger(team)&&team>=0&&team<factions.length)&&new Set(action.teams).size===action.teams.length)actions.push(structuredClone(action))
+    // v1.787（26 項）：停戰動作只在 version 2 重播接受，且秒數必須是合法選項。
+    else if(replay.version===2&&action.kind==='ceasefire'&&isValidCeasefireDuration((action as {durationSeconds?: unknown}).durationSeconds))actions.push(structuredClone(action))
     else if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood','food-wood'].includes(action.deal)) actions.push(structuredClone(action))
     else if(action.kind==='shelter'&&Number.isInteger(action.buildingId)&&action.buildingId>0&&typeof action.enter==='boolean'&&Array.isArray(action.ids)&&action.ids.length<=8&&action.ids.every(id=>Number.isInteger(id)&&id>0))actions.push(structuredClone(action))
     else return null

@@ -1,8 +1,21 @@
+import { classifyRoomError, RECONNECT_STATE_COPY, type ReconnectState } from './reconnect'
 export type V2NetworkRole = 'host' | 'guest'
-export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'reject-peer' | 'ping' | 'pong' | 'error' | 'invite-status' | 'match-recorded'
-export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number }
-export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; nickname?: string; latency?: number | null }
+export type V2SignalType = 'created' | 'joined' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'reject-peer' | 'ping' | 'pong' | 'error' | 'invite-status' | 'match-recorded' | 'room-ended' | 'pre-join-chat' | 'pre-join-chat-started' | 'pre-join-chat-left' | 'pre-join-chat-ended' | 'pre-join-chat-opened'
+// 23 項：斷線狀態回呼。transient 為短暫中斷（仍可重連）、timed-out 為重連逾時
+//（空席已由 AI 接手）、room-ended 為房間已結束（不可重連）、duplicate 為重複加入。
+export type V2ConnectionState = { kind: ReconnectState; peerId?: string; message: string; retryable: boolean }
+export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; peerId?: string; team?: number; capacity?: number; nonce?: number; text?: string; nickname?: string; visitorId?: string; messageId?: string }
+export type V2LobbyPlayer = { team: number; connected: boolean; ready: boolean; faction: string; nickname?: string; latency?: number | null; /** v1.813（A-22）：入房後仍在洽談、尚未接受應戰。 */ inConversation?: boolean }
 export type V2LobbyMode = 'ffa' | '2v2' | '3v3' | '4v4'
+// v1.813（A-22）：加入前洽談的客戶端事件。opened／message（fromHost）是訪客端
+// 收到的；visitor-started／visitor-left 是房主端收到的；ended 是任一端被對方
+// 或房間狀態結束洽談時收到的。
+export type PreJoinChatEvent =
+  | { kind: 'opened'; visitorId: string; code: string }
+  | { kind: 'message'; visitorId: string; nickname: string; text: string; messageId: string; fromHost: boolean }
+  | { kind: 'visitor-started'; visitorId: string; nickname: string }
+  | { kind: 'visitor-left'; visitorId: string }
+  | { kind: 'ended'; visitorId?: string; message: string; reason: 'ended-by-host' | 'room-ended' | 'error' }
 export type V2PublicInvite = { code: string; nickname: string; capacity: number; players: number; available: number; createdAt: number; expiresAt: number }
 export type V2PublicMatch = { playedAt: number; map: string; players: { name: string; city: { country: string; city: string } | null }[]; winner: string | null; defeated: string[]; draw: boolean; durationSeconds: number | null }
 const PEER_DISCONNECT_GRACE_MS = 20_000
@@ -68,10 +81,15 @@ export class V2Multiplayer {
   onLobby: (players: V2LobbyPlayer[], mode?: V2LobbyMode, nuclearEraEnabled?: boolean) => void = () => {}
   onPacket: (packet: unknown, peerId: string) => void = () => {}
   onDisconnect: (peerId?: string) => void = () => {}
+  onConnectionState: (state: V2ConnectionState) => void = () => {}
   onLatency: (peerId: string, milliseconds: number) => void = () => {}
   onInviteStatus: (result: { ok: boolean; published?: boolean; expiresAt?: number; message: string }) => void = () => {}
   onMatchStatus: (result: { ok: boolean; message: string }) => void = () => {}
+  onPreJoinChat: (event: PreJoinChatEvent) => void = () => {}
   private socket: WebSocket | null = null
+  private preJoinSocket: WebSocket | null = null
+  private preJoinVisitorId: string | null = null
+  private preJoinIntentionalClose = false
   private roomLocked = false
   private admittedPeerIds = new Set<string>()
   private lastSignalError = ''
@@ -89,6 +107,19 @@ export class V2Multiplayer {
   private latencyInterval: ReturnType<typeof setInterval> | null = null
   private p2pIceServers: RTCIceServer[] | null = null
   private clientId = localStorage.getItem('nanhai-v2-client-id') || crypto.randomUUID()
+  private signalTask: Promise<void> | null = null
+
+  private emitConnectionState(kind: ReconnectState, message?: string, peerId?: string) {
+    this.onConnectionState({ kind, peerId, message: message || RECONNECT_STATE_COPY[kind], retryable: kind !== 'room-ended' })
+  }
+
+  // 23 項：建立／加入房間的連線進行中時，拒絕第二次並行嘗試，避免重複加入。
+  private runSignalExclusive(task: () => Promise<void>): Promise<void> {
+    if (this.signalTask) return Promise.reject(new Error('已有加入／建立房間的連線進行中，請稍候再試'))
+    const run = task()
+    this.signalTask = run
+    return run.finally(() => { if (this.signalTask === run) this.signalTask = null })
+  }
 
   get connectedCount() {
     if (this.authoritative) return Math.max(0, this.authorityConnected - 1)
@@ -115,13 +146,13 @@ export class V2Multiplayer {
   }
 
   async createAuthoritative(capacity: 2 | 4 | 6 | 8, map: string, mode: 'ffa' | '2v2' | '3v3' | '4v4', faction: string, nuclearEraEnabled = true) {
-    await this.openAuthority('host', { type: 'create', capacity, map, mode, faction, nuclearEraEnabled, clientId: this.clientId })
+    return this.runSignalExclusive(() => this.openAuthority('host', { type: 'create', capacity, map, mode, faction, nuclearEraEnabled, clientId: this.clientId }))
   }
 
   async joinAuthoritative(code: string, faction: string) {
     const roomCode = code.toUpperCase().trim()
     const reconnectToken = localStorage.getItem(`nanhai-v2-seat-${roomCode}`) || undefined
-    await this.openAuthority('guest', { type: 'join', code: roomCode, faction, clientId: this.clientId, reconnectToken })
+    return this.runSignalExclusive(() => this.openAuthority('guest', { type: 'join', code: roomCode, faction, clientId: this.clientId, reconnectToken }))
   }
 
   private openAuthority(role: V2NetworkRole, request: Record<string, unknown>): Promise<void> {
@@ -157,6 +188,8 @@ export class V2Multiplayer {
       }
       const fail = (error: Error) => {
         this.onStatus(error.message)
+        const kind = classifyRoomError(error.message)
+        if (kind === 'room-ended' || kind === 'duplicate') this.emitConnectionState(kind, error.message)
         if (!settled) { settled = true; clearTimeout(timeout); reject(error) }
       }
       const handleData = (data: unknown) => {
@@ -165,6 +198,19 @@ export class V2Multiplayer {
         try { message = JSON.parse(data) } catch { return }
         if (message.type === 'invite-status') {
           this.onInviteStatus(message as typeof message & { ok: boolean; published?: boolean; expiresAt?: number; message: string })
+          return
+        }
+        // v1.813（A-22）：權威房的房主端收到洽談訪客的訊號。
+        if (message.type === 'pre-join-chat' && typeof message.text === 'string') {
+          this.onPreJoinChat({ kind: 'message', visitorId: typeof message.visitorId === 'string' ? message.visitorId : '', nickname: String(message.nickname || '玩家').slice(0, 16), text: String(message.text).slice(0, 240), messageId: typeof message.messageId === 'string' ? message.messageId : '', fromHost: message.fromHost === true })
+          return
+        }
+        if (message.type === 'pre-join-chat-started' && typeof message.visitorId === 'string') {
+          this.onPreJoinChat({ kind: 'visitor-started', visitorId: message.visitorId, nickname: String(message.nickname || '玩家').slice(0, 16) })
+          return
+        }
+        if (message.type === 'pre-join-chat-left' && typeof message.visitorId === 'string') {
+          this.onPreJoinChat({ kind: 'visitor-left', visitorId: message.visitorId })
           return
         }
         if (message.type === 'error') {
@@ -299,6 +345,8 @@ export class V2Multiplayer {
       }, 20000)
       const fail = (error: Error) => {
         this.onStatus(error.message)
+        const kind = classifyRoomError(error.message)
+        if (kind === 'room-ended' || kind === 'duplicate') this.emitConnectionState(kind, error.message)
         if (!settled) { settled = true; clearTimeout(timeout); reject(error) }
       }
       socket.onopen = () => {
@@ -321,6 +369,10 @@ export class V2Multiplayer {
         let message: Record<string, unknown>
         try { message = JSON.parse(event.data) } catch { return }
         if (message.type === 'invite-status') { this.onInviteStatus(message as typeof message & { ok: boolean; published?: boolean; expiresAt?: number; message: string }); return }
+        // v1.813（A-22）：權威房的房主端收到洽談訪客的訊號（WebSocket 傳輸）。
+        if (message.type === 'pre-join-chat' && typeof message.text === 'string') { this.onPreJoinChat({ kind: 'message', visitorId: typeof message.visitorId === 'string' ? message.visitorId : '', nickname: String(message.nickname || '玩家').slice(0, 16), text: String(message.text).slice(0, 240), messageId: typeof message.messageId === 'string' ? message.messageId : '', fromHost: message.fromHost === true }); return }
+        if (message.type === 'pre-join-chat-started' && typeof message.visitorId === 'string') { this.onPreJoinChat({ kind: 'visitor-started', visitorId: message.visitorId, nickname: String(message.nickname || '玩家').slice(0, 16) }); return }
+        if (message.type === 'pre-join-chat-left' && typeof message.visitorId === 'string') { this.onPreJoinChat({ kind: 'visitor-left', visitorId: message.visitorId }); return }
         if (message.type === 'error') { if(settled&&message.requestId)this.onPacket(message,'authority');else fail(new Error(String(message.message||'連線錯誤')));return }
         if (message.type === 'created' || message.type === 'joined') {
           this.code = String(message.code || '')
@@ -341,6 +393,8 @@ export class V2Multiplayer {
         else if (message.type === 'peer-left' && typeof message.peerId === 'string') this.onPeerLeft(message.peerId)
         else if ((message.type === 'start' || message.type === 'snapshot' || message.type === 'snapshot-delta') && (message.state || message.delta)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
         else if (message.type === 'battle-audio' && Array.isArray(message.events)) this.onPacket(message, typeof message.peerId === 'string' ? message.peerId : 'authority')
+        // 26 項：權威伺服器的停戰提議／進度／取消／生效通知須放行，客戶端才收得到。
+        else if ((message.type === 'ceasefire-proposal' || message.type === 'ceasefire-progress' || message.type === 'ceasefire-cancel' || message.type === 'ceasefire-started') && typeof message.proposalId === 'string') this.onPacket(message, 'authority')
         else if (message.type === 'action-accepted') this.onPacket(message, 'authority')
         else if (message.type === 'hello-accepted') this.onReady('authority')
       }
@@ -348,13 +402,17 @@ export class V2Multiplayer {
   }
 
   async create(capacity: 2 | 4 | 6 | 8 = 2, shareCity = false) {
-    await this.preparePeerIceServers()
-    await this.openSignal('host', '', capacity, shareCity)
+    return this.runSignalExclusive(async () => {
+      await this.preparePeerIceServers()
+      await this.openSignal('host', '', capacity, shareCity)
+    })
   }
 
   async join(code: string, shareCity = false) {
-    await this.preparePeerIceServers()
-    await this.openSignal('guest', code, 2, shareCity)
+    return this.runSignalExclusive(async () => {
+      await this.preparePeerIceServers()
+      await this.openSignal('guest', code, 2, shareCity)
+    })
   }
 
   private async preparePeerIceServers() {
@@ -389,6 +447,101 @@ export class V2Multiplayer {
     if (!response.ok) throw new Error(`邀請清單讀取失敗（HTTP ${response.status}）`)
     const data = await response.json() as { invites?: V2PublicInvite[] }
     return Array.isArray(data.invites) ? data.invites.filter(invite => invite && /^[A-HJ-NP-Z2-9]{6}$/.test(invite.code) && Number.isFinite(invite.expiresAt) && invite.expiresAt > Date.now()) : []
+  }
+
+  // v1.813（A-22）：加入前洽談。訪客用一條獨立的訊號連線與房主對話，
+  // 不佔席位、不建立 RTC 直連；接受邀請後才走既有的加入流程真正入房。
+  async openPreJoinChat(code: string, nickname: string, authoritative = false): Promise<void> {
+    this.closePreJoinChat()
+    const roomCode = code.toUpperCase().trim()
+    return new Promise((resolve, reject) => {
+      let settled = false
+      const url = authoritative ? this.authorityUrl() : signalUrl()
+      const socket = new WebSocket(url)
+      this.preJoinSocket = socket
+      this.preJoinIntentionalClose = false
+      const timeout = setTimeout(() => {
+        if (settled) return
+        settled = true
+        reject(new Error('洽談連線逾時'))
+        socket.close()
+      }, 8000)
+      const fail = (error: Error) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeout)
+        reject(error)
+      }
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ type: 'pre-join-chat', code: roomCode, nickname: nickname.slice(0, 16), clientId: this.clientId }))
+      }
+      socket.onerror = () => fail(new Error('無法連接訊號服務，請稍後再試'))
+      socket.onclose = () => {
+        if (this.preJoinIntentionalClose) return
+        if (!settled) fail(new Error('洽談連線已中斷'))
+        else this.onPreJoinChat({ kind: 'ended', message: '洽談連線已中斷。', reason: 'error' })
+      }
+      socket.onmessage = event => {
+        if (typeof event.data !== 'string') return
+        let message: Record<string, unknown>
+        try { message = JSON.parse(event.data) } catch { return }
+        if (message.type === 'pre-join-chat-opened' && typeof message.visitorId === 'string') {
+          this.preJoinVisitorId = message.visitorId
+          this.onPreJoinChat({ kind: 'opened', visitorId: message.visitorId, code: String(message.code || roomCode) })
+          if (!settled) { settled = true; clearTimeout(timeout); resolve() }
+          return
+        }
+        if (message.type === 'pre-join-chat' && typeof message.text === 'string') {
+          this.onPreJoinChat({ kind: 'message', visitorId: typeof message.visitorId === 'string' ? message.visitorId : this.preJoinVisitorId ?? '', nickname: String(message.nickname || '玩家').slice(0, 16), text: String(message.text).slice(0, 240), messageId: typeof message.messageId === 'string' ? message.messageId : '', fromHost: message.fromHost === true })
+          return
+        }
+        if (message.type === 'pre-join-chat-ended') {
+          this.onPreJoinChat({ kind: 'ended', message: String(message.message || '房主已結束洽談。'), reason: 'ended-by-host' })
+          this.closePreJoinChat()
+          return
+        }
+        if (message.type === 'room-ended') {
+          this.onPreJoinChat({ kind: 'ended', message: String(message.message || '房間已結束，洽談已結束。'), reason: 'room-ended' })
+          this.closePreJoinChat()
+          return
+        }
+        if (message.type === 'error') {
+          const error = new Error(String(message.message || '洽談連線錯誤'))
+          if (!settled) fail(error)
+          else { this.onPreJoinChat({ kind: 'ended', message: error.message, reason: 'error' }); this.closePreJoinChat() }
+        }
+      }
+    })
+  }
+
+  sendPreJoinChat(text: string): boolean {
+    const clean = text.trim().slice(0, 240)
+    if (!clean || !this.preJoinSocket || this.preJoinSocket.readyState !== WebSocket.OPEN) return false
+    const messageId = `${Date.now().toString(36)}-${crypto.randomUUID()}`
+    this.preJoinSocket.send(JSON.stringify({ type: 'pre-join-chat', text: clean, messageId }))
+    return true
+  }
+
+  closePreJoinChat() {
+    this.preJoinIntentionalClose = true
+    const socket = this.preJoinSocket
+    this.preJoinSocket = null
+    this.preJoinVisitorId = null
+    if (socket) { socket.onclose = null; socket.close() }
+  }
+
+  /** 房主回覆洽談訪客：經既有的房間訊號連線轉送，不經過 RTC 直連。 */
+  replyPreJoinChat(visitorId: string, nickname: string, text: string): boolean {
+    const clean = text.trim().slice(0, 240)
+    if (!clean || !/^v[1-9][0-9]*$/.test(visitorId)) return false
+    const messageId = `${Date.now().toString(36)}-${crypto.randomUUID()}`
+    return this.sendSignalControl({ type: 'pre-join-chat', visitorId, nickname: nickname.slice(0, 16), text: clean, messageId })
+  }
+
+  /** 房主主動結束洽談：訪客收到 ended 通知，連線由訊號端關閉。 */
+  endPreJoinChat(visitorId: string, message = '房主已結束洽談。'): boolean {
+    if (!/^v[1-9][0-9]*$/.test(visitorId)) return false
+    return this.sendSignalControl({ type: 'pre-join-chat-end', visitorId, message: message.slice(0, 120) })
   }
 
   private sendSignalControl(packet: unknown) {
@@ -499,6 +652,19 @@ export class V2Multiplayer {
       const message = JSON.parse(raw) as V2SignalMessage
       if ((message as V2SignalMessage & { type: string }).type === 'invite-status') { this.onInviteStatus(message as V2SignalMessage & { ok: boolean; published?: boolean; expiresAt?: number; message: string }); return }
       if ((message as V2SignalMessage & { type: string }).type === 'match-recorded') { this.onMatchStatus(message as V2SignalMessage & { ok: boolean; message: string }); return }
+      // v1.813（A-22）：房主端收到洽談訪客的訊號（訪客訊息、訪客進來／離開）。
+      if (message.type === 'pre-join-chat' && typeof message.text === 'string') {
+        this.onPreJoinChat({ kind: 'message', visitorId: typeof message.visitorId === 'string' ? message.visitorId : '', nickname: String(message.nickname || '玩家').slice(0, 16), text: message.text.slice(0, 240), messageId: typeof message.messageId === 'string' ? message.messageId : '', fromHost: false })
+        return
+      }
+      if (message.type === 'pre-join-chat-started' && typeof message.visitorId === 'string') {
+        this.onPreJoinChat({ kind: 'visitor-started', visitorId: message.visitorId, nickname: String(message.nickname || '玩家').slice(0, 16) })
+        return
+      }
+      if (message.type === 'pre-join-chat-left' && typeof message.visitorId === 'string') {
+        this.onPreJoinChat({ kind: 'visitor-left', visitorId: message.visitorId })
+        return
+      }
       if (message.type === 'created' || message.type === 'joined') {
         this.code = message.code || this.code
         this.capacity = message.capacity || this.capacity
@@ -555,10 +721,18 @@ export class V2Multiplayer {
         }
         this.closePeer(message.peerId)
         this.onPeerLeft(message.peerId)
+      } else if (message.type === 'room-ended') {
+        // 23 項：房主離開／房間逾時，訪客收到明確的「房間已結束」，
+        // 不可再重連；與短暫中斷、重連逾時區分顯示。
+        this.lastSignalError = message.message || '房主已離開，房間已結束'
+        this.onStatus(this.lastSignalError)
+        this.emitConnectionState('room-ended', this.lastSignalError)
       } else if (message.type === 'error') {
         const error = new Error(message.message || '連線錯誤')
         this.lastSignalError = error.message
         this.onStatus(error.message)
+        const kind = classifyRoomError(error.message, message.code)
+        if (kind === 'room-ended' || kind === 'duplicate') this.emitConnectionState(kind, error.message)
         failed(error)
       }
     } catch (error) {
@@ -680,7 +854,7 @@ export class V2Multiplayer {
     if(peer.closing||peer.restartTimer||this.peers.get(peerId)!==peer)return
     if(peer.restartAttempts>=2){
       this.closePeer(peerId)
-      if(!this.intentionalClose){this.onPeerLeft(peerId);this.onDisconnect(peerId);this.onStatus(`玩家 ${peerId} 無法建立 WebRTC 直連：重試後仍失敗，網路可能限制 UDP/NAT 穿透；此版本未設定 TURN 中繼。空席交由 AI 接手。`)}
+      if(!this.intentionalClose){this.onPeerLeft(peerId);this.onDisconnect(peerId);this.onStatus(`玩家 ${peerId} 無法建立 WebRTC 直連：重試後仍失敗，網路可能限制 UDP/NAT 穿透；此版本未設定 TURN 中繼。空席交由 AI 接手。`);this.emitConnectionState('timed-out', `玩家 ${peerId} 重連逾時，空席已由 AI 接手。`, peerId)}
       return
     }
     peer.restartAttempts++
@@ -764,6 +938,7 @@ export class V2Multiplayer {
 
   close() {
     this.intentionalClose = true
+    this.closePreJoinChat()
     for (const timer of this.peerDisconnectTimers.values()) clearTimeout(timer)
     this.peerDisconnectTimers.clear()
     for (const probe of this.peerLeaveProbes.values()) clearTimeout(probe.timer)

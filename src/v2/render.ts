@@ -1,4 +1,4 @@
-import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, NUCLEAR_BLAST_DURATION_SECONDS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, islandBoundaryRadius, isLandAt, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
+import { BUILDING, BUILDING_NAMES, ERAS, FACTIONS, MAPS, NUCLEAR_BLAST_DURATION_SECONDS, RESOURCE_NAMES, UNIT, UNIT_NAMES, WORLD, coastlineAt, coastDistance, fortificationAxes, fortificationDirectNeighbors, islandBoundaryRadius, isLandAt, wallLineSegments, type BuildingState, type BuildingType, type Faction, type MapId, type Point, type RTSGame, type Team, type UnitState, type UnitType } from './sim'
 import { minimapRectForViewport } from './layout'
 import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientation'
 import { AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_HOUSE_ART, FORTIFICATION_BUILDING_ART_URLS, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, SEA_AIR_ATLAS_CELLS, UNIT_ATLAS_CELLS } from './art-manifest'
@@ -274,8 +274,8 @@ export class Renderer {
     if(retry)for(const faction of Object.keys(AA_VEHICLE_URL) as Faction[]){if(this.aaVehicleImages[faction].src)this.startImage(this.aaVehicleImages[faction],AA_VEHICLE_URL[faction],true);if(this.modernUnitAtlases[faction].src)this.startImage(this.modernUnitAtlases[faction],MODERN_UNIT_ATLAS_URL[faction],true)}
     if(includeNuclear)this.loadNuclearArt(retry)
   }
-  loadNuclearArt(retry=false){
-    for(const image of [this.buildingAtlases[4],this.mechYardImage,this.nuclearPlantImage,this.giantMechImage,this.giantMechWalkImage,this.b2Image,this.nuclearBlastAtlas])image.fetchPriority='high'
+  loadNuclearArt(retry=false,priority:'high'|'low'='high'){
+    for(const image of [this.buildingAtlases[4],this.mechYardImage,this.nuclearPlantImage,this.giantMechImage,this.giantMechWalkImage,this.b2Image,this.nuclearBlastAtlas])image.fetchPriority=priority
     this.startImage(this.buildingAtlases[4],new URL('../assets/nanhai-building-atlas-nuclear-v1.webp',import.meta.url).href,retry)
     this.startImage(this.mechYardImage,new URL(`../assets/${DEDICATED_BUILDING_ART['mech-yard']}`,import.meta.url).href,retry)
     this.startImage(this.nuclearPlantImage,new URL(`../assets/${DEDICATED_BUILDING_ART['nuclear-plant']}`,import.meta.url).href,retry)
@@ -284,8 +284,8 @@ export class Renderer {
     this.startImage(this.b2Image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href,retry)
     this.startImage(this.nuclearBlastAtlas,new URL('../assets/nanhai-nuclear-blast-animations-v2.webp',import.meta.url).href,retry)
   }
-  prepareNuclearArtImages(retry=false){
-    this.loadNuclearArt(retry)
+  prepareNuclearArtImages(retry=false,priority:'high'|'low'='high'){
+    this.loadNuclearArt(retry,priority)
     return new Map<string,HTMLImageElement>([
       [new URL('../assets/nanhai-building-atlas-nuclear-v1.webp',import.meta.url).href,this.buildingAtlases[4]],
       [new URL(`../assets/${DEDICATED_BUILDING_ART['mech-yard']}`,import.meta.url).href,this.mechYardImage],
@@ -558,27 +558,19 @@ export class Renderer {
     const c=this.ctx,r=BUILDING[b.type].radius,col=game.isAlly(b.team,team)?FACTIONS[game.factions[b.team]].color:'#e17c6d'
     const era=rememberedEra
     if(b.type==='wall'||b.type==='gate'){
-      const neighbors=game.buildings.filter(other=>other.id!==b.id&&other.team===b.team&&(other.type==='wall'||other.type==='gate')&&(game.isAlly(other.team,team)||game.isVisible(team,other))&&Math.hypot(other.x-b.x,other.y-b.y)<90).sort((a,b)=>a.id-b.id)
-      const axis=neighbors.reduce((sum,other)=>{const angle=Math.atan2(other.y-b.y,other.x-b.x);return{x:sum.x+Math.cos(2*angle),y:sum.y+Math.sin(2*angle)}},{x:0,y:0})
-      const nearestNeighbor=[...neighbors].sort((a,b)=>a.id-b.id)[0],fallbackAngle=nearestNeighbor?Math.atan2(nearestNeighbor.y-b.y,nearestNeighbor.x-b.x):0,angle=Math.hypot(axis.x,axis.y)>.01?Math.atan2(axis.y,axis.x)/2:fallbackAngle,image=b.type==='wall'?this.wallSegmentImage:this.gateSegmentImage
-      const connectionAngles:number[]=[]
-      for(const neighbor of neighbors){const direction=Math.atan2(neighbor.y-b.y,neighbor.x-b.x),candidate=((direction%Math.PI)+Math.PI)%Math.PI;if(!connectionAngles.some(existing=>Math.abs(Math.sin(candidate-existing))<.22))connectionAngles.push(candidate)}
+      // v1.766（A-14）：連接方向與模擬碰撞共用 sim.ts 的 fortificationAxes
+      // 與 fortificationDirectNeighbors（一步直連鄰段），兩側不再各取一套。
+      // 舊渲染曾只限 90 內、A-13 改為一步直連，但模擬仍取 90 內，轉角相鄰
+      // 段因此在碰撞多出一條 45° 幽靈軸；此處只保留可見性過濾。
+      const neighbors=fortificationDirectNeighbors(game.buildings,b).filter(other=>game.isAlly(other.team,team)||game.isVisible(team,other))
+      const {dominant:angle,connections:connectionAngles}=fortificationAxes(b,neighbors),image=b.type==='wall'?this.wallSegmentImage:this.gateSegmentImage
       const segmentAngles=b.type==='wall'&&connectionAngles.length>1?connectionAngles:[angle]
       const url=FORTIFICATION_BUILDING_ART_URLS[b.type]
       this.startLazyArt(image,url)
       for(const segmentAngle of segmentAngles){
         c.save();c.translate(b.x,b.y);c.rotate(segmentAngle);c.fillStyle='#07111777';c.beginPath();c.ellipse(0,r*.56,r*2.05,r*.58,0,0,Math.PI*2);c.fill()
         if(image.complete&&image.naturalWidth){const width=b.type==='wall'?r*3:r*3.35,height=b.type==='wall'?r*1.5:r*2.25;c.drawImage(image,-width/2,-height*.76,width,height)}
-        else if(b.type==='wall'){
-          const left=-r*1.5,right=r*1.5,top=-r*.56,bottom=r*.5,blocks=5,blockWidth=(right-left)/blocks
-          c.fillStyle='#514f48';c.strokeStyle='#242c2d';c.lineWidth=2;c.fillRect(left,top,right-left,bottom-top);c.strokeRect(left,top,right-left,bottom-top)
-          for(let index=0;index<blocks;index++){const bx=left+index*blockWidth;c.fillStyle=index%2?'#777267':'#898273';c.fillRect(bx+1,top+1,blockWidth-2,(bottom-top)*.48);c.strokeStyle='#4d4a43';c.beginPath();c.moveTo(bx,top+(bottom-top)*.48);c.lineTo(bx+blockWidth,top+(bottom-top)*.48);c.stroke();if(index%2===0){c.fillStyle='#918979';c.fillRect(bx+2,top-6,blockWidth-4,8)}}
-          c.fillStyle=col;c.globalAlpha=.92;c.fillRect(left+2,-r*.08,right-left-4,3)
-        }else{
-          c.fillStyle='#777267';c.strokeStyle='#303435';c.lineWidth=3
-          for(const side of [-1,1]){const px=side*r*.95;c.fillRect(px-r*.32,-r*.9,r*.64,r*1.8);c.strokeRect(px-r*.32,-r*.9,r*.64,r*1.8);c.fillStyle='#a69c86';c.fillRect(px-r*.39,-r*.96,r*.78,r*.18);c.fillStyle='#777267'}
-          c.fillStyle='#51392b';c.fillRect(-r*.62,-r*.58,r*1.24,r*1.08);c.strokeStyle='#bd9b63';c.lineWidth=2;c.strokeRect(-r*.62,-r*.58,r*1.24,r*1.08)
-        }
+        else this.wallGateFallback(b.type,r,col)
         if(b.progress<1){c.fillStyle='#111e25ad';c.fillRect(-r*1.65,-r*.95,r*3.3,r*1.9)}
         if(game.selected.has(b.id)){c.strokeStyle='#ffe098';c.lineWidth=2;c.strokeRect(-r*1.85,-r*1.25,r*3.7,r*2.5)}
         c.restore()
@@ -786,7 +778,18 @@ export class Renderer {
       const image=this.carrierImage;this.startLazyArt(image,new URL(`../assets/${AIRCRAFT_CARRIER_ART}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return this.unitSprite({...u,type:'warship'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
       const width=r*3.25,height=width*image.naturalHeight/image.naturalWidth,c=this.ctx
       c.save();c.globalAlpha=.23;c.fillStyle='#07161b';c.beginPath();c.ellipse(x,y+height*.18,width*.56,height*.5,0,0,Math.PI*2);c.fill();c.restore()
-      c.save();c.translate(x,y+bob-attackLift);c.rotate(unitFacingRotation('sea',Math.cos(heading),Math.sin(heading),faction,era,u.type));c.drawImage(image,-width/2,-height/2,width,height);c.restore();return true
+      c.save();c.translate(x,y+bob-attackLift);c.rotate(unitFacingRotation('sea',Math.cos(heading),Math.sin(heading),faction,era,u.type));c.drawImage(image,-width/2,-height/2,width,height)
+      // v1.788（20 項）：甲板上的待命艦載機——每架一個小三角，
+      // 沿甲板排開，數量就是待命數（出動／整補中的不畫在甲板上）。
+      const readyPlanes=u.carrierWingReady??0
+      if(readyPlanes>0){
+        c.fillStyle=col;c.strokeStyle='#14252c';c.lineWidth=1.2
+        for(let i=0;i<readyPlanes;i++){
+          const px=-width*.38+i*(width*.76/Math.max(1,readyPlanes-1||1)),py=(i%2===0?-1:1)*height*.14
+          c.beginPath();c.moveTo(px+7,py);c.lineTo(px-5,py-5);c.lineTo(px-2,py);c.lineTo(px-5,py+5);c.closePath();c.fill();c.stroke()
+        }
+      }
+      c.restore();return true
     }
     if(u.type==='b2'){
       const image=this.b2Image;this.startLazyArt(image,new URL(`../assets/${COMMON_DEDICATED_UNIT_ART.b2}`,import.meta.url).href);if(!image.complete||image.naturalWidth===0)return this.unitSprite({...u,type:'bomber'},r,x,y,bob,attackLift,goal,domain,col,faction,era,heading,wading,pose,poseFrame)
@@ -1000,7 +1003,7 @@ export class Renderer {
     if(u.embarkedOn!==null||u.shelteredIn!==undefined)return
     const c=this.ctx,stat=UNIT[u.type],col=FACTIONS[game.factions[u.team]].color
     const {x,y}=this.unitPositions.get(u.id)??u
-    const r=u.type==='giant-mech'?48:u.type==='priest'?16:u.type==='b2'?32:u.type==='carrier'?54:u.type==='armoredship'?36:u.type==='destroyer'?31:u.type==='warship'?28:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?23:stat.domain==='air'?18:u.type==='cavalry'?17:13
+    const r=u.type==='giant-mech'?48:u.type==='priest'?16:u.type==='b2'?32:u.type==='carrier'?54:u.type==='carrier-plane'?12:u.type==='armoredship'?36:u.type==='destroyer'?31:u.type==='warship'?28:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?23:stat.domain==='air'?18:u.type==='cavalry'?17:13
     const previous=this.unitHealth.get(u.id)
     if(previous!==undefined&&u.hp<previous)this.unitHitTime.set(u.id,time)
     this.unitHealth.set(u.id,u.hp)
@@ -1220,7 +1223,25 @@ export class Renderer {
     const memory=this.fogMemoryCtx;memory.setTransform(1,0,0,1,0,0);memory.globalAlpha=1;memory.globalCompositeOperation='source-over';memory.clearRect(0,0,WORLD.width,WORLD.height);memory.fillStyle='rgba(139,148,140,.42)';memory.fillRect(0,0,WORLD.width,WORLD.height);memory.globalCompositeOperation='destination-in';memory.drawImage(this.fogSeenCanvas,0,0);memory.globalCompositeOperation='destination-out';memory.drawImage(this.fogVisibleCanvas,0,0);memory.globalCompositeOperation='source-over'
     this.fogGame=game;this.fogTick=game.tick;this.fogTeam=team;this.ctx.drawImage(this.fogCanvas,0,0);this.ctx.drawImage(this.fogMemoryCanvas,0,0)
   }
-  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:this.buildGhost==='mine'||this.buildGhost==='quarry'?isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45&&game.nodes.some(node=>node.type===(this.buildGhost==='mine'?'metal':'stone')&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&Math.hypot(node.x-x,node.y-y)<=180):isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.save();if((this.buildGhost==='wall'||this.buildGhost==='gate')&&this.buildLineAnchor){const start=this.buildLineAnchor,dx=x-start.x,dy=y-start.y,length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),spacing=r*2+10,steps=length<1?0:Math.min(64,Math.ceil(length/spacing)),segments=steps===0?1:steps+1,image=this.buildGhost==='wall'?this.wallSegmentImage:this.gateSegmentImage,url=FORTIFICATION_BUILDING_ART_URLS[this.buildGhost];this.startLazyArt(image,url);c.globalAlpha=.18;c.strokeStyle=valid?'#a5e6c4':'#ff8f84';c.lineWidth=Math.max(5,r*.42);c.beginPath();c.moveTo(start.x,start.y);c.lineTo(x,y);c.stroke();for(let index=0;index<segments;index++){const ratio=steps===0?0:index/steps,px=start.x+dx*ratio,py=start.y+dy*ratio;c.save();c.translate(px,py);c.rotate(angle);if(image.complete&&image.naturalWidth){const width=this.buildGhost==='wall'?r*3:r*3.35,height=this.buildGhost==='wall'?r*1.5:r*2.25;c.globalAlpha=.62;c.drawImage(image,-width/2,-height*.76,width,height);if(!valid){c.globalCompositeOperation='source-atop';c.globalAlpha=.2;c.fillStyle='#e84040';c.fillRect(-width/2,-height*.76,width,height)}}else{c.globalAlpha=.58;R(c,-r,-7,r*2,14,3,valid?'#a5e6c4':'#ff8f84')}c.restore()}T(c,`${segments} 段${BUILDING_NAMES[this.buildGhost]}`,x,y-r-8,12,valid?'#caffda':'#ffd0ca',800)}else{c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800)}c.restore()}
+  // v1.764（A-12）：牆／門 WebP 尚未解碼時的 Canvas 備援，與落成渲染同一
+  // 幾何。舊預覽備援是每段一條細方塊（牆 36×14、門 46×14），低載入速度
+  // 下城門看不出門柱與門板、與牆無法區分；落成備援則是完整手繪牆／門。
+  // 預覽（ghost）與落成（building）共用此函數，兩邊不可能再分叉。呼叫前
+  // 須已 translate 至段中心並 rotate 至連接軸向；牆身色帶取 stripColor。
+  private wallGateFallback(type:'wall'|'gate',r:number,stripColor:string){
+    const c=this.ctx
+    if(type==='wall'){
+      const left=-r*1.5,right=r*1.5,top=-r*.56,bottom=r*.5,blocks=5,blockWidth=(right-left)/blocks
+      c.fillStyle='#514f48';c.strokeStyle='#242c2d';c.lineWidth=2;c.fillRect(left,top,right-left,bottom-top);c.strokeRect(left,top,right-left,bottom-top)
+      for(let index=0;index<blocks;index++){const bx=left+index*blockWidth;c.fillStyle=index%2?'#777267':'#898273';c.fillRect(bx+1,top+1,blockWidth-2,(bottom-top)*.48);c.strokeStyle='#4d4a43';c.beginPath();c.moveTo(bx,top+(bottom-top)*.48);c.lineTo(bx+blockWidth,top+(bottom-top)*.48);c.stroke();if(index%2===0){c.fillStyle='#918979';c.fillRect(bx+2,top-6,blockWidth-4,8)}}
+      c.fillStyle=stripColor;c.globalAlpha=.92;c.fillRect(left+2,-r*.08,right-left-4,3)
+    }else{
+      c.fillStyle='#777267';c.strokeStyle='#303435';c.lineWidth=3
+      for(const side of [-1,1]){const px=side*r*.95;c.fillRect(px-r*.32,-r*.9,r*.64,r*1.8);c.strokeRect(px-r*.32,-r*.9,r*.64,r*1.8);c.fillStyle='#a69c86';c.fillRect(px-r*.39,-r*.96,r*.78,r*.18);c.fillStyle='#777267'}
+      c.fillStyle='#51392b';c.fillRect(-r*.62,-r*.58,r*1.24,r*1.08);c.strokeStyle='#bd9b63';c.lineWidth=2;c.strokeRect(-r*.62,-r*.58,r*1.24,r*1.08)
+    }
+  }
+  private ghost(game:RTSGame,team:Team){if(!this.buildGhost||!this.hover)return;const c=this.ctx,r=BUILDING[this.buildGhost].radius;const x=this.hover.x,y=this.hover.y;const valid=game.era[team]>=BUILDING[this.buildGhost].era&&(this.buildGhost==='dock'?coastDistance(game.mapId,x,y)<=60:this.buildGhost==='mine'||this.buildGhost==='quarry'?isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45&&game.nodes.some(node=>node.type===(this.buildGhost==='mine'?'metal':'stone')&&node.sourceBuildingId===undefined&&node.ruinId===undefined&&Math.hypot(node.x-x,node.y-y)<=180):isLandAt(game.mapId,x,y)&&coastDistance(game.mapId,x,y)>=45);c.save();if((this.buildGhost==='wall'||this.buildGhost==='gate')&&this.buildLineAnchor){const start=this.buildLineAnchor,dx=x-start.x,dy=y-start.y,length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),{steps,segments}=wallLineSegments(this.buildGhost,length),image=this.buildGhost==='wall'?this.wallSegmentImage:this.gateSegmentImage,url=FORTIFICATION_BUILDING_ART_URLS[this.buildGhost];this.startLazyArt(image,url);c.globalAlpha=.18;c.strokeStyle=valid?'#a5e6c4':'#ff8f84';c.lineWidth=Math.max(5,r*.42);c.beginPath();c.moveTo(start.x,start.y);c.lineTo(x,y);c.stroke();for(let index=0;index<segments;index++){const ratio=steps===0?0:index/steps,px=start.x+dx*ratio,py=start.y+dy*ratio;c.save();c.translate(px,py);c.rotate(angle);c.fillStyle='#07111777';c.globalAlpha=.3;c.beginPath();c.ellipse(0,r*.56,r*2.05,r*.58,0,0,Math.PI*2);c.fill();if(image.complete&&image.naturalWidth){const width=this.buildGhost==='wall'?r*3:r*3.35,height=this.buildGhost==='wall'?r*1.5:r*2.25;c.globalAlpha=.62;c.drawImage(image,-width/2,-height*.76,width,height);if(!valid){c.globalCompositeOperation='source-atop';c.globalAlpha=.2;c.fillStyle='#e84040';c.fillRect(-width/2,-height*.76,width,height)}}else{c.globalAlpha=.58;this.wallGateFallback(this.buildGhost,r,FACTIONS[game.factions[team]].color);c.globalAlpha=.58;if(!valid){c.globalCompositeOperation='source-atop';c.globalAlpha=.2;c.fillStyle='#e84040';c.fillRect(-r*1.85,-r*1.25,r*3.7,r*2.5)}}c.restore()}T(c,`${segments} 段${BUILDING_NAMES[this.buildGhost]}`,x,y-r-8,12,valid?'#caffda':'#ffd0ca',800)}else{c.globalAlpha=.55;R(c,x-r,y-r,r*2,r*2,8,valid?'#a5e6c4':'#ff8f84');T(c,BUILDING_NAMES[this.buildGhost],x,y,12,'#12333d',800)}c.restore()}
 
   private selection(){if(!this.drag)return;const c=this.ctx,a=this.drag.a,b=this.drag.b;c.strokeStyle='#ffe2a0';c.lineWidth=2;c.setLineDash([9,5]);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.setLineDash([])}
   private hoverLabel(game:RTSGame,team:Team){

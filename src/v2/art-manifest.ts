@@ -72,6 +72,10 @@ export const UNIT_ATLAS_CELLS = {
   aircraft: 11,
   interceptor: 12,
   bomber: 13,
+  // v1.788（20 項）：艦載機是空軍，實際繪製走海空圖集；此處只是
+  // 滿足 UNIT_ATLAS_CELLS 的型別（沿用截擊機格），不會真的用陸軍
+  // 圖集畫艦載機。
+  'carrier-plane': 12,
 } satisfies Record<Exclude<UnitType, 'priest' | 'aa-vehicle' | 'giant-mech' | 'b2' | 'carrier'>, number>
 
 /** Purpose-built overhead art keeps sea and air silhouettes readable while turning. */
@@ -85,6 +89,9 @@ export const SEA_AIR_ATLAS_CELLS = {
   aircraft: 6,
   interceptor: 7,
   bomber: 8,
+  // v1.788（20 項）：艦載機沿用截擊機格（海空圖集第 7 格），在
+  // render.ts 以較小半徑繪製，與截擊機／轟炸機區分。
+  'carrier-plane': 7,
 } satisfies Partial<Record<UnitType, number>>
 export const EARLY_SEA_ATLAS_CELLS = { transport: 0, gunboat: 1, fastboat: 2 } satisfies Partial<Record<UnitType, number>>
 
