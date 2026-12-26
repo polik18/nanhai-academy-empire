@@ -1,3 +1,10 @@
+## 2026-12-26 公開候選驗證修正（v1.816 整合後續，待發布）
+
+- v1.816 工作樹已整合至 `main`，候選 SHA `bc99e4b848590e3fa0a089ff23e10ea81654b04b` 的 GitHub Pages 發布成功，公開 HTML／JS／CSS 與該 SHA 建置產物一致。
+- 部署後 `npm test` 為 466 過／19 敗。19 個失敗名稱都出現在 v1.783 基線的既有失敗清單；其中 18 項屬 `tests/v2.test.mjs`，另 1 項 `tests/art-assets.test.mjs` 的舊素材 manifest 斷言。其餘測試全過。
+- 瀏覽器驗證另定位兩個舊測試問題：`tests/v2-e2e.mjs` 仍攔截／期待已非現役的 faction portraits v2（現役 v3）；`tests/v2-network-e2e.mjs` 關閉房主 signaling socket，卻要求伺服器保留房間。按 signaling 協定，房主離開會結束房間；測試改成關閉訪客 signaling socket，驗證仍存活的 RTCDataChannel。
+- 本輪改動只對齊測試與現況，未改遊戲模擬或多人規則。已修正素材清冊測試和兩項瀏覽器測試，尚待新 SHA 發布後再驗證；`npm test` 的 18 項基線失敗及其餘被前置失敗跳過的驗收項仍待處理／記錄。
+
 ## 2026-12-26 群島 AI 建核電廠與機甲工坊迴歸二分追查（v1.816 工作樹，開發中，未發布、未統一驗證）
 
 - 追查 A-5／A-10 輪留下的工作樹迴歸：`tests/v2.test.mjs`「群島一般 AI 對局能在可達位置建成核電廠與機甲工坊」在 A-5 輪工作樹失敗（269 秒，機甲工坊來不及建；還原 A-5 四組改動仍敗 366 秒），當時疑源頭在 A-3（v1.794 返航整補鏈）或 A-4（v1.795 待命盤旋）。本輪在 v1.816 工作樹重驗：**該測試已通過，不再重現**——正式測試 `node --test --test-name-pattern="群島一般 AI 對局能在可達位置建成核電廠與機甲工坊" tests/v2.test.mjs` 1 過／0 敗，耗時 400.7 秒；獨立探測腳本（`~/workspace/probes-bisect/probe-isles.mjs`，每 2000 tick 記錄戰局）同軌跡：T0 在 600 秒建成核電廠並開始研究巨神兵工程、800 秒建成機甲工坊、928 秒勝出（T1 全滅），耗時 390 秒。`src/v2/sim.ts` 無 `Math.random`／`Date.now`／`performance.now`，戰局確定性高，兩次通過非運氣。

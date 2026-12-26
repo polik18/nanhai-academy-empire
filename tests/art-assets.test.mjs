@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUILDING, UNIT } from '../src/v2/sim.ts'
-import { ACTIVE_GAME_ART_ASSETS, CORE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, PROCEDURAL_BUILDING_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
+import { ACTIVE_GAME_ART_ASSETS, CORE_GAME_ART_ASSETS, BUILDING_ATLAS_CELLS, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, ERA_HOUSE_ART, UNIT_ATLAS_CELLS } from '../src/v2/art-manifest.ts'
 
 const assetRoot = fileURLToPath(new URL('../src/assets/', import.meta.url))
 
@@ -27,7 +27,7 @@ test('遊戲不使用 SVG 圖片資產或內嵌 SVG 標誌',()=>{
 
 test('每種遊戲建築與單位都有圖集格或專屬插畫', () => {
   const unitArt = new Set([...Object.keys(UNIT_ATLAS_CELLS), ...Object.keys(DEDICATED_UNIT_ART), ...Object.keys(COMMON_DEDICATED_UNIT_ART)])
-  const buildingArt = new Set([...Object.keys(BUILDING_ATLAS_CELLS), ...Object.keys(DEDICATED_BUILDING_ART), ...Object.keys(PROCEDURAL_BUILDING_ART)])
+  const buildingArt = new Set([...Object.keys(BUILDING_ATLAS_CELLS), ...Object.keys(DEDICATED_BUILDING_ART)])
   assert.deepEqual([...unitArt].sort(), Object.keys(UNIT).sort(), '新增兵種必須同時登錄圖集格或專屬插畫')
   assert.deepEqual([...buildingArt].sort(), Object.keys(BUILDING).sort(), '新增建築必須同時登錄圖集格或專屬插畫')
   assert.equal(new Set(Object.values(UNIT_ATLAS_CELLS)).size, Object.keys(UNIT_ATLAS_CELLS).length, '單位圖集格不可重複')
@@ -107,9 +107,9 @@ test('工業、現代與再生時代住宅使用各自的透明原創插畫',()=
 })
 
 test('新的勢力立繪有透明通道及可追溯原創提示記錄',()=>{
-  const name='nanhai-faction-portraits-v2.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
-  assert.equal(bytes.toString('ascii',12,16),'VP8L','lossless portrait sheet must use WebP lossless encoding')
-  assert.ok((bytes[24]&0x10)!==0,'portrait sheet must retain RGBA transparency')
+  const name='nanhai-faction-portraits-v3.webp',bytes=readFileSync(`${assetRoot}${name}`),sources=readFileSync(`${assetRoot}ART-SOURCES.md`,'utf8')
+  assert.equal(bytes.toString('ascii',12,16),'VP8X','portrait sheet must use alpha-capable extended WebP encoding')
+  assert.ok((bytes[20]&0x10)!==0,'portrait sheet must retain RGBA transparency')
   const sha=createHash('sha256').update(bytes).digest('hex')
   assert.ok(sources.includes(name)&&sources.includes(sha),'active portrait sheet must have a matching source prompt and SHA-256 provenance entry')
 })

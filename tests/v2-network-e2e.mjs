@@ -133,8 +133,10 @@ try {
   await waitFor(host, () => window.__v2State.messages.some(item => item.packet.type === 'reply'), 'guest packet did not reach host')
   assert.equal(await host.evaluate(() => window.__v2State.messages.find(item => item.packet.type === 'reply').peerId), 'p3')
 
-  await host.evaluate(() => window.__v2Network.socket.close())
-  await waitFor(host, () => window.__v2State.statuses.some(message => message.includes('訊號服務中斷；玩家直連仍可繼續')), 'host did not distinguish signaling loss from direct peer connectivity')
+  // Close only one guest's signaling socket. Closing the host socket is a
+  // deliberate room-ending event in the signaling protocol, not a signaling
+  // outage while the RTCDataChannel remains usable.
+  await pages[1].evaluate(() => window.__v2Network.socket.close())
   await waitFor(pages[1], () => window.__v2State.statuses.some(message => message.includes('訊號服務中斷；玩家直連仍可繼續')), 'guest did not distinguish signaling loss from direct peer connectivity')
   assert.equal(await host.evaluate(() => window.__v2State.disconnects), 0, 'signaling loss must not be reported as a direct peer disconnect')
   assert.equal(await pages[1].evaluate(() => window.__v2State.disconnects), 0, 'guest signaling loss must not mark the active direct peer offline')
