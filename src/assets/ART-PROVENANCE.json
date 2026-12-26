@@ -5,7 +5,7 @@
   "assets": [
     {
       "file": "nanhai-building-atlas-v3.webp",
-      "sha256": "e3b73b36809390ec1122f45c87b76ad583f802a0da96dfacde695810ee635f72",
+      "sha256": "b85d9374780d26e6966c8f70594787120bdacd81fa83f056847151a5836c7bac",
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Generated for this project with built-in OpenAI image generation; no external image input was used. Rendered in-game appearance review remains outstanding.",
@@ -44,7 +44,7 @@
     },
     {
       "file": "nanhai-units-atlas-jianguo-v1.webp",
-      "sha256": "c52d0c0018124478f331c0e324c5bd64fc062f830f2356fb3b392c0275d60b5d",
+      "sha256": "adcd6932f2e368bce720eec653b4f40b6c2bc8fa24e838920593cb0dd24ea867",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
@@ -52,7 +52,7 @@
     },
     {
       "file": "nanhai-units-atlas-guoyu-v1.webp",
-      "sha256": "d057fc519801f2e8733df1831112a09bb73c64f6adde8ccadb0ed70f0f304ef7",
+      "sha256": "3c889a9d7758fff948f124ed7857a050c08a263ec7700da7b62c81bdd9cf891e",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
@@ -60,7 +60,7 @@
     },
     {
       "file": "nanhai-units-atlas-shiyou-v1.webp",
-      "sha256": "fb41e681a922db3adce7b2fcec194c8527fdefe9373ccdd0046e578e76363f8b",
+      "sha256": "74ae9790b5da1eaceb3dc9b34c9a2103a1c9518f3e893c50980e71797957d7c6",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
@@ -92,7 +92,7 @@
     },
     {
       "file": "nanhai-resource-atlas-v1.webp",
-      "sha256": "1cafd369fc80364244dc12ee3d5d23b971d52caa5cbdd7703a830db883fb250f",
+      "sha256": "5c075b6dff329b8b01cb3642bc06e1e449f32128ae8528296ff5401351c2d491",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
@@ -100,7 +100,7 @@
     },
     {
       "file": "nanhai-landscape-atlas-v1.webp",
-      "sha256": "cab6dcc0909f240180d04f409aa5f4d0b9b5f31108a1fa6b19971a5e42ca89fb",
+      "sha256": "7be6873e0e738517d09b7234bd14eff53c1fb683cdfed65b4522cc4f40c50863",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
@@ -108,7 +108,7 @@
     },
     {
       "file": "nanhai-terrain-texture-v1.webp",
-      "sha256": "db2a540b26897e021323090b5c8af3457ac246537dc203079d41b7bd4c04f2c3",
+      "sha256": "145f9ad670712f3d3e740193f42cea9102f80255c583846547e939cddc281999",
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",

@@ -129,7 +129,6 @@ async function loadGameArt(urls:readonly string[],stage:'menu'|'priority'|'battl
   const progressTitle=stage==='menu'?'將領入列':'先鋒集結'
   if(stage!=='background'&&stage!=='deferred'&&bootLoading&&!bootLoading.hasAttribute('hidden')){bootProgress!.max=100;bootProgress!.value=0;bootProgressLabel!.value=`${progressTitle}中…`;bootStatus!.textContent='各方將領正集結兵力，先行部隊即將出發。'}
   if(stage!=='deferred'&&stage!=='background'){artRetryButton.hidden=true;artLoading.classList.remove('art-background-error');artStatus.textContent=stage==='menu'?'各方將領正在入列…':'先鋒部隊正在集結…';artLoading.querySelector('strong')!.textContent=stage==='menu'?'將領入列中':'先鋒部隊集結中';artProgress.max=100;artProgress.value=0;artProgressLabel.value=`${progressTitle}中…`}
-  if(stage==='priority'&&bootLoading?.hasAttribute('hidden')){artLoading.classList.add('art-priority-loading');artLoading.classList.remove('hidden');artStatus.textContent='指揮所已整備，先鋒正趕赴戰場。';artLoading.querySelector('strong')!.textContent='先鋒部隊集結中'}
   const results=await preloadImageUrls(urls,url=>{
     const image=existingImages?.get(url)??new Image()
     // Keep browser request scheduling aligned with the loading stages: menu
@@ -182,6 +181,7 @@ async function prepareGameArt(retry=false){
   if(heroImage&&heroUrl)menuImages.set(heroUrl,heroImage)
   const portraitImages=Array.from(options.querySelectorAll<HTMLImageElement>('.portrait-sheet'))
   const portraitImage=portraitImages[0]
+  if(retry)for(const image of portraitImages)if(image.complete&&image.naturalWidth===0){image.removeAttribute('src');image.src=factionPortraitSheet}
   if(portraitImage)menuImages.set(factionPortraitSheet,portraitImage)
   const openingFactionUrls=[...new Set(openingFactions.map(faction=>IMMEDIATE_FACTION_UNIT_ART_URLS[faction]?.[0]).filter((url):url is string=>Boolean(url)))]
   if(!await loadGameArt(menuUrls,'menu',menuImages))return false
@@ -838,6 +838,8 @@ readyButton.addEventListener('click',setLocalReady)
 async function launchOnline(){if(!artLoaded){artLoading.classList.remove('hidden');if(!await artPreload)return}
   if(started||!lobbyPlayers.some(player=>player.connected)||lobbyPlayers.some(player=>player.connected&&!player.ready)){toast('所有已連線玩家都要先按「準備開戰」');return}
   if(network.authoritative){network.send({type:'start',map:chosenMap,mode:teamMode,nuclearEraEnabled});status('已送出開戰指令，正在初始化權威戰局');return}
+  const activeFactions=[...new Set<Faction>([chosen,'jianguo',...peerFactions.values()])]
+  if(!await ensureImmediateFactionArt(activeFactions))return
   network.lockRoom()
   const aiTeams=Array.from({length:roomCapacity-1},(_,i)=>i+1).filter(team=>![...hostHumans.values()].includes(team as Team)) as Team[]
   roundId=0;originalHumanSeats=new Set([0,...hostHumans.values()])

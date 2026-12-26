@@ -118,3 +118,55 @@
 ## Nuclear blast keyframe atlas v2
 
 - `nanhai-nuclear-blast-animations-v2.webp` — original transparent 2×2 nuclear-blast keyframe atlas generated with built-in OpenAI image generation on 2026-12-25, using project-owned v1 nuclear-blast atlas as reference and no external image input. The four equal cells show ignition, fireball, rising mushroom cloud, and cooling cloud; generated PNG is 1261×1247 (about 627 px per cell, twice the prior atlas frame width). Encoded as WebP quality 90 / alpha quality 100 (372 KiB). Composite review on the game background shows clean transparency. Generated PNG SHA-256 `a886b2dc9c4cdca1eac6ae103b83a534745fadfc7849c4f99ecad578d24f9ad9`; runtime WebP SHA-256 `46cf2b0ccd11cf80d8ea2bd8dd55356c580f334f6bc6b9bc6c214cd8bc3036f4`. Renderer crossfades the four keyframes over the existing procedural flash, fireball, shockwave, mushroom cloud and ember layers.
+
+## 目前啟用檔案的發佈位元組 SHA-256（2026-12-26）
+
+下表雜湊對應此版本 `ACTIVE_GAME_ART_ASSETS` 內實際發佈的檔案位元組。它們用於驗證當前檔案；原始生成與衍生關係仍以各檔案上方記錄為準。
+
+| 檔案 | SHA-256 |
+|---|---|
+| `nanhai-building-atlas-v3.webp` | `b85d9374780d26e6966c8f70594787120bdacd81fa83f056847151a5836c7bac` |
+| `nanhai-building-atlas-industrial-v1.webp` | `aab9596695f0d0c9286acc5c09f1fb2529779a45ec88cda307bce72a35718ef5` |
+| `nanhai-building-atlas-modern-v1.webp` | `c83e29ed1433641ae6add4d80304d7924c0e4aad7ac25e3981546924245c8950` |
+| `nanhai-building-atlas-renewable-v1.webp` | `2ff0f6eba00493aae3ca54de1bb90cac3802b1ec9595c43e40a177230830764e` |
+| `nanhai-building-atlas-nuclear-v1.webp` | `c01464af456481d0ce778780f88ba19668ec72f9520ce1d6baa4fed32c435db8` |
+| `nanhai-units-atlas-jianguo-v1.webp` | `adcd6932f2e368bce720eec653b4f40b6c2bc8fa24e838920593cb0dd24ea867` |
+| `nanhai-units-atlas-guoyu-v1.webp` | `3c889a9d7758fff948f124ed7857a050c08a263ec7700da7b62c81bdd9cf891e` |
+| `nanhai-units-atlas-shiyou-v1.webp` | `74ae9790b5da1eaceb3dc9b34c9a2103a1c9518f3e893c50980e71797957d7c6` |
+| `nanhai-units-atlas-jianguo-modern-v1.webp` | `8f3fc419cfa87197f601cd8f5632012f7bed8e699bd0d1b92392cb9df70171fb` |
+| `nanhai-units-atlas-guoyu-modern-v1.webp` | `b5e9f1973feb1d677ffa52752e13aca0f8c3fc7a2c5f32fcadb00696a59631ac` |
+| `nanhai-units-atlas-shiyou-modern-v1.webp` | `1380e254cb3468c845e132b799026ab10fc37e2fdd44298b8b302df3d6a87b26` |
+| `nanhai-resource-atlas-v1.webp` | `5c075b6dff329b8b01cb3642bc06e1e449f32128ae8528296ff5401351c2d491` |
+| `nanhai-landscape-atlas-v1.webp` | `7be6873e0e738517d09b7234bd14eff53c1fb683cdfed65b4522cc4f40c50863` |
+| `nanhai-terrain-texture-v1.webp` | `145f9ad670712f3d3e740193f42cea9102f80255c583846547e939cddc281999` |
+| `nanhai-terrain-era-atlas-v1.webp` | `01bc75310ba528645697469e96371e1b0d867a0503571a835bcccd590ab5a222` |
+| `nanhai-aa-jianguo-v1.webp` | `838f351c9268b473e3d757a726eca775efd8144e8761fb20f921b20f24bbfa04` |
+| `nanhai-aa-guoyu-v1.webp` | `a28822550a0f6f2f8a3bdcda597d83015c008be3177fe5c93242a1ff88b4eaae` |
+| `nanhai-aa-shiyou-v1.webp` | `2a0c80e2c206b787b9f5dd373e42af0b65915b01e2a31f574c2b02bf1efcc26b` |
+| `nanhai-mine-v1.webp` | `42d84ce089c2b836ec4a0fdb3c8f14101ad0f754a889a5d8d6bcbe0c5eb53af8` |
+| `nanhai-quarry-v1.webp` | `e8fa97dbc1482664e57ddb04f0ba977a0284153a027a18bc94cc72015719c6fc` |
+| `nanhai-ruins-v1.webp` | `385a400f81a1020bd0f1d6a23bd453583f3c928dc029549e3582db40d5935940` |
+| `nanhai-shelter-v1.webp` | `3cbdb62e7a2897abd07110b7e5f6f3abb7dfd3d8bc061e27f5e610fba584fa26` |
+| `nanhai-church-v1.webp` | `550cadc11c9c3308428f5cab5742a433b881142cfa482de83d182202a56e5565` |
+| `nanhai-windfarm-v1.webp` | `208b3650a627e7a62694cd42ea40f402c3180edc9dc5b03a4635630d222174b3` |
+| `nanhai-house-industrial-v1.webp` | `69bf34c33da691f071d3523a9aaa87be911b19a051176bdd31e41f3af8ee91a8` |
+| `nanhai-house-modern-v1.webp` | `3aebe6bc2828931928a5f96410c1cc4c09428837f01471516fb362876ada588c` |
+| `nanhai-house-renewable-v1.webp` | `78a255d644399e790589892e2108d6b51ada440adc1a97e88359081557b1c8e7` |
+| `nanhai-mech-yard-v1.webp` | `a7adfd6f39f0c3d84a9ff205cf272e0301abab7033fb1cf3b46309ff0ef0c897` |
+| `nanhai-nuclear-plant-v1.webp` | `397a5e812b7dc1ed9e798ca58bf0c89c03e3dd506fccffc999889f544c2d4393` |
+| `nanhai-b2-animations-v1.webp` | `f0834016bd5212821b9ab7e931c293835c398708ca0b91fd0c1c2fd261460f79` |
+| `nanhai-sea-air-topdown-v2.webp` | `448ec7771573b781322442f5665e0f074d6e2c3a1fcd2449464e109942c87467` |
+| `nanhai-sea-early-topdown-v2.webp` | `8c04b98825dc08d272fc75191cba8de3ea78cce971a61b80a4bc6917af4a75c7` |
+| `nanhai-faction-portraits-v3.webp` | `41b3a5e1043c4cb9456f5da719bb43e4e771c3ca9a7f3122040718d3749a2365` |
+| `nanhai-tech-nuclear-engineering-v1.webp` | `12c48ea0f6b2bc6b424e1ca859b1972a1f0f47cf2646fd5dc0b42fe820c55aed` |
+| `nanhai-tech-giant-mech-engineering-v1.webp` | `b658a2ff839a9032d41e4c711761f8f2ce89782575cb2a077d57f20f981a43b7` |
+| `nanhai-tech-strategic-nuclear-v1.webp` | `c7d7baae8c29bec7c006cc38e86b049255f5c79429585036272ec7a66672c2b8` |
+| `nanhai-christmas-surprise-v1.webp` | `d9960188179b54ea16e69924bbec1e9e53405e2030dc142d6215d53ea18f4b1c` |
+| `nanhai-christmas-world-atlas-v1.webp` | `4b637667897c81cfd7fcc752aeaebd8b5b72c489690b7bc14d3e8a8afd44176a` |
+| `nanhai-giant-mech-animations-v5.webp` | `a4a18f467d284f177142fbb24cf28d84a0e2f1a17e951a6de5e4598f381c36dc` |
+| `nanhai-aircraft-carrier-v1.webp` | `e5a40054dc4e5ad131221c376a6c319e679e624e8acbe36f4ae7671dc6c65e08` |
+| `nanhai-giant-mech-walk-v3.webp` | `8aee3e5bcde7ef15891e22e1aa6bac78fcc02f2531286bd2becbb1c42f76d508` |
+| `nanhai-wall-segment-v2.webp` | `a8cd7954d860f959feb1d5d988b7063a98b5415612ea240ccaae323f902da4be` |
+| `nanhai-gate-segment-v1.webp` | `a7ef9c35381595e17ee914b4c4c610986886c62aaa5b8522ea33a79116c46c78` |
+| `nanhai-priest-v1.webp` | `6b794caa3be01714f63e070854c2758a63e8288497adf35ee7d6f0d2c03272fc` |
+| `nanhai-nuclear-blast-animations-v2.webp` | `46cf2b0ccd11cf80d8ea2bd8dd55356c580f334f6bc6b9bc6c214cd8bc3036f4` |
