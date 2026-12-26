@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "ACTIVE_GAME_ART_ASSETS",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "assets": [
     {
       "file": "nanhai-building-atlas-v3.webp",
@@ -88,13 +88,6 @@
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "Repository history does not establish origin or rights; source and rights status remains unverified.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-faction-portraits-v2.webp",
-      "sha256": "44907d74e0a9bced75ea8b4306f404f92caafdf3a10de9e3bb63aba8499ef6c6",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -237,22 +230,6 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
-      "file": "nanhai-sea-air-topdown-v1.png",
-      "sha256": "68e6ea070f8149a0cb0c1bd559f8e3505d3c739e12113aa97ae2bbaff3409161",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated for this project with built-in OpenAI image generation and no external image input. Strict overhead ship and aircraft sprites replace angled sea/air atlas cells; rendered in-game appearance review remains outstanding.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-sea-early-topdown-v1.png",
-      "sha256": "de1ed379ebc2f159314f598daa25078aaa80227a0c0960c3b66e9c98bfdfcf69",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated for this project with built-in OpenAI image generation and no external image input. Strict overhead early-era wooden ships keep the same bow-up axis; rendered in-game appearance review remains outstanding.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
       "file": "nanhai-sea-air-topdown-v2.webp",
       "sha256": "448ec7771573b781322442f5665e0f074d6e2c3a1fcd2449464e109942c87467",
       "sourceStatus": "derived-from-documented-original",
@@ -317,14 +294,6 @@
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
-      "file": "nanhai-giant-mech-animations-v3.webp",
-      "sha256": "151e08d223b1429652e879d5ad6cd987cc83daf04c4ec2642144f9e222fc9b27",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated with built-in OpenAI image generation using only the project-owned v2 mech atlas as reference. Preserves the 1254x1254 transparent 4x4 pose atlas structure and frame assignments. Encoded as WebP quality 92, alpha quality 100. Runtime chroma cleanup is active; rendered appearance review remains pending.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
       "file": "nanhai-giant-mech-animations-v5.webp",
       "sha256": "a4a18f467d284f177142fbb24cf28d84a0e2f1a17e951a6de5e4598f381c36dc",
       "sourceStatus": "documented-original-generation",
@@ -338,14 +307,6 @@
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Original transparent top-down carrier sprite generated for this project; no external image input. Dimensions preserved and encoded as WebP quality 92 to reduce transfer size. Runtime art review remains pending.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-giant-mech-walk-v2.webp",
-      "sha256": "98cc5bb016f4ec6d227f2d4415309bdef437a945f4686c936fd28a934080945e",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Generated with built-in OpenAI image generation from project-owned reference art. Dimensions preserved and encoded as WebP quality 92 to reduce transfer size; runtime art review remains pending.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {
@@ -370,14 +331,6 @@
       "sourceStatus": "documented-original-generation",
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Generated for this project with built-in OpenAI image generation; transparent WebP with outer-edge alpha cleanup. Renderer alignment and in-game visual review remain outstanding.",
-      "sourceRecord": "src/assets/ART-SOURCES.md"
-    },
-    {
-      "file": "nanhai-nuclear-blast-animations-v1.png",
-      "sha256": "893a4cf9e5b952ce0ec49caecbadca6adddc6f2c2a26c7a916a9bc501d53fed2",
-      "sourceStatus": "documented-original-generation",
-      "rightsStatus": "no-external-image-input-recorded",
-      "reviewNote": "Original transparent 4x4 nuclear blast animation atlas generated with built-in OpenAI image generation; no external image input. Loaded as nuclear-era art and drawn frame-by-frame over the existing Canvas shockwave, fireball and smoke effects. Game-scale appearance remains pending unified visual review.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     },
     {

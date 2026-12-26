@@ -3,7 +3,8 @@
 - v1.816 工作樹已整合至 `main`，候選 SHA `bc99e4b848590e3fa0a089ff23e10ea81654b04b` 的 GitHub Pages 發布成功，公開 HTML／JS／CSS 與該 SHA 建置產物一致。
 - 部署後 `npm test` 為 466 過／19 敗。19 個失敗名稱都出現在 v1.783 基線的既有失敗清單；其中 18 項屬 `tests/v2.test.mjs`，另 1 項 `tests/art-assets.test.mjs` 的舊素材 manifest 斷言。其餘測試全過。
 - 瀏覽器驗證另定位兩個舊測試問題：`tests/v2-e2e.mjs` 仍攔截／期待已非現役的 faction portraits v2（現役 v3）；`tests/v2-network-e2e.mjs` 關閉房主 signaling socket，卻要求伺服器保留房間。按 signaling 協定，房主離開會結束房間；測試改成關閉訪客 signaling socket，驗證仍存活的 RTCDataChannel。
-- 本輪改動只對齊測試與現況，未改遊戲模擬或多人規則。已修正素材清冊測試和兩項瀏覽器測試，尚待新 SHA 發布後再驗證；`npm test` 的 18 項基線失敗及其餘被前置失敗跳過的驗收項仍待處理／記錄。
+- 初次修正後的素材測試揭露三個額外漂移：牆／門素材未納入建築插畫集合、來源 provenance 留有 6 筆已退役素材、巨神兵測試仍期待 v3／1254px 而 active atlas 已是 v5／2508px。已對齊現役 manifest 與 provenance，且讓素材測試只要求每項 active asset 確有引用，不把歷史／fallback URL 誤認為 active。
+- 本輪改動只對齊測試、素材 provenance 與現況，未改遊戲模擬或多人規則；尚待新 SHA 發布後再驗證。`npm test` 的 18 項基線失敗及其餘被前置失敗跳過的驗收項仍待處理／記錄。
 
 ## 2026-12-26 群島 AI 建核電廠與機甲工坊迴歸二分追查（v1.816 工作樹，開發中，未發布、未統一驗證）
 
