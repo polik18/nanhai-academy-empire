@@ -1,10 +1,10 @@
-## 2026-12-26 公開候選驗證修正（v1.816 整合後續，待發布）
+## 2026-12-26 v1.816 唯一主線發布與驗收
 
-- v1.816 工作樹已整合至 `main`，候選 SHA `bc99e4b848590e3fa0a089ff23e10ea81654b04b` 的 GitHub Pages 發布成功，公開 HTML／JS／CSS 與該 SHA 建置產物一致。
-- 部署後 `npm test` 為 466 過／19 敗。19 個失敗名稱都出現在 v1.783 基線的既有失敗清單；其中 18 項屬 `tests/v2.test.mjs`，另 1 項 `tests/art-assets.test.mjs` 的舊素材 manifest 斷言。其餘測試全過。
-- 瀏覽器驗證另定位兩個舊測試問題：`tests/v2-e2e.mjs` 仍攔截／期待已非現役的 faction portraits v2（現役 v3）；`tests/v2-network-e2e.mjs` 關閉房主 signaling socket，卻要求伺服器保留房間。按 signaling 協定，房主離開會結束房間；測試改成關閉訪客 signaling socket，驗證仍存活的 RTCDataChannel。
-- 初次修正後的素材測試揭露三個額外漂移：牆／門素材未納入建築插畫集合、來源 provenance 留有 6 筆已退役素材、巨神兵測試仍期待 v3／1254px 而 active atlas 已是 v5／2508px。已對齊現役 manifest 與 provenance，且讓素材測試只要求每項 active asset 確有引用，不把歷史／fallback URL 誤認為 active。
-- 本輪改動只對齊測試、素材 provenance 與現況，未改遊戲模擬或多人規則；尚待新 SHA 發布後再驗證。`npm test` 的 18 項基線失敗及其餘被前置失敗跳過的驗收項仍待處理／記錄。
+- `/Users/huangjianzhe/Downloads/nanhai-academy-empire-v1.816` 已整合進唯一正式 repo `/Users/huangjianzhe/Git/nanhai-academy-empire` 的 `main`；正式程式碼修正 commit `b6889b1130bcda50fcdcc23e67760376482b9ed4`。Pages run `51947374987` 成功，公開 HTML、JS、CSS 與本機正式 build 完全一致。
+- 發布後修正了線上開局遇到勢力圖片延遲時的空 `game` 競態、失敗圖片無法重試，以及首頁預載遮罩阻擋操作；校正 active art 清冊、現役圖集格與 provenance SHA。
+- 本機 build、素材測試 15/15、桌面／手機 V2 E2E、八席網路 E2E、公開邀請配對 E2E、P2P 重同步 E2E、signal Worker E2E 與 authority Worker E2E 均通過。Worker 測試使用獨立暫存 persistence，避免本機 Wrangler 歷史資料污染。
+- GitHub 部署後全量測試 run `51947479774`：481 通過、18 失敗；18 個失敗名稱全都出現在 v1.783 基線 run `51767761205`，沒有新失敗。全量測試因這 18 項既有失敗而提前結束。
+- 18 場勢力平衡矩陣有 1 場群島圖健國中學對國語時小在 30 分鐘仍未決：雙方主城與經濟尚存，軍力停留在各自島上。記為已知群島 AI 擴張／跨島進攻待辦，不歸因於本輪美術或網路修正。核能進度矩陣 54 場未跑完；僅完成第一場後因長耗時中止，不標示為通過。
 
 ## 2026-12-26 群島 AI 建核電廠與機甲工坊迴歸二分追查（v1.816 工作樹，開發中，未發布、未統一驗證）
 

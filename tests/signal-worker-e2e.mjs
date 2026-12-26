@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
@@ -36,7 +39,8 @@ async function connect(url) {
 
 const port = await freePort()
 const origin = `http://127.0.0.1:${port}`
-const child = spawn('wrangler', ['dev', '--config', 'server/signal-worker/wrangler.toml', '--ip', '127.0.0.1', '--port', String(port)], {
+const persistTo = await mkdtemp(join(tmpdir(), 'nanhai-signal-worker-'))
+const child = spawn('wrangler', ['dev', '--config', 'server/signal-worker/wrangler.toml', '--persist-to', persistTo, '--ip', '127.0.0.1', '--port', String(port)], {
   cwd: new URL('..', import.meta.url),
   stdio: ['ignore', 'ignore', 'pipe']
 })
@@ -220,4 +224,5 @@ try {
   for (const socket of sockets) socket.close()
   child.kill('SIGTERM')
   if (child.exitCode === null) await once(child, 'exit').catch(() => {})
+  await rm(persistTo, { recursive: true, force: true })
 }
