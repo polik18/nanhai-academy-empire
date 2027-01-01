@@ -288,11 +288,12 @@ try {
   // A-22：加入前洽談經 Worker 訊號轉送，訪客不佔席位；房主回覆、第二位訪客被拒、房主結束皆通知對方。
   const host5 = await connect(origin.replace('http:', 'ws:')); sockets.push(host5)
   const created5 = packet(host5, 'created'); host5.send(JSON.stringify({ type: 'create', capacity: 2 })); const { code: code5 } = await created5
-  const started5 = packet(host5, 'pre-join-chat-started')
+  const started5 = packet(host5, 'pre-join-chat-started', 5000, message => message.code === code5)
   const visitor5 = await connect(origin.replace('http:', 'ws:')); sockets.push(visitor5)
   const opened5 = packet(visitor5, 'pre-join-chat-opened'); visitor5.send(JSON.stringify({ type: 'pre-join-chat', code: code5, nickname: '洽談訪客', clientId: 'worker-prejoin-open-client-0001' })); const opened5msg = await opened5
   assert.match(opened5msg.visitorId, /^v[1-9][0-9]*$/)
   const started5msg = await started5
+  assert.equal(started5msg.code, code5, 'signal Worker start events must carry the exact room code used by the client stale-room guard')
   assert.equal(started5msg.visitorId, opened5msg.visitorId)
   assert.equal(started5msg.nickname, '洽談訪客')
   const toHost5 = packet(host5, 'pre-join-chat'); visitor5.send(JSON.stringify({ type: 'pre-join-chat', text: '你好，請問要開戰嗎？', messageId: 'w-1' })); const delivered5 = await toHost5
@@ -325,10 +326,11 @@ try {
     if (expectedAllowed) {
       const repeatOpened = packet(repeatVisitor, 'pre-join-chat-opened')
       repeatVisitor.send(JSON.stringify({ type: 'pre-join-chat', code: code5, nickname: '重複洽談訪客', clientId: 'worker-prejoin-open-client-0001' }))
-      await repeatOpened
-      const repeatLeft = packet(host5, 'pre-join-chat-left')
+      const repeatOpenedMsg = await repeatOpened
+      const repeatLeft = packet(host5, 'pre-join-chat-left', 5000, message => message.code === code5 && message.visitorId === repeatOpenedMsg.visitorId)
       repeatVisitor.close()
-      await repeatLeft
+      const repeatLeftMsg = await repeatLeft
+      assert.equal(repeatLeftMsg.code, code5, 'signal Worker departure events must preserve the visitor room code')
     } else {
       const openLimited = packet(repeatVisitor, 'pre-join-chat-rate-limited')
       repeatVisitor.send(JSON.stringify({ type: 'pre-join-chat', code: code5, nickname: '重複洽談訪客', clientId: 'worker-prejoin-open-client-0001' }))

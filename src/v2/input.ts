@@ -95,8 +95,10 @@ export interface TouchInputBindings {
 export class TouchInputController {
   private gesture: (ScreenPoint & { lastX: number; lastY: number; moved: boolean; minimap: boolean }) | null = null
   private pinch: PinchState | null = null
+  private readonly bindings: TouchInputBindings
 
-  constructor(canvas: HTMLCanvasElement, private readonly bindings: TouchInputBindings) {
+  constructor(canvas: HTMLCanvasElement, bindings: TouchInputBindings) {
+    this.bindings = bindings
     canvas.addEventListener('touchstart', event => this.onTouchStart(event), { passive: false })
     canvas.addEventListener('touchmove', event => this.onTouchMove(event), { passive: false })
     canvas.addEventListener('touchend', event => this.onTouchEnd(event), { passive: false })

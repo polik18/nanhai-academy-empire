@@ -149,7 +149,9 @@ test('與 sim 交叉檢查：時代成本與耗時、研究時間與 sim 數值�
   assert.deepEqual(ERA_COST[4], { food: 720, wood: 0, stone: 260, metal: 480, fuel: 420 })
   assert.deepEqual(ERA_TIME, { 1: 14, 2: 20, 3: 26, 4: 36 })
   assert.equal(RESEARCH_TIME['strategic-nuclear-weapons'], 30)
-  assert.equal(TECHNOLOGIES['giant-mech-engineering'].building, 'nuclear-plant')
+  assert.equal(TECHNOLOGIES['giant-mech-engineering'].building, 'forge')
+  assert.equal(TECHNOLOGIES['nuclear-engineering'].building, 'forge')
+  assert.equal(TECHNOLOGIES['strategic-nuclear-weapons'].building, 'nuclear-plant')
 })
 
 test('載入文案遊戲內語氣：開場／首戰載入不再顯示百分比，工程術語不出現在玩家文案', async () => {

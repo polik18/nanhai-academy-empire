@@ -492,7 +492,8 @@ test('signaling A-22：開戰後不能開洽談，房主離開時洽談訪客收
   await once(visitor, 'open')
   visitor.send(JSON.stringify({ type: 'pre-join-chat', code: created.code, nickname: '訪客甲' }))
   await waitFor(visitor, msg => msg.type === 'pre-join-chat-opened')
-  await waitFor(host, msg => msg.type === 'pre-join-chat-started')
+  const started = await waitFor(host, msg => msg.type === 'pre-join-chat-started' && msg.code === created.code)
+  assert.equal(started.code, created.code, 'signaling start events must preserve room identity when the host leaves during an active chat')
 
   const roomEnded = waitFor(visitor, msg => msg.type === 'room-ended')
   host.close()

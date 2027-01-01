@@ -103,6 +103,30 @@ try {
     }, i === 0)
     pages.push(page)
   }
+  const preJoinSignalClose=await pages[0].evaluate(async()=>{
+    const OriginalWebSocket=globalThis.WebSocket
+    class ClosingWebSocket{
+      static OPEN=1
+      readyState=0
+      onopen=null
+      onclose=null
+      onerror=null
+      constructor(){queueMicrotask(()=>{this.readyState=1;this.onopen?.({})})}
+      send(){queueMicrotask(()=>{this.readyState=3;this.onclose?.({})})}
+      close(){this.readyState=3;queueMicrotask(()=>this.onclose?.({}))}
+    }
+    globalThis.WebSocket=ClosingWebSocket
+    const started=performance.now(),statuses=[]
+    window.__v2Network.onStatus=message=>statuses.push(message)
+    try{await window.__v2Network.create();return{resolved:true,elapsed:performance.now()-started,statuses}}
+    catch(error){return{resolved:false,message:String(error),elapsed:performance.now()-started,statuses,socketCleared:window.__v2Network.socket===null,heartbeatCleared:window.__v2Network.signalHeartbeat===null}}
+    finally{globalThis.WebSocket=OriginalWebSocket}
+  })
+  assert.equal(preJoinSignalClose.resolved,false,'a signaling socket closed before room creation must reject the pending create operation')
+  assert.match(preJoinSignalClose.message,/訊號服務在建立房間前中斷/,'the pending create operation must preserve a specific pre-room close reason')
+  assert.ok(preJoinSignalClose.elapsed<1500,'a pre-room signaling close should reject immediately instead of waiting for the eight-second timeout')
+  assert.equal(preJoinSignalClose.socketCleared,true,'a failed pre-room socket must not remain as the active signaling connection')
+  assert.equal(preJoinSignalClose.heartbeatCleared,true,'a failed pre-room socket must clear its heartbeat interval')
   const turnCredentialRequests = Array(pages.length).fill(0)
   for (const [index, page] of pages.entries()) {
     await page.route('**/turn-credentials', route => {

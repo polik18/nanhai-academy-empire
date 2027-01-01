@@ -1015,7 +1015,7 @@ export class AuthorityLobby extends DurableObject {
         ? room.game?.commandAirAttackWarning(action.x, action.y, seat.team, action.ids.filter(Number.isInteger))
         : undefined
       const failureMessage = action?.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT
-        ? room.game?.trainFailureReason(action.unit, seat.team)
+        ? room.game?.trainFailureReason(action.unit, seat.team, Number.isInteger(action.producerId) ? action.producerId : undefined)
         : action?.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200
           ? room.game?.buildFailureReason(action.building, action.x, action.y, seat.team, action.ids.filter(Number.isInteger))
           : undefined

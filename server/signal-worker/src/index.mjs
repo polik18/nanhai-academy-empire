@@ -581,8 +581,13 @@ export class SignalLobby extends DurableObject {
       const seats = Array.isArray(state.seats) ? state.seats : []
       const seat = seats.find(item => item?.seat === team)
       const disconnectedAt = Number(state.seatDisconnectedAt?.[team])
-      if (!state.code || state.role !== 'host' || !host || host.socket !== socket || !state.started || !Number.isInteger(team) || team < 1 || team >= state.capacity || !seat || (state.bannedTokens || []).includes(seat.token) || occupiedSeats.has(team) || !Number.isSafeInteger(disconnectedAt) || now - disconnectedAt < SEAT_RECONNECT_GRACE_MS) {
+      if (!state.code || state.role !== 'host' || !host || host.socket !== socket || !state.started || !Number.isInteger(team) || team < 1 || team >= state.capacity || !seat || (state.bannedTokens || []).includes(seat.token) || occupiedSeats.has(team) || !Number.isSafeInteger(disconnectedAt)) {
         send(socket, { type: 'seat-takeover-ticket', ok: false, team: Number.isInteger(team) ? team : undefined, message: '這個席位目前不能轉交；只可邀請真人接手已離線的 AI 席位。' })
+        return
+      }
+      const retryAfterMs = SEAT_RECONNECT_GRACE_MS - (now - disconnectedAt)
+      if (retryAfterMs > 0) {
+        send(socket, { type: 'seat-takeover-ticket', ok: false, team, retryAfterMs, message: `原玩家重連保護尚未結束，約 ${Math.max(1, Math.ceil(retryAfterMs / 1000))} 秒後可再建立接手連結。` })
         return
       }
       const ticket = crypto.randomUUID()

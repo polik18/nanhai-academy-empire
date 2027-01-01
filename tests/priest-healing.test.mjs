@@ -49,7 +49,11 @@ test('受傷轟炸機不派神父，教堂旁步兵照常受治', () => {
 test('焦土內的傷兵不派神父，教堂旁步兵照常受治', () => {
   const game = makeGame()
   const church = churchAt(game)
-  const patient = woundNear(game, church, 'infantry')
+  // Giant mechs are exempt from fallout mutation. Keep a stable patient inside
+  // the zone so this case isolates priest eligibility instead of testing the
+  // separate conversion-and-rampage behavior of ordinary ground units.
+  const patient=game.spawnUnit(0,'giant-mech',church.x+100,church.y)
+  patient.hp-=60
   game.falloutZones.push({ x: patient.x, y: patient.y, radius: 150 })
   const patientHp = patient.hp
   const other = woundNear(game, church, 'archer', -100, 0, 50)

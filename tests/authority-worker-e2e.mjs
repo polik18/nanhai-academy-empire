@@ -101,7 +101,7 @@ try {
     const prejoinVisitor = await connect(authorityUrl, browserOrigin); sockets.push(prejoinVisitor)
     const visitorPacket = listen(prejoinVisitor)
     const openedPrejoin = visitorPacket('pre-join-chat-opened')
-    const startedPrejoin = hostPacket('pre-join-chat-started')
+    const startedPrejoin = hostPacket('pre-join-chat-started', message => message.code === room.code)
     prejoinVisitor.send(JSON.stringify({ type: 'pre-join-chat', code: room.code, nickname: '檢舉測試訪客' }))
     const prejoinSession = await openedPrejoin
     const startedPrejoinMsg = await startedPrejoin

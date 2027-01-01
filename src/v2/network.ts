@@ -107,7 +107,7 @@ export class V2Multiplayer {
   leaderPeerId = 'p0'
   onStatus: (message: string) => void = () => {}
   onPeerJoined: (peerId: string, team: number, takeover?: boolean, nickname?: string) => void = () => {}
-  onSeatTakeoverTicket: (result: { ok: boolean; team?: number; ticket?: string; expiresAt?: number; message: string }) => void = () => {}
+  onSeatTakeoverTicket: (result: { ok: boolean; team?: number; ticket?: string; expiresAt?: number; retryAfterMs?: number; message: string }) => void = () => {}
   onSeatDisconnectStatus: (result: { ok: boolean; team?: number; peerId?: string; sessionId?: string; message: string }) => void = () => {}
   onPeerJoinNotice: (message: string) => void = () => {}
   onPeerLeft: (peerId: string, sessionId?: string) => void = () => {}
@@ -801,7 +801,7 @@ export class V2Multiplayer {
     this.code = code.toUpperCase().trim()
     this.capacity = capacity
     return new Promise((resolve, reject) => {
-      let settled = false
+      let settled = false,roomEstablished=false
       const socketUrl = new URL(signalUrl())
       if (shareCity) socketUrl.searchParams.set('shareCity', '1')
       const socket = new WebSocket(socketUrl)
@@ -828,28 +828,44 @@ export class V2Multiplayer {
         if (settled) return
         settled = true
         clearTimeout(timeout)
-        reject(new Error('無法連接訊號服務，請先啟動 npm run signal'))
+        reject(new Error(import.meta.env.PROD
+          ? `無法連接公開訊號服務；請檢查網路後重試。${FREE_DIRECT_P2P_LIMITATION}`
+          : '無法連接本機訊號服務，請先啟動 npm run signal。'))
+        socket.close()
       }
       socket.onclose = () => {
-        if (!this.intentionalClose) {
+        if (this.intentionalClose) return
+        if (!roomEstablished) {
           if (this.socket === socket) {
             if (this.signalHeartbeat) clearInterval(this.signalHeartbeat)
             this.signalHeartbeat = null
+            this.socket = null
           }
-          const directPeerActive = [...this.peers.values()].some(peer => peer.connection.connectionState === 'connected' && peer.channel?.readyState === 'open')
-          if (this.socket === socket) this.onSignalingDisconnect()
-          if (this.lastSignalError) this.onStatus(this.lastSignalError)
-          else if (directPeerActive) this.onStatus('訊號服務中斷；玩家直連仍可繼續')
-          else {
-            this.onStatus('訊號服務中斷')
-            this.onDisconnect()
+          if (!settled) {
+            settled = true
+            clearTimeout(timeout)
+            reject(new Error(this.lastSignalError || '訊號服務在建立房間前中斷，請檢查網路後重試。'))
           }
+          return
+        }
+        if (this.socket === socket) {
+          if (this.signalHeartbeat) clearInterval(this.signalHeartbeat)
+          this.signalHeartbeat = null
+        }
+        const directPeerActive = [...this.peers.values()].some(peer => peer.connection.connectionState === 'connected' && peer.channel?.readyState === 'open')
+        if (this.socket === socket) this.onSignalingDisconnect()
+        if (this.lastSignalError) this.onStatus(this.lastSignalError)
+        else if (directPeerActive) this.onStatus('訊號服務中斷；玩家直連仍可繼續')
+        else {
+          this.onStatus('訊號服務中斷')
+          this.onDisconnect()
         }
       }
       socket.onmessage = event => {
         void this.handleSignal(event.data, () => {
           if (settled) return
           settled = true
+          roomEstablished = true
           clearTimeout(timeout)
           resolve()
         }, error => {
@@ -880,7 +896,7 @@ export class V2Multiplayer {
       }
       if ((message as V2SignalMessage & { type: string }).type === 'invite-status') { this.onInviteStatus(message as V2SignalMessage & { ok: boolean; published?: boolean; expiresAt?: number; message: string }); return }
       if ((message as V2SignalMessage & { type: string }).type === 'match-recorded') { this.onMatchStatus(message as V2SignalMessage & { ok: boolean; message: string }); return }
-      if (message.type === 'seat-takeover-ticket') { this.onSeatTakeoverTicket({ ok: message.ok === true, ...(Number.isInteger(message.team) ? { team: Number(message.team) } : {}), ...(typeof message.ticket === 'string' ? { ticket: message.ticket } : {}), ...(Number.isFinite(message.expiresAt) ? { expiresAt: Number(message.expiresAt) } : {}), message: String(message.message || (message.ok ? '已簽發一次性接手機會。' : '無法建立接手連結。')) }); return }
+      if (message.type === 'seat-takeover-ticket') { this.onSeatTakeoverTicket({ ok: message.ok === true, ...(Number.isInteger(message.team) ? { team: Number(message.team) } : {}), ...(typeof message.ticket === 'string' ? { ticket: message.ticket } : {}), ...(Number.isFinite(message.expiresAt) ? { expiresAt: Number(message.expiresAt) } : {}), ...(Number.isFinite(message.retryAfterMs) ? { retryAfterMs: Math.max(0, Number(message.retryAfterMs)) } : {}), message: String(message.message || (message.ok ? '已簽發一次性接手機會。' : '無法建立接手連結。')) }); return }
       if (message.type === 'seat-disconnected-accepted') { this.onSeatDisconnectStatus({ ok: message.ok === true, ...(Number.isInteger(message.team) ? { team: Number(message.team) } : {}), ...(typeof message.peerId === 'string' ? { peerId: message.peerId } : {}), ...(typeof message.sessionId === 'string' ? { sessionId: message.sessionId } : {}), message: String(message.message || (message.ok ? '已記錄玩家離線。' : '離線回報已拒絕。')) }); return }
       if (message.type === 'pre-join-chat-report-received') { this.onPreJoinChat({ kind: 'report-received', visitorId: String(message.visitorId || ''), message: String(message.message || '檢舉已送達訊號服務。') }); return }
       if (message.type === 'pre-join-chat-rate-limited') { this.onPreJoinChat({ kind: 'rate-limited', message: String(message.message || '訊息送得太快，請稍候再傳。'), retryAfterMs: Math.max(0, Number(message.retryAfterMs) || 0) }); return }

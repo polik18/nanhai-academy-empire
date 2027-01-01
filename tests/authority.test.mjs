@@ -246,7 +246,7 @@ test('authoritative server A-22：加入前洽談不佔席位，入房洽談狀�
 
   // 房主主動結束另一場洽談時，訪客收到 ended 通知。
   // 先關掉第一位訪客（一間房一次只談一方），等伺服器清掉洽談名額。
-  const visitorLeft = packet(host, p => p.type === 'pre-join-chat-left' && p.visitorId === openedMsg.visitorId)
+  const visitorLeft = packet(host, p => p.type === 'pre-join-chat-left' && p.code === room.code && p.visitorId === openedMsg.visitorId)
   visitor.close()
   const visitorLeftMsg = await visitorLeft
   assert.equal(visitorLeftMsg.code, room.code, 'host-side departure events must carry the room code used by the client stale-room guard')
