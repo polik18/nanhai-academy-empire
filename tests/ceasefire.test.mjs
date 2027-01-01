@@ -195,7 +195,7 @@ test('停戰動作進重播：重播後狀態驗證通過且停戰區間一致',
   for (let tick = 0; tick < 50; tick++) { game.update(.05); game.drainEvents() }
   const replay = game.replayData()
   assert.ok(replay, '應能取得重播資料')
-  assert.equal(replay.version, 3)
+  assert.equal(replay.version, 5, '停戰案例使用目前重播格式；舊格式相容性另由 loadReplay 案例覆蓋')
   assert.ok(replay.actions.some(action => action.kind === 'ceasefire' && action.team === 1 && action.durationSeconds === 30), '重播動作應記錄停戰提議者與秒數')
   const loaded = loadReplay(JSON.parse(JSON.stringify(replay)))
   assert.ok(loaded, '重播應能載入')
