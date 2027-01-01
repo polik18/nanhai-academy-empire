@@ -4,10 +4,10 @@
 
 ## 目前基準
 - **整合候選 exact-SHA 驗收（2027-01-02）**：`dfe689a7b91b6c2277a3585e2525f77302a88d3b` 的 Pages run `53194661045` 成功；exact-SHA run `53194775279` 結束，`npm test` 718 項中 659 通過、59 失敗，未進入 E2E。`e3ce72879f746dd8e9ecb3630a02274cac751e94` 的 Pages run `53196712528` 成功；exact-SHA run `53196810816` 同樣 718 項中 659 通過、59 失敗，失敗清單相同，未進入 workflow E2E。
-- **公開邀請洽談與房間聊天室收起（2027-01-02）**：使用者回報視窗不消失。已追到容易混淆的路徑：接受邀請加入房間會自動開啟同樣標示「公開邀請洽談」的房間聊天室，原本只有外側切換鈕；commit `e3ce728` 已在標題列加 ×，公開 JS/CSS 已確認包含新控件。`e3ce728` 的單元／服務驗收 59 項失敗，瀏覽器流程未由 workflow 執行。另啟動已發布版 Chromium E2E 時，測試先在隱藏的公開邀請清單逾時，確認是 fixture 未展開「多人／進階設定」；訪客 fixture 已修正先展開多人設定，該段現可通過；接著房主 fixture 因同一摺疊面板未展開而在建立房間前逾時，現已補上展開步驟。收起鈕的瀏覽器行為仍未驗收，測試修正待提交、發布、再跑。
+- **公開邀請洽談視窗真因與關閉修正（2027-01-02）**：公開版 `e3ce728` 的房間聊天室已加窗內 ×，但手動 Chromium E2E 先後揭露測試 fixture 的摺疊面板前置缺口；`8ae0391` 修正房主 fixture 後，測試抵達房主洽談可見性並發現真因：房主建立房間後 `#public-invites` 被隱藏，`showPreJoinPanel()` 又把房主洽談放在該隱藏父層中，因此 `aria-hidden=false` 但視窗不可見。候選已改為房主房間尚未開戰時把面板掛到可見 `.network-panel`，開始戰局仍掛 `#game-root`，訪客加入前仍在公開邀請區；關閉後移回清單並清理 placement class。瀏覽器關窗斷言尚未跑到；候選待 commit、Pages 發布及精確 SHA E2E。
 
-- 本機 `/Users/huangjianzhe/Git/nanhai-academy-empire`：`main`／`origin/main` 為 `e3ce72879f746dd8e9ecb3630a02274cac751e94`；已修正公開邀請 E2E fixture 的摺疊設定步驟，變更及計畫狀態待提交。`docs/.backups/` 為不相關未追蹤備份，不加入 commit。
-- 公開 Pages／`origin/main`：SHA `e3ce72879f746dd8e9ecb3630a02274cac751e94`，Pages 發布成功，公開 JS/CSS 含聊天室收起按鈕。exact-SHA run `53196810816` 以 659/718 通過、59 失敗結束；沒有執行瀏覽器步驟。單獨 Chromium E2E 在邀請 fixture 隱藏狀態失敗，測試 setup 修正後仍須發布並重新驗收。
+- 本機 `/Users/huangjianzhe/Git/nanhai-academy-empire`：`main`／`origin/main` 為 `8ae03918c2fa56e48a42d55f57a797711b350777`；房主洽談面板掛載位置真因已修正，程式變更待提交。`docs/.backups/` 為不相關未追蹤備份，不加入 commit。
+- 公開 Pages／`origin/main`：SHA `8ae03918c2fa56e48a42d55f57a797711b350777`，Pages 發布 run `53199181699` 成功，公開 JS/CSS含房間聊天室收起按鈕；精確驗收 run `53199261746` 正在 `npm test`。手動 Chromium E2E 對 `8ae0391` 於房主洽談面板可見性逾時，這次是 app 真因，不是測試 fixture；已修正待發布。
 - **#209 新 source gap（候選未驗證）**：施工停滯超過 180 tick 時，未完工緊急機場的自動取消／退款條件原本沒有檢查該隊是否由 AI 控制；人類玩家唯一機場的工人若卡在工作半徑外，也可能被 AI 專用恢復路徑刪除工地。現在該自動取消僅限 AI 隊伍；新增玩家工人路徑停滯後保留機場工地的回歸草稿，尚未執行。AI 仍可沿原恢復路徑取消死工地並在後續決策重新選址。這項修正不代表 #209 長局已解決。
 - P2P 不是單一故障原因：公開版由房主瀏覽器模擬，WebRTC DataChannel 傳送遊戲狀態／指令，Worker 做 signaling／邀請等服務；目前不供 TURN relay。NAT、UDP 或防火牆限制會令直連失敗；重連憑證／房間席位和離線接手則另有程式缺口。 本輪決策維持既有 P2P 預設，避免未授權拓撲切換。Pages workflow 不再注入 Authority URL；Worker Authority 僅作候選選項。
 - 本機已存在免費 Cloudflare Durable Object Authority 候選及 Pages workflow 設定，但尚未部署到公開 Pages。它可能避開玩家彼此直連，仍需先完成架構、容量／免費額度、權限視野、配額中止與回滾設計，再決定是否作為公開預設。不得購買／升級 TURN、訂閱、開啟按量付費或依賴付費服務；免費服務不足時要清楚失敗。
