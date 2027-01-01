@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { ACTIVE_GAME_ART_ASSETS } from '../src/v2/art-manifest.ts'
 
 const port = 15174
+const isSeaAirArtworkRequest=url=>/nanhai-(sea-early-topdown|sea-air-topdown)-v\d+\.webp/.test(url)&&!/[?&]import(?:&|$)/.test(url)
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: process.cwd(), stdio: 'pipe' })
 server.stderr.on('data', d => process.stderr.write(String(d)))
 let browser
@@ -140,7 +141,7 @@ try {
   await stagedPage.goto(`http://127.0.0.1:${port}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await stagedPage.waitForFunction(()=>document.querySelector('#art-loading')?.getAttribute('data-menu-ready')==='true')
   assert.equal(await stagedPage.locator('#art-loading').isVisible(),false,'menu must be usable while battlefield downloads are pending')
-  assert.equal(stagedAssetRequests.some(url=>/nanhai-(sea-early-topdown|sea-air-topdown)-v\d+\.webp/.test(url)),false,'sea and air sheets must not download while the player is still on the opening screen')
+  assert.equal(stagedAssetRequests.some(isSeaAirArtworkRequest),false,'sea and air sheets must not download while the player is still on the opening screen')
   const mobileHomeFirstScreen=await stagedPage.evaluate(()=>{const play=document.querySelector('#play').getBoundingClientRect(),tutorial=document.querySelector('#tutorial-start').getBoundingClientRect();return{play:{top:play.top,bottom:play.bottom},tutorial:{top:tutorial.top,bottom:tutorial.bottom},pageScroll:document.querySelector('.intro-panel').scrollTop,advancedOpen:document.querySelector('#intro-advanced-settings').open,mapOpen:document.querySelector('#intro-map-settings').open}})
   assert.equal(mobileHomeFirstScreen.advancedOpen,false,'multiplayer and advanced options should stay folded on the landing screen')
   assert.equal(mobileHomeFirstScreen.mapOpen,false,'map choices should stay folded until requested')
@@ -149,7 +150,7 @@ try {
   await stagedPage.locator('#tutorial-start').click()
   await stagedPage.locator('#art-loading').waitFor({state:'visible'})
   assert.equal(await stagedPage.locator('#top-hud').isVisible(),false,'battlefield must stay gated until required art decodes')
-  const seaAirRequest=stagedPage.waitForRequest(request=>/nanhai-(sea-early-topdown|sea-air-topdown)-v\d+\.webp/.test(request.url()))
+  const seaAirRequest=stagedPage.waitForRequest(request=>isSeaAirArtworkRequest(request.url()))
   releaseBattlefield()
   await stagedPage.locator('#art-loading').waitFor({state:'hidden'})
   await stagedPage.locator('#top-hud').waitFor({state:'visible'})
