@@ -3,11 +3,9 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 目前基準
-- **整合候選 exact-SHA 驗收（2027-01-02）**：`dfe689a7b91b6c2277a3585e2525f77302a88d3b` 的 Pages run `53194661045` 成功；exact-SHA run `53194775279` 結束，`npm test` 718 項中 659 通過、59 失敗，未進入 E2E。`e3ce72879f746dd8e9ecb3630a02274cac751e94` 的 Pages run `53196712528` 成功；exact-SHA run `53196810816` 同樣 718 項中 659 通過、59 失敗，失敗清單相同，未進入 workflow E2E。
-- **公開邀請洽談視窗真因與關閉修正（2027-01-02）**：房主建立房間後 `#public-invites` 父層會隱藏，洽談面板原掛在其中；`6693e7a` 已改掛可見 `.network-panel`，戰局中仍掛 `#game-root`，訪客加入前仍在邀請清單。`c0982fc` 的單獨 Chromium E2E 通過訪客／房主關窗與延遲事件斷言、並通過修正後的真實素材請求判定；之後在核能震動測試中點擊被底部 HUD 遮住的主城而逾時。現將測試相機置中於主城，再驗收可操作畫布點擊。房主／訪客關窗已有直接瀏覽器證據，整套 E2E 與 718 項單元／服務仍未通過。
-
-- 本機 `/Users/huangjianzhe/Git/nanhai-academy-empire`：`main`／`origin/main` 為 `c0982fcab36adb1f88646b6ddc309e2386b2c4c2`；核能震動 E2E 點擊前置已改為置中於主城，測試及計畫狀態待提交。`docs/.backups/` 為不相關未追蹤備份，不加入 commit。
-- 公開 Pages／`origin/main`：SHA `c0982fcab36adb1f88646b6ddc309e2386b2c4c2`，Pages run `53200642456` 成功，公開主程式資產與 `6693e7a` 相同；exact-SHA run `53200724355` 在 `npm test`。手動 Chromium E2E 已通過房主／訪客洽談關窗流程及素材真實下載判定，之後在 HUD 遮住的主城點擊逾時；E2E 前置修正待發布。
+- **目前 Git／Pages（2027-01-02）**：本機 `main` 文件 checkpoint 為 `5572104`，`origin/main` 與 Pages 遊戲候選為 `c9474eabf880c608b7e2dc87307ddcf748db7c3b`；Pages publish run `53200958591` 成功，exact-SHA validation run `53201082830` 仍在執行（目前停在單元／服務測試步驟，後續 E2E 尚未開始）。上一個已結束的完整驗收 run `53196810816` 在 `npm test` 718 項中 659 通過、59 失敗；整體改善計畫仍未完成。
+- **公開邀請洽談窗最新回報（2027-01-02）**：直接讀取 Pages HTML／主程式資產，確認公開 SHA `c9474ea` 已含洽談窗右上角 ×、訪客離開／房主結束先收 UI、pending-open 取消及舊 visitor-started 防重開程式。既有房主／訪客 Chromium 關閉路徑曾走到後續無關核能 HUD 失敗點，但目前新回報尚未提供關閉入口與房主／訪客角色，無法確認這是同一重現路徑或新缺陷。**下一步**：依使用者回覆的關閉入口／角色，靜態追該事件路徑並修正；開發收斂前不跑測試、E2E、build 或部署。
+- 本機工作樹除既有未追蹤 `docs/.backups/` 外乾淨；此輪尚未改遊戲程式。`docs/.backups/` 不得加入 commit。
 - **#209 新 source gap（候選未驗證）**：施工停滯超過 180 tick 時，未完工緊急機場的自動取消／退款條件原本沒有檢查該隊是否由 AI 控制；人類玩家唯一機場的工人若卡在工作半徑外，也可能被 AI 專用恢復路徑刪除工地。現在該自動取消僅限 AI 隊伍；新增玩家工人路徑停滯後保留機場工地的回歸草稿，尚未執行。AI 仍可沿原恢復路徑取消死工地並在後續決策重新選址。這項修正不代表 #209 長局已解決。
 - P2P 不是單一故障原因：公開版由房主瀏覽器模擬，WebRTC DataChannel 傳送遊戲狀態／指令，Worker 做 signaling／邀請等服務；目前不供 TURN relay。NAT、UDP 或防火牆限制會令直連失敗；重連憑證／房間席位和離線接手則另有程式缺口。 本輪決策維持既有 P2P 預設，避免未授權拓撲切換。Pages workflow 不再注入 Authority URL；Worker Authority 僅作候選選項。
 - 本機已存在免費 Cloudflare Durable Object Authority 候選及 Pages workflow 設定，但尚未部署到公開 Pages。它可能避開玩家彼此直連，仍需先完成架構、容量／免費額度、權限視野、配額中止與回滾設計，再決定是否作為公開預設。不得購買／升級 TURN、訂閱、開啟按量付費或依賴付費服務；免費服務不足時要清楚失敗。
