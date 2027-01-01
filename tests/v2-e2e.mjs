@@ -270,6 +270,7 @@ try {
   await nuclearProgressPage.waitForFunction(previousZoom=>window.__gameDebug?.nuclearScreenCoordinateSample()?.zoom>previousZoom+.08,quakeCoordinates.zoom)
   const zoomedQuakeCoordinates=await nuclearProgressPage.evaluate(()=>window.__gameDebug?.nuclearScreenCoordinateSample())
   assert.ok(Math.abs(zoomedQuakeCoordinates.world.x-zoomedQuakeCoordinates.map.x)<1e-8&&Math.abs(zoomedQuakeCoordinates.world.y-zoomedQuakeCoordinates.map.y)<1e-8,`screen-to-world input must remain exact while quake and zoom are active: ${JSON.stringify(zoomedQuakeCoordinates)}`)
+  assert.equal(await nuclearProgressPage.evaluate(()=>window.__gameDebug?.centerOn('hq',0)),true,'center the HQ in the unobstructed canvas before checking quake input')
   const quakeHqPoint=await nuclearProgressPage.evaluate(()=>window.__gameDebug?.screenPointForBuilding('hq',0))
   assert.ok(quakeHqPoint,'the local HQ should have a projected screen point during the quake')
   await nuclearProgressPage.locator('#world').click({position:quakeHqPoint})
