@@ -354,7 +354,7 @@ export const SNAPSHOT_FIELD_REGISTRY={
   wallet:{food:true,wood:true,stone:true,metal:true,fuel:true},
   effect:{x:true,y:true,type:true,time:true,maxTime:true,color:true,size:true,label:true,heading:true,nuclearTeam:true,deathUnitId:true},
   projectile:{x:true,y:true,targetId:true,fromTeam:true,sourceUnitId:true,damage:true,speed:true,type:true,color:true,height:true,demolish:true},
-  event:{type:true,x:true,y:true,team:true,message:true,countdownSeconds:true,tech:true,unitType:true,targetDomain:true,targetId:true,targetTeam:true,targetType:true,targetKind:true,producerId:true,workKind:true},
+  event:{type:true,x:true,y:true,team:true,message:true,countdownSeconds:true,tech:true,unitType:true,attackerMutated:true,targetMutated:true,targetDomain:true,targetId:true,targetTeam:true,targetType:true,targetKind:true,producerId:true,workKind:true},
   falloutZone:{x:true,y:true,radius:true,sourceTeam:true,knownTo:true},
   nuclearShockZone:{x:true,y:true,radius:true,remaining:true,duration:true,sourceTeam:true,knownTo:true},
   ceasefire:{startTick:true,endTick:true,durationSeconds:true,proposer:true},
@@ -433,7 +433,7 @@ export function diffCheckpoint(previous: GameCheckpoint, next: GameCheckpoint): 
     if (remove.length || upsert.length) entities[key] = { remove, upsert }
   }
   if (!Object.keys(fields).length && !Object.keys(entities).length && previous.hash === next.hash) return null
-  const delta = { version: GAME_PROTOCOL_VERSION, baseHash: previous.hash, hash: next.hash, fields, entities }
+  const delta = { version: GAME_PROTOCOL_VERSION as typeof GAME_PROTOCOL_VERSION, baseHash: previous.hash, hash: next.hash, fields, entities }
   return applyCheckpointDelta(previous, delta) ? delta : null
 }
 export function checkpointTransfer(previous: GameCheckpoint | undefined, next: GameCheckpoint, forceFull = false): GameCheckpointTransfer | null {
@@ -2398,6 +2398,7 @@ export class RTSGame {
         for(let attempt=0;attempt<10;attempt++){const mid=(lo+hi)/2,candidate=previousHeading+(angle-previousHeading)*mid;if(shoreTurnAllowed(candidate))lo=mid;else hi=mid}
         angle=previousHeading+(angle-previousHeading)*lo
       }
+    }
     const stepToward=(target:Point,targetGap:number,direction:number)=>movementStepToward(u,target,targetGap,direction,stepSpeed*dt)
     let reversing=false,reverseHeading=previousHeading
     const reverseEscape=()=>{
@@ -2803,7 +2804,7 @@ export class RTSGame {
     else if(heavyImpact&&targetDomain==='land'&&type!=='giant-mech'&&!buildingImpact)this.effects.push({x:target.x,y:target.y+5,type:'dust',time:.56,maxTime:.56,color:'#817563',size:impactSize*1.35})
     this.effects.push({x:target.x,y:target.y,type:'damage',time:.85,maxTime:.85,color:'#fff0c6',size:17,label:`-${dealt}`})
     if(!('queue' in target)&&target.hp<=0)this.effects.push({x:target.x,y:target.y,type:'blast',time:.48,maxTime:.48,color:'#c8c0a6',size:28,deathUnitId:target.id})
-    this.events.push({type:heavyImpact?'blast':'hit',x:target.x,y:target.y,team,unitType:type,attackerMutated,targetMutated:'queue'in target?false:target.mutated===true,targetDomain,targetId:target.id,targetTeam:target.team,targetType:target.type,targetKind:'queue'in target?'building':'unit'})
+    this.events.push({type:heavyImpact?'blast':'hit',x:target.x,y:target.y,team,unitType:type,attackerMutated:mutatedAttacker,targetMutated:'queue'in target?false:target.mutated===true,targetDomain,targetId:target.id,targetTeam:target.team,targetType:target.type,targetKind:'queue'in target?'building':'unit'})
   }
   private nuclearWarningTeam(bomber:UnitState):Team|undefined{
     if(bomber.nuclearTargetTeam!==undefined)return bomber.nuclearTargetTeam
@@ -2972,7 +2973,7 @@ export class RTSGame {
         targetY=clamp(targetY+Math.sin(targetHeading)*speed*dt,20,WORLD.height-20)
         if(Math.hypot(targetX-startX,targetY-startY)>.05)targetHeading=Math.atan2(targetY-startY,targetX-startX)
       }
-      const advanceTargetToward=(destination:Point,gap:number)=>{
+      const advanceTargetToward=(destination:Point,gap:number,targetSpeed:number,dt:number)=>{
         if(Math.hypot(destination.x-targetX,destination.y-targetY)<=gap+1)return
         const bearing=Math.atan2(destination.y-targetY,destination.x-targetX),delta=Math.atan2(Math.sin(bearing-targetHeading),Math.cos(bearing-targetHeading)),turnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt),previousHeading=targetHeading
         if(Math.abs(delta)>2.6&&simulatedTarget.nuclearCountdown!==undefined&&simulatedTarget.nuclearAim&&Math.hypot(targetX-simulatedTarget.nuclearAim.x,targetY-simulatedTarget.nuclearAim.y)<=NUCLEAR_LETHAL_RADIUS+targetTurnRadius*2+40){
@@ -3111,8 +3112,8 @@ export class RTSGame {
           if(target.nuclearCountdown===undefined){if(releaseElapsed===undefined)delete simulatedTarget.nuclearCountdown;else{const countdownElapsed=Math.max(0,futureTick-releaseElapsed-Math.max(0,ceasefirePauseSeconds-releaseElapsed));simulatedTarget.nuclearCountdown=Math.max(0,NUCLEAR_COUNTDOWN_SECONDS-countdownElapsed)}}else{const countdownElapsed=Math.max(0,futureTick-ceasefirePauseSeconds);simulatedTarget.nuclearCountdown=Math.max(0,target.nuclearCountdown-countdownElapsed)}
           let safeServiceApproach:Point|undefined
           if(targetOrbitHasAirfield){const nearest=this.buildings.filter(building=>building.team===target.team&&building.type==='airfield'&&building.hp>0&&building.progress>=1).sort((a,b)=>D({x:targetX,y:targetY},a)-D({x:targetX,y:targetY},b)||a.id-b.id)[0];if(nearest){const servicePoint={x:nearest.x+(nearest.x<WORLD.width/2?1:-1)*(BUILDING.airfield.radius+32),y:nearest.y};targetOrbitCentre=b2NuclearEgressCentre(servicePoint,target.nuclearAim!,orbitRadius);if((simulatedTarget.nuclearCountdown??NUCLEAR_COUNTDOWN_SECONDS)<=8&&(ceasefireEndTick===undefined||futureGameTick>=ceasefireEndTick))safeServiceApproach=this.safeNuclearServiceApproach(simulatedTarget,nearest,servicePoint)}}
-          if(safeServiceApproach)advanceTargetToward(safeServiceApproach,8)
-          else if(D({x:targetX,y:targetY},targetOrbitCentre)>orbitRadius*1.25)advanceTargetToward(targetOrbitCentre,orbitRadius*.72)
+          if(safeServiceApproach)advanceTargetToward(safeServiceApproach,8,targetSpeed,dt)
+          else if(D({x:targetX,y:targetY},targetOrbitCentre)>orbitRadius*1.25)advanceTargetToward(targetOrbitCentre,orbitRadius*.72,targetSpeed,dt)
           else{
           const angle=this.nuclearEgressOrbitAngle(simulatedTarget,targetOrbitCentre,orbitRadius,direction,(this.time+futureTick)*orbitRate*direction+target.id*.37*direction),orbitPoint={x:reflectWithinBounds(targetOrbitCentre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(targetOrbitCentre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},orbitBearing=Math.atan2(orbitPoint.y-targetY,orbitPoint.x-targetX),orbitTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt)
           targetHeading=movementSteerAngle(targetHeading,orbitBearing,orbitTurnBudget);advanceTarget(targetSpeed,dt)
