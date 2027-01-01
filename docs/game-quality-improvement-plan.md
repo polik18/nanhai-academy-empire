@@ -3,11 +3,11 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 目前基準
-- **首次整合候選發布與驗收回圈（2027-01-02）**：候選 commit `f88d1cf`＋編譯修正 `10ee930` 已推到 GitHub `main`；Pages run `53194378395` 成功，公開頁面資產對應同一 commit。部署後 run `53194474370` 因 `npm test` 的 `docs:balance --check` 發現 README 格式與 generator 不一致而停止。已執行 canonical `npm run docs:balance` 修正 README 生成行；下一步提交此修正、推新 SHA，讓 exact-SHA 驗收重新開始。尚未有整體通過結果。
-- **公開邀請洽談關閉補強（2027-01-02）**：使用者再次回報 Pages 上洽談視窗不會消失。已把訪客按 ×／離開／接受、加入房間與逾時的本地結束狀態移到網路收尾之前；訊號關閉例外不再阻止本地面板隱藏。房主結束仍先記錄 visitor tombstone、立即收起面板，再通知 Worker。公開 Pages 仍是舊 SHA，這次本機修改尚未發布或實機驗收。
+- **整合候選 exact-SHA 驗收（2027-01-02）**：`dfe689a7b91b6c2277a3585e2525f77302a88d3b` 已在 Pages run `53194661045` 發布成功，公開入口指向該版資產；Signal Worker version `94e05184-3c3f-4176-962a-cfa088402b37` 已部署。exact-SHA run `53194775279` 已核對公開 HTML／JS／CSS，仍在 `npm test`，尚未進入瀏覽器 E2E／多人／平衡矩陣。
+- **公開邀請洽談與房間聊天室收起（2027-01-02）**：使用者再次回報洽談視窗不消失。已追到另一條易混淆路徑：訪客接受邀請後加入房間，系統自動打開標題仍為「公開邀請洽談」的房間聊天室；該視窗只有外部「聊天室」切換鈕，沒有窗內收起鈕。本機候選已在房間聊天室標題列加入 ×，按下會隱藏面板並同步 `aria-expanded=false`，不結束房間或丟失訊息；390×844 手機聊天室 E2E 草稿覆蓋收起、再開及狀態同步。尚未執行驗證、提交或發布。原加入前洽談視窗仍以 × 結束洽談並隱藏，舊事件競態草稿已在候選中。
 
-- 本機 `/Users/huangjianzhe/Git/nanhai-academy-empire`：`main` HEAD `10ee9308d75caf00d20d90296e35fe9d6565532c`，與 `origin/main` 相同；僅 `docs/.backups/` 留有未追蹤備份，不屬於候選提交。
-- 公開 Pages／`origin/main`：SHA `10ee9308d75caf00d20d90296e35fe9d6565532c`，發佈 run `53194378395` 成功；Signal Worker version `94e05184-3c3f-4176-962a-cfa088402b37` 已部署。該 SHA 的 exact-SHA 驗收 run `53194474370` 在 `npm test` 開始前的文件生成檢查失敗：README faction bonus marker 與 source generator 輸出不一致；Pages HTML／資產 SHA 核對已通過，之後的 smoke／E2E 全部因 workflow 門檻跳過。
+- 本機 `/Users/huangjianzhe/Git/nanhai-academy-empire`：`main`／`origin/main` 目前為 `dfe689a7b91b6c2277a3585e2525f77302a88d3b`；新增聊天室窗內收起按鈕與 E2E 草稿尚未提交。僅 `docs/.backups/` 為不相關未追蹤備份，不加入 commit。
+- 公開 Pages／`origin/main`：SHA `dfe689a7b91b6c2277a3585e2525f77302a88d3b`，Pages run `53194661045` 成功；精確 SHA 驗收 run `53194775279` 已完成公開資產比對，`npm test` 仍執行中。先前 README balance 文件生成阻擋已由 `dfe689a` 修正。
 - **#209 新 source gap（候選未驗證）**：施工停滯超過 180 tick 時，未完工緊急機場的自動取消／退款條件原本沒有檢查該隊是否由 AI 控制；人類玩家唯一機場的工人若卡在工作半徑外，也可能被 AI 專用恢復路徑刪除工地。現在該自動取消僅限 AI 隊伍；新增玩家工人路徑停滯後保留機場工地的回歸草稿，尚未執行。AI 仍可沿原恢復路徑取消死工地並在後續決策重新選址。這項修正不代表 #209 長局已解決。
 - P2P 不是單一故障原因：公開版由房主瀏覽器模擬，WebRTC DataChannel 傳送遊戲狀態／指令，Worker 做 signaling／邀請等服務；目前不供 TURN relay。NAT、UDP 或防火牆限制會令直連失敗；重連憑證／房間席位和離線接手則另有程式缺口。 本輪決策維持既有 P2P 預設，避免未授權拓撲切換。Pages workflow 不再注入 Authority URL；Worker Authority 僅作候選選項。
 - 本機已存在免費 Cloudflare Durable Object Authority 候選及 Pages workflow 設定，但尚未部署到公開 Pages。它可能避開玩家彼此直連，仍需先完成架構、容量／免費額度、權限視野、配額中止與回滾設計，再決定是否作為公開預設。不得購買／升級 TURN、訂閱、開啟按量付費或依賴付費服務；免費服務不足時要清楚失敗。
