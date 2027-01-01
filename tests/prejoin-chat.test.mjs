@@ -9,6 +9,7 @@ import {
   preJoinChatExpired,
   preJoinChatNoteActivity,
   preJoinChatOpened,
+  preJoinChatShouldHideForBattle,
   PREJOIN_CHAT_MAX_TEXT,
   PREJOIN_CHAT_TIMEOUT_MS,
   sanitizePreJoinNickname,
@@ -89,4 +90,18 @@ test('A-22：各結束原因都有玩家可見文案，不揭露技術細節', (
   assert.match(preJoinChatEndCopy('unknown-room'), /房間不存在或房主已離開/)
   assert.match(preJoinChatEndCopy('timeout'), /洽談逾時已結束/)
   assert.match(preJoinChatEndCopy('error'), /洽談連線發生問題/)
+})
+
+test('洽談面板戰鬥時自動消失：真人／單人開戰一律藏，AI 等候局只保留進行中的洽談', () => {
+  // 真人對局開始：進行中與已結束的面板都消失，只留房間聊天室
+  assert.equal(preJoinChatShouldHideForBattle({ started: false, matchmakingAiGame: false, phase: 'active', battleStarting: true }), true)
+  assert.equal(preJoinChatShouldHideForBattle({ started: true, matchmakingAiGame: false, phase: 'ended', battleStarting: true }), true)
+  assert.equal(preJoinChatShouldHideForBattle({ started: false, matchmakingAiGame: false, phase: 'idle', battleStarting: true }), true)
+  // AI 等候局開始：進行中的洽談保留（還要回覆／接受邀請），已結束的消失
+  assert.equal(preJoinChatShouldHideForBattle({ started: false, matchmakingAiGame: true, phase: 'active', battleStarting: true }), false)
+  assert.equal(preJoinChatShouldHideForBattle({ started: true, matchmakingAiGame: true, phase: 'ended', battleStarting: true }), true)
+  // 戰鬥進行中不再彈出；AI 等候局與大廳照常顯示
+  assert.equal(preJoinChatShouldHideForBattle({ started: true, matchmakingAiGame: false, phase: 'active' }), true)
+  assert.equal(preJoinChatShouldHideForBattle({ started: true, matchmakingAiGame: true, phase: 'active' }), false)
+  assert.equal(preJoinChatShouldHideForBattle({ started: false, matchmakingAiGame: false, phase: 'active' }), false)
 })

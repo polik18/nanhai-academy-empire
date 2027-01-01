@@ -116,3 +116,16 @@ export function preJoinChatEndCopy(reason: PreJoinChatEndReason): string {
     default: return '洽談已結束。'
   }
 }
+
+/**
+ * 洽談面板在戰鬥畫面是否應自動消失（只留下房間聊天室，不擋戰場）。
+ * - 真人對局／單人戰局開始（battleStarting 且非 AI 等候局）：一律消失，
+ *   進行中的洽談由呼叫端先結束；已結束、只剩「關閉」的面板也一起消失。
+ * - 房主公開邀請等待中先打 AI 的等候局：進行中的洽談保留，房主還要回覆、
+ *   訪客還要按「接受邀請並加入」；已結束的面板則消失，不留在戰場上。
+ * - 戰鬥進行中（started 且非 AI 等候局）：不准再彈出；AI 等候局與大廳照常顯示。
+ */
+export function preJoinChatShouldHideForBattle(input: { started: boolean; matchmakingAiGame: boolean; phase: PreJoinChatPhase; battleStarting?: boolean }): boolean {
+  if (input.battleStarting) return !(input.matchmakingAiGame && input.phase === 'active')
+  return input.started && !input.matchmakingAiGame
+}
