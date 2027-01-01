@@ -33,6 +33,8 @@ try {
   const preJoinClosePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   await preJoinClosePage.goto(`http://127.0.0.1:${port}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await preJoinClosePage.waitForFunction(()=>document.querySelector('#art-loading')?.getAttribute('data-menu-ready')==='true')
+  await preJoinClosePage.locator('#intro-advanced-settings > summary').click()
+  await preJoinClosePage.locator('#public-invites').waitFor({state:'visible'})
   await preJoinClosePage.evaluate(()=>{
     const network=window.__gameNetwork
     let visitorSequence=0
