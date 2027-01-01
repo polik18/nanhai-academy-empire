@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeSerializedTransportPacket, encodeTransportPacket, TransportPacketAssembler } from '../src/v2/transport.ts'
+import { decodeAssembledTransportPacket, encodeSerializedTransportPacket, encodeTransportPacket, TransportPacketAssembler } from '../src/v2/transport.ts'
 
 test('P2P／權威連線 oversized JSON 分片後可亂序重組且每段低於 Worker 訊息上限', () => {
   const packetPrefix = JSON.stringify({ type: 'snapshot', state: { label: '南海戰場', payload: '' } }).slice(0, -3)
@@ -52,7 +52,14 @@ test('分片重組佇列擠出舊封包時提供可處理的失敗通知', () =>
 test('共用傳輸會在重組界限之外拒絕封包', () => {
   assert.equal(encodeTransportPacket({ payload: 'x'.repeat(1_300_001) }, 'transport-test-packet-0003'), null)
   const assembler = new TransportPacketAssembler()
-  assert.equal(assembler.accept({ type: 'transport-fragment', id: 'transport-test-packet-0004', index: 0, total: 83, payload: 'x' }, 0), null)
+  const id = 'transport-test-packet-0004'
+  assert.equal(assembler.accept({ type: 'transport-fragment', id, index: 0, total: 83, payload: 'x' }, 0), null)
+  assert.deepEqual(assembler.drainFailures(), [{ id, reason: 'invalid-fragment' }], 'a valid packet ID with an invalid fragment must be observable by the network layer')
+  const partial = encodeTransportPacket({ payload: 'x'.repeat(20_000) }, 'transport-test-packet-0007')
+  assert.ok(partial && partial.length > 1)
+  assert.equal(assembler.accept(JSON.parse(partial[0]), 1), null)
+  assert.equal(assembler.accept({ type: 'transport-fragment', id: JSON.parse(partial[0]).id, index: 4, total: partial.length, payload: 'bad-index' }, 2), null)
+  assert.deepEqual(assembler.drainFailures(), [{ id: JSON.parse(partial[0]).id, reason: 'invalid-fragment' }], 'malformed fragments must discard and report partial assembly state')
 })
 
 test('循環物件與 undefined 封包會被拒絕且不拋例外', () => {
@@ -60,6 +67,14 @@ test('循環物件與 undefined 封包會被拒絕且不拋例外', () => {
   cyclic.self = cyclic
   assert.equal(encodeTransportPacket(cyclic), null)
   assert.equal(encodeTransportPacket(undefined), null)
+})
+
+test('重組完成但 JSON 損毀的封包會回報可重同步錯誤', () => {
+  const decoded=decodeAssembledTransportPacket('{broken-json','transport-test-packet-invalid-01')
+  assert.deepEqual(decoded,{ok:false,failure:{id:'transport-test-packet-invalid-01',reason:'invalid-packet'}})
+  assert.deepEqual(decodeAssembledTransportPacket('[]','transport-test-packet-invalid-02'),{ok:false,failure:{id:'transport-test-packet-invalid-02',reason:'invalid-packet'}})
+  assert.deepEqual(decodeAssembledTransportPacket('{}','transport-test-packet-invalid-03'),{ok:false,failure:{id:'transport-test-packet-invalid-03',reason:'invalid-packet'}})
+  assert.deepEqual(decodeAssembledTransportPacket('{"type":"snapshot"}','transport-test-packet-valid-01'),{ok:true,packet:{type:'snapshot'}})
 })
 
 test('大型分片封包只接受接收端可識別的封包 ID', () => {

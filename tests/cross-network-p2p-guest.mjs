@@ -95,7 +95,8 @@ try {
     }))
     if (networkProfile === 'udp-blocked' && /無法建立 WebRTC 直連/.test(details.status || '')) {
       assert.ok(details.peers.length > 0, 'UDP-blocked test did not create a WebRTC peer')
-      assert.match(details.status, /TURN 中繼(憑證已載入|未設定)/, 'UDP-blocked UI should explain whether TURN credentials were loaded')
+      assert.match(details.status, /免費直連/, 'UDP-blocked UI should explain that only free direct connectivity is available')
+      assert.match(details.status, /TURN 中繼/, 'UDP-blocked UI should explicitly identify that TURN relay is unavailable')
       console.log(`UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, player was shown the no-TURN network error; ${JSON.stringify(details)}`)
       return false
     }
@@ -129,11 +130,10 @@ try {
         }
       })
       assert.ok(route?.pair, `lobby became ready without a nominated ICE route: ${JSON.stringify(route)}`)
-      assert.ok(
-        route.pair.protocol === 'tcp' || route.pair.localProtocol === 'tcp' || route.pair.remoteProtocol === 'tcp' || route.pair.localCandidateType === 'relay' || route.pair.remoteCandidateType === 'relay',
-        `UDP-blocked guest connected on a non-TCP, non-relay path; verify the firewall actually blocked UDP: ${JSON.stringify(route)}`
-      )
-      console.log(`UDP-BLOCKED P2P ALTERNATE ROUTE PASS：UDP egress blocked but the game connected over TCP/relay ICE; ${JSON.stringify(route)}`)
+      assert.notEqual(route.pair.localCandidateType, 'relay', `zero-paid build must never use a local TURN relay candidate: ${JSON.stringify(route)}`)
+      assert.notEqual(route.pair.remoteCandidateType, 'relay', `zero-paid build must never use a remote TURN relay candidate: ${JSON.stringify(route)}`)
+      assert.ok(route.pair.protocol === 'tcp' || route.pair.localProtocol === 'tcp' || route.pair.remoteProtocol === 'tcp', `UDP-blocked guest connected without a direct TCP ICE route: ${JSON.stringify(route)}`)
+      console.log(`UDP-BLOCKED P2P FREE DIRECT TCP PASS：UDP egress blocked and the game connected directly over TCP without a relay; ${JSON.stringify(route)}`)
     } else {
       const failure = await page.evaluate(() => ({
         status: document.querySelector('#network-status')?.textContent ?? '',
@@ -143,7 +143,8 @@ try {
       assert.ok(failure.peerCount > 0, `UDP-blocked test did not create a WebRTC peer: ${JSON.stringify(failure)}`)
       assert.equal(failure.openGameChannels, 0, `UDP-blocked guest unexpectedly opened a game DataChannel: ${JSON.stringify(failure)}`)
       assert.match(failure.status, /無法建立 WebRTC 直連/, `UDP-blocked UI should explain the direct-connection failure: ${JSON.stringify(failure)}`)
-      assert.match(failure.status, /TURN 中繼(憑證已載入|未設定)/, `UDP-blocked UI should explain the current TURN relay state: ${JSON.stringify(failure)}`)
+      assert.match(failure.status, /免費直連/, `UDP-blocked UI should explain that only free direct connectivity is available: ${JSON.stringify(failure)}`)
+      assert.match(failure.status, /TURN 中繼/, `UDP-blocked UI should explicitly identify that TURN relay is unavailable: ${JSON.stringify(failure)}`)
       console.log('UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, and the player was shown the no-TURN network error')
     }
   } else {

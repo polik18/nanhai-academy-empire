@@ -30,9 +30,10 @@ const server = createServer((req, res) => {
 const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 })
 
 function send(socket, packet) {
-  if (socket?.readyState !== WebSocket.OPEN && socket?.readyState !== 'open') return
-  if (socket.bufferedAmount > 1024 * 1024) { socket.close(1013, 'client is too slow'); return }
+  if (socket?.readyState !== WebSocket.OPEN && socket?.readyState !== 'open') return false
+  if (socket.bufferedAmount > 1024 * 1024) { socket.close(1013, 'client is too slow'); return false }
   socket.send(JSON.stringify(packet))
+  return true
 }
 
 function sendSignal(socket, packet) {
@@ -67,6 +68,12 @@ async function negotiateRtc(signalingSocket, packet) {
   let iceServers = []
   if (configuredIce) {
     try { iceServers = JSON.parse(configuredIce) } catch { throw new Error('AUTHORITY_ICE_SERVERS 必須是有效 JSON') }
+    const validFreeIceServers = Array.isArray(iceServers) && iceServers.every(server => {
+      if (!server || typeof server !== 'object' || Array.isArray(server)) return false
+      const urls = typeof server.urls === 'string' ? [server.urls] : server.urls
+      return Array.isArray(urls) && urls.length > 0 && urls.every(url => typeof url === 'string' && /^stuns?:[^\s]+$/i.test(url))
+    })
+    if (!validFreeIceServers) throw new Error('AUTHORITY_ICE_SERVERS 只允許 STUN URL；依零付費政策停用 TURN 中繼。')
   }
   const peerConnection = new RTCPeerConnection({ iceServers })
   const negotiationTimer = setTimeout(() => {
@@ -193,9 +200,10 @@ function sendSnapshot(room, seat, forceFull = false, audioEvents = []) {
     return
   }
   const delta = previous && diffCheckpoint(previous, checkpoint)
-  if (!forceFull && delta && room.snapshotNumber % 40 !== 0) send(seat.socket, { type: 'snapshot-delta', roundId: room.roundId, delta, audioEvents: visibleAudioEvents })
-  else send(seat.socket, { type: 'snapshot', roundId: room.roundId, state: checkpoint, audioEvents: visibleAudioEvents })
-  room.lastSnapshots.set(seat.team, checkpoint)
+  const sent = !forceFull && delta && room.snapshotNumber % 40 !== 0
+    ? send(seat.socket, { type: 'snapshot-delta', roundId: room.roundId, delta, audioEvents: visibleAudioEvents })
+    : send(seat.socket, { type: 'snapshot', roundId: room.roundId, state: checkpoint, audioEvents: visibleAudioEvents })
+  if (sent) room.lastSnapshots.set(seat.team, checkpoint)
 }
 
 function addAiSeat(room, team) {
@@ -215,7 +223,7 @@ function dropSocket(socket) {
       room.visitorSocket = null
       room.visitorId = null
       const hostSeat = room.seats.get(0)
-      if (hostSeat?.socket) send(hostSeat.socket, { type: 'pre-join-chat-left', visitorId: visitor.visitorId })
+      if (hostSeat?.socket) send(hostSeat.socket, { type: 'pre-join-chat-left', code: visitor.code, visitorId: visitor.visitorId })
     }
     return
   }
@@ -255,8 +263,7 @@ function acceptSeat(socket, room, seat, creator = false) {
   for (const other of room.seats.values()) if (other.socket && other.team !== seat.team) send(other.socket, { type: 'peer-joined', peerId: `p${seat.team}`, team: seat.team })
   if (room.started && room.game) {
     const checkpoint = room.game.checkpointFor(seat.team)
-    room.lastSnapshots.set(seat.team, checkpoint)
-    send(socket, { type: 'start', roundId: room.roundId, state: checkpoint })
+    if (send(socket, { type: 'start', roundId: room.roundId, state: checkpoint })) room.lastSnapshots.set(seat.team, checkpoint)
   }
   broadcastLobby(room)
 }
@@ -323,8 +330,7 @@ function startRoom(socket, room, packet) {
   game.enableReplayRecording()
   for (const seat of room.seats.values()) if (seat.socket) {
     const checkpoint = game.checkpointFor(seat.team)
-    room.lastSnapshots.set(seat.team, checkpoint)
-    send(seat.socket, { type: 'start', roundId: room.roundId, state: checkpoint })
+    if (send(seat.socket, { type: 'start', roundId: room.roundId, state: checkpoint })) room.lastSnapshots.set(seat.team, checkpoint)
   }
   broadcastLobby(room)
 }
@@ -334,10 +340,11 @@ function applyAction(room, team, value) {
   if (!game || !value || typeof value !== 'object' || typeof value.kind !== 'string') return false
   const action = value
   if (action.kind === 'command' && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) {
-    game.command(action.x, action.y, team, action.ids.filter(Number.isInteger), action.mode === 'attack-move' ? 'attack-move' : action.mode === 'patrol' ? 'patrol' : action.mode === 'guard' ? 'guard' : action.mode === 'takeoff' ? 'takeoff' : action.mode === 'nuclear-strike' ? 'nuclear-strike' : 'move')
-    return true
+    const modes = ['move', 'attack-move', 'patrol', 'guard', 'rally', 'behavior-attack', 'behavior-defense', 'demolish', 'takeoff', 'nuclear-strike']
+    const mode = modes.includes(action.mode) ? action.mode : 'move'
+    return game.command(action.x, action.y, team, action.ids.filter(Number.isInteger), mode)
   }
-  if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT) return game.train(action.unit, team)
+  if (action.kind === 'train' && typeof action.unit === 'string' && action.unit in UNIT) return game.train(action.unit, team, Number.isInteger(action.producerId) ? action.producerId : undefined)
   if (action.kind === 'cancel-training' && Number.isInteger(action.producerId) && Number.isInteger(action.queueIndex)) return game.cancelTraining(action.producerId, action.queueIndex, team)
   if (action.kind === 'advance') return game.advance(team)
   if (action.kind === 'research' && typeof action.tech === 'string' && action.tech in TECHNOLOGIES) return game.research(action.tech, team)
@@ -347,6 +354,10 @@ function applyAction(room, team, value) {
   if (action.kind === 'cancel-b2-reload' && Number.isInteger(action.unitId)) return game.cancelB2Reload(action.unitId, team)
   if (action.kind === 'trade' && ['food-metal','wood-energy','metal-food','metal-wood','food-wood'].includes(action.deal)) return game.trade(action.deal, team)
   if (action.kind === 'build' && typeof action.building === 'string' && action.building in BUILDING && Number.isFinite(action.x) && Number.isFinite(action.y) && Array.isArray(action.ids) && action.ids.length <= 200) return game.build(action.building, action.x, action.y, team, action.ids.filter(Number.isInteger))
+  if (action.kind === 'cancel-construction' && Number.isInteger(action.buildingId)) return game.cancelConstruction(action.buildingId, team)
+  if (action.kind === 'shelter' && Number.isInteger(action.buildingId) && Array.isArray(action.ids) && action.ids.length <= 8 && typeof action.enter === 'boolean') {
+    return action.enter ? game.shelterWorkers(action.buildingId, action.ids.filter(Number.isInteger), team) : game.evacuateShelter(action.buildingId, team)
+  }
   if (action.kind === 'surrender') return game.surrender(team)
   return false
 }
@@ -408,7 +419,7 @@ function handleTransportMessage(socket, raw) {
       room.visitorId = visitorId
       visitorSockets.set(socket, { code, visitorId, nickname: cleanNickname })
       send(socket, { type: 'pre-join-chat-opened', visitorId, code })
-      send(hostSeat.socket, { type: 'pre-join-chat-started', visitorId, nickname: cleanNickname })
+      send(hostSeat.socket, { type: 'pre-join-chat-started', code, visitorId, nickname: cleanNickname })
       return
     }
     const session = sockets.get(socket)

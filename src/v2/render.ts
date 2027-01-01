@@ -3,13 +3,14 @@ import { minimapRectForViewport } from './layout.ts'
 import { screenToWorldPoint } from './input.ts'
 import { nuclearBlastDestroyedMemory, nuclearBlastPresentationStart, nuclearShockOffset, shouldOverlayNuclearEffectThroughFog } from './nuclear-presentation.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientation.ts'
-import { ACTIVE_GAME_ART_URL_BY_FILE, AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, BUILDING_DAMAGE_ART, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_BUILDING_ATLAS_ART, ERA_HOUSE_ART, FORTIFICATION_BUILDING_ART_URLS, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, SEA_AIR_ATLAS_CELLS, selectEraWorldArtFiles, UNIT_ATLAS_CELLS } from './art-manifest.ts'
+import { ACTIVE_GAME_ART_URL_BY_FILE, AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, BUILDING_DAMAGE_ART, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_BUILDING_ATLAS_ART, ERA_HOUSE_ART, FORTIFICATION_BUILDING_ART_URLS, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, NUCLEAR_MUTANT_ART, SEA_AIR_ATLAS_CELLS, selectEraWorldArtFiles, UNIT_ATLAS_CELLS } from './art-manifest.ts'
 import { isArtImageFailed, isArtImageLoading, queueArtImage } from './art-loader.ts'
 import { connectedCircleGroups } from './overlap-groups.ts'
+import { cleanMutantMattePixels } from './art-matte.ts'
 
 export { NUCLEAR_BLAST_DURATION_SECONDS } from './sim.ts'
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
-const GIANT_MECH_WALK_FPS=8
+const GIANT_MECH_WALK_FPS=10
 const giantMechGaitCycle=(time:number,id:number)=>((time*GIANT_MECH_WALK_FPS/4+id/4)%1+1)%1
 function giantAttackDisplacement(progress:number,radius:number){
   const smooth=(value:number)=>{const t=clamp(value,0,1);return t*t*(3-2*t)}
@@ -23,7 +24,9 @@ function giantAttackScale(progress:number){
 }
 export function giantMechFacingColumn(heading:number,walking=false){
   const normalized=(heading+Math.PI*2)%(Math.PI*2)
-  return walking?([3,1,0,2][Math.round(normalized/(Math.PI/2))%4]??0):Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
+  // The walk atlas columns are east, south, west, north; the base animation
+  // atlas below uses a different order (south, east, north, west).
+  return walking?Math.round(normalized/(Math.PI/2))%4:Math.round(((Math.PI/2-normalized+Math.PI*2)%(Math.PI*2))/(Math.PI/2))%4
 }
 const angleDelta=(from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 const FACTION_LIVERY:Record<Faction,{base:string;accent:string;light:string}>={jianguo:{base:'#176f9f',accent:'#f1d38b',light:'#65c5ed'},guoyu:{base:'#58316f',accent:'#f6e9c7',light:'#d4a7df'},shiyou:{base:'#267b75',accent:'#f2a878',light:'#f6df9b'}}
@@ -138,6 +141,8 @@ export class Renderer {
   private giantMechWalkCleanImage:HTMLCanvasElement|null=null
   private carrierImage=new Image()
   private b2Image=new Image()
+  private mutantImage=new Image()
+  private mutantCleanImage:HTMLCanvasElement|null=null
   private nuclearBlastAtlas=new Image()
   private christmasAtlas=new Image()
   private ruinsImage=new Image()
@@ -227,9 +232,9 @@ export class Renderer {
   }
   prepareEarlyBackgroundUnitArtImages(priority:'high'|'low'='low'){
     const images:Array<readonly [HTMLImageElement,string]>=[[this.earlySeaAtlas,EARLY_SEA_ATLAS_URL],[this.seaAirAtlas,SEA_AIR_ATLAS_URL]]
-    // These sheets are not needed by the first land-only frame. Callers can
-    // schedule them behind opening art, then promote them when matches need
-    // early ships or aircraft before later-era and world artwork.
+    // Keep these atlases out of the home-page preload, but decode them at high
+    // priority before exposing any new match so ships and aircraft never use
+    // geometric stand-ins in the initial battlefield frames.
     for(const [image] of images)image.fetchPriority=priority
     return new Map<string,HTMLImageElement>(images.map(([image,url])=>[url,image] as const))
   }
@@ -314,58 +319,52 @@ export class Renderer {
     ])
   }
   prepareGiantMechArtForRendering(){
-    const clean=(source:HTMLImageElement,preserveMuzzleFlash=false)=>{
+    const clean=(source:HTMLImageElement)=>{
       if(!source.complete||source.naturalWidth===0)return null
       const canvas=document.createElement('canvas');canvas.width=source.naturalWidth;canvas.height=source.naturalHeight
       const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null
       context.drawImage(source,0,0)
-      const image=context.getImageData(0,0,canvas.width,canvas.height),pixels=image.data
-      const muzzleMask=preserveMuzzleFlash?new Uint8Array(canvas.width*canvas.height):null
-      if(muzzleMask){
-        // Keep only the bright muzzle core and a tight antialiasing edge;
-        // the old 5px disk also preserved several pixels of generated halo.
-        const radius=3
-        for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
-          if(alpha<160||red<232||green<150||blue>105||red-green>100)continue
-          for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++)if(dx*dx+dy*dy<=radius*radius){const mx=x+dx,my=y+dy;if(mx>=0&&mx<canvas.width&&my>=0&&my<canvas.height)muzzleMask[my*canvas.width+mx]=1}
-        }
+      const image=context.getImageData(0,0,canvas.width,canvas.height),pixels=image.data,width=canvas.width,height=canvas.height,count=width*height
+      const matte=new Uint8Array(count),exterior=new Uint8Array(count),edgeDistance=new Uint8Array(count),queue=new Int32Array(count)
+      for(let index=0;index<count;index++){
+        const offset=index*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2]
+        matte[index]=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28?1:0
       }
-      const bodyMask=new Uint8Array(canvas.width*canvas.height)
-      for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-        const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
-        const redArtifact=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
-        // The generated atlas contains opaque yellow pixels in the outer halo,
-        // not only the translucent red pixels handled by the old threshold.
-        const warmFringe=(red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16)||(red>145&&green>115&&blue<130&&green>blue*1.55&&red>=green*.9)
-        if(alpha>=220&&!redArtifact&&!warmFringe)bodyMask[y*canvas.width+x]=1
-      }
-      for(let y=0;y<canvas.height;y++){
-        for(let x=0;x<canvas.width;x++){
-          const offset=(y*canvas.width+x)*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2],alpha=pixels[offset+3]
-          const saturatedRed=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28
-          const warmFringe=alpha>0&&((red>150&&green>78&&blue<185&&red-green>8&&red>blue*1.16)||(red>145&&green>115&&blue<130&&green>blue*1.55&&red>=green*.9))
-          const attackRow=Math.floor(y/(canvas.height/4))===1
-          const warmMuzzleSpill=preserveMuzzleFlash&&attackRow&&red>175&&green>90&&blue<155&&red>green*1.18&&red>blue*1.2
-          const keepFlashCore=preserveMuzzleFlash&&attackRow&&muzzleMask?.[y*canvas.width+x]
-          let armorNeighbors=0
-          if(warmFringe&&!keepFlashCore)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-            if(!dx&&!dy)continue
-            const bx=x+dx,by=y+dy
-            if(bx>=0&&bx<canvas.width&&by>=0&&by<canvas.height&&bodyMask[by*canvas.width+bx])armorNeighbors++
-          }
-          // Generated warm halos can touch one silhouette pixel at the edge.
-          // Two neighboring solid pixels are enough to identify attached armor
-          // detail without punching holes in bronze trim and rivets.
-          const attachedToArmor=armorNeighbors>=2
-          if((saturatedRed||warmFringe&&!attachedToArmor||warmMuzzleSpill&&!attachedToArmor)&&!keepFlashCore)pixels[offset+3]=0
-        }
+      // Find only the transparent background connected to the atlas boundary.
+      let head=0,tail=0
+      const enqueueExterior=(index:number)=>{if(exterior[index]||pixels[index*4+3]>12)return;exterior[index]=1;queue[tail++]=index}
+      for(let x=0;x<width;x++){enqueueExterior(x);enqueueExterior((height-1)*width+x)}
+      for(let y=1;y<height-1;y++){enqueueExterior(y*width);enqueueExterior(y*width+width-1)}
+      while(head<tail){const index=queue[head++],x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;enqueueExterior(ny*width+nx)}}
+      // Key-color spill is removed only through a short matte-only band from
+      // that exterior. Never cross normal opaque art to reach red details.
+      head=0;tail=0
+      for(let index=0;index<count;index++)if(exterior[index]){const x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;const neighbor=ny*width+nx;if(matte[neighbor]&&!edgeDistance[neighbor]){edgeDistance[neighbor]=2;queue[tail++]=neighbor}}}
+      while(head<tail){const index=queue[head++],distance=edgeDistance[index];if(distance>=5)continue;const x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;const neighbor=ny*width+nx;if(!matte[neighbor]||edgeDistance[neighbor])continue;edgeDistance[neighbor]=distance+1;queue[tail++]=neighbor}}
+      for(let index=0;index<count;index++)if(matte[index]&&edgeDistance[index]>=2&&edgeDistance[index]<=5)pixels[index*4+3]=0
+      // Clear RGB under fully transparent texels as well. Resampling a cleaned
+      // atlas with stale matte colors in those texels can reintroduce a fringe.
+      for(let index=0;index<count;index++){
+        const offset=index*4
+        if(pixels[offset+3]!==0)continue
+        pixels[offset]=0;pixels[offset+1]=0;pixels[offset+2]=0
       }
       context.putImageData(image,0,0);return canvas
     }
-    this.giantMechCleanImage??=clean(this.giantMechImage,false)
-    this.giantMechWalkCleanImage??=clean(this.giantMechWalkImage,false)
+    this.giantMechCleanImage??=clean(this.giantMechImage)
+    this.giantMechWalkCleanImage??=clean(this.giantMechWalkImage)
     return Boolean(this.giantMechCleanImage)
+  }
+  private prepareMutantArtForRendering(){
+    const source=this.mutantImage
+    if(this.mutantCleanImage||!source.complete||source.naturalWidth===0)return Boolean(this.mutantCleanImage)
+    const canvas=document.createElement('canvas');canvas.width=source.naturalWidth;canvas.height=source.naturalHeight
+    const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return false
+    context.drawImage(source,0,0)
+    const image=context.getImageData(0,0,canvas.width,canvas.height)
+    image.data.set(cleanMutantMattePixels(image.data,canvas.width,canvas.height))
+    context.putImageData(image,0,0);this.mutantCleanImage=canvas
+    return true
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.dpr=Math.min(2,devicePixelRatio||1);this.canvas.width=Math.floor(this.width*this.dpr);this.canvas.height=Math.floor(this.height*this.dpr);this.canvas.style.width=`${this.width}px`;this.canvas.style.height=`${this.height}px`;this.clampCamera()}
   center(x:number,y:number){this.camera.x=x-this.width/(2*this.camera.zoom);this.camera.y=y-this.height/(2*this.camera.zoom);this.clampCamera()}
@@ -611,11 +610,15 @@ export class Renderer {
     const isAncientMatchedDamage=b.type==='hq'||b.type==='house'||b.type==='barracks'||b.type==='stable'||b.type==='forge'||b.type==='range'||b.type==='tower'
     const isNuclearMatchedDamage=b.type==='nuclear-plant'||b.type==='mech-yard'
     const usesMatchedDamageArt=(isAncientMatchedDamage&&era===0||isNuclearMatchedDamage&&era===4)&&health<.58&&!!this.buildingDamageImages[b.type]?.complete&&!!this.buildingDamageImages[b.type]?.naturalWidth
+    // Medium raster variants carry baked cracks, but severe damage still needs
+    // an additional stage so a nearly destroyed building does not look frozen
+    // at the same state as one that has just crossed the medium-damage gate.
+    const severeDamageOverlays=usesMatchedDamageArt&&health<.28
     const c=this.ctx,r=BUILDING[b.type].radius,side=b.id%2?1:-1,phase=(time*2.15+b.id*.731)%1
     c.save();c.translate(b.x,b.y)
     // A faint first-stage fracture appears before medium damage. Hairlines
     // deepen smoothly with wear and stay as decals over the raster artwork.
-    if(!usesMatchedDamageArt&&wear>.025){
+    if((!usesMatchedDamageArt||severeDamageOverlays)&&wear>.025){
       const crackAlpha=.34+clamp((wear-.015)/.52,0,1)*.66
       c.lineCap='round';c.lineJoin='round';c.lineWidth=Math.max(1.55,r*.034)
       c.strokeStyle=`rgba(190,172,137,${crackAlpha*.78})`;c.lineWidth=Math.max(2,r*.042)
@@ -630,7 +633,7 @@ export class Renderer {
         c.beginPath();c.moveTo(x+bend*r*.06,y+r*.25);c.lineTo(x-bend*r*.08,y+r*.3);c.stroke()
       }
     }
-    if(!usesMatchedDamageArt&&health<.68){
+    if((!usesMatchedDamageArt||severeDamageOverlays)&&health<.68){
       const soot=clamp((.68-health)/.5,0,1)*.42
       for(let patch=0;patch<2;patch++){
         const x=side*r*(.43+patch*.14),y=r*(-.31+patch*.08),rx=r*(.18+patch*.025),ry=r*(.12+patch*.02)
@@ -639,7 +642,7 @@ export class Renderer {
         c.fillStyle=stain;c.beginPath();c.ellipse(x,y,rx,ry,side*.18,0,Math.PI*2);c.fill()
       }
     }
-    if(!usesMatchedDamageArt&&health<.58){
+    if((!usesMatchedDamageArt||severeDamageOverlays)&&health<.58){
       // Recessed breaks and a few grounded fragments make medium/heavy damage
       // read as missing structure rather than a color filter over the sprite.
       const severity=clamp((.58-health)/.38,0,1),pieces=health<.28?4:health<.38?3:2
@@ -655,20 +658,23 @@ export class Renderer {
       }
     }
     if(health<.42&&COMBUSTIBLE_BUILDING_TYPES.has(b.type)){
-      const intensity=clamp((.42-health)/.32,0,1),flicker=.88+.12*Math.sin(time*11+b.id*1.91)
+      const intensity=clamp((.42-health)/.32,0,1)
       c.globalAlpha=1
       const fireSide=b.type==='house'?-side:side
       const roofFire=b.type==='house'||b.type==='barracks'||b.type==='stable'
       const fireBase=b.type==='house'?1.56:b.type==='barracks'?1.14:b.type==='stable'?1.12:.38
       const smokeSide=roofFire?fireSide:side
-      c.globalCompositeOperation='screen'
+      // Keep fire confined to the damaged structure. Additive screen blending
+      // lifts the whole terrain beneath large or overlapping fire layers and
+      // can make ordinary building attacks look like a full-screen flash.
+      c.globalCompositeOperation='source-over'
       for(let flame=0;flame<2;flame++){
-        const x=fireSide*r*(.42+flame*.2),y=-r*(roofFire?fireBase-flame*.08:.38-flame*.04),height=Math.max(r*(roofFire?.38+intensity*.42:.27+intensity*.38)*(flame===0?1:.74),22/Math.max(this.camera.zoom,.5)),width=Math.max(r*(roofFire?.17+intensity*.05:.12+intensity*.05),10/Math.max(this.camera.zoom,.5))
+        const pulse=1+.035*Math.sin(time*4+b.id*1.91+flame*1.7),x=fireSide*r*(.42+flame*.2),y=-r*(roofFire?fireBase-flame*.08:.38-flame*.04),height=Math.max(r*(roofFire?.38+intensity*.42:.27+intensity*.38)*(flame===0?1:.74)*pulse,22/Math.max(this.camera.zoom,.5)),width=Math.max(r*(roofFire?.17+intensity*.05:.12+intensity*.05),10/Math.max(this.camera.zoom,.5))
         const fire=c.createLinearGradient(x,y+height*.48,x,y-height)
-        fire.addColorStop(0,`rgba(255,76,18,${.95*intensity*flicker})`);fire.addColorStop(.48,`rgba(255,166,38,${.98*intensity*flicker})`);fire.addColorStop(1,`rgba(255,238,166,${.4*intensity})`)
+        fire.addColorStop(0,`rgba(255,76,18,${.95*intensity})`);fire.addColorStop(.48,`rgba(255,166,38,${.98*intensity})`);fire.addColorStop(1,`rgba(255,238,166,${.4*intensity})`)
         const drawFlame=()=>{c.beginPath();c.moveTo(x-width,y+height*.42);c.quadraticCurveTo(x-width*.78,y-height*.08,x,y-height);c.quadraticCurveTo(x+width*.88,y-height*.15,x+width,y+height*.42);c.quadraticCurveTo(x,y+height*.58,x-width,y+height*.42);c.closePath()}
         c.fillStyle=fire;drawFlame();c.fill()
-        c.fillStyle=`rgba(255,224,112,${.92*intensity*flicker})`;c.beginPath();c.moveTo(x-width*.34,y+height*.34);c.quadraticCurveTo(x-width*.27,y-height*.05,x,y-height*.48);c.quadraticCurveTo(x+width*.3,y-height*.08,x+width*.34,y+height*.34);c.quadraticCurveTo(x,y+height*.45,x-width*.34,y+height*.34);c.closePath();c.fill()
+        c.fillStyle=`rgba(255,224,112,${.92*intensity})`;c.beginPath();c.moveTo(x-width*.34,y+height*.34);c.quadraticCurveTo(x-width*.27,y-height*.05,x,y-height*.48);c.quadraticCurveTo(x+width*.3,y-height*.08,x+width*.34,y+height*.34);c.quadraticCurveTo(x,y+height*.45,x-width*.34,y+height*.34);c.closePath();c.fill()
       }
       c.globalCompositeOperation='source-over'
       for(let puff=0;puff<(roofFire?3:2);puff++){
@@ -923,6 +929,16 @@ export class Renderer {
     return canvas
   }
   private unitSprite(u:UnitState,r:number,x:number,y:number,bob:number,attackLift:number,goal:{x:number;y:number}|null,domain:string,col:string,faction:Faction,era:number,heading:number,wading=false,pose:'idle'|'move'|'attack'|'hit'|'death'='idle',poseFrame=0):boolean{
+    if(u.mutated){
+      const image=this.mutantImage
+      this.startLazyArt(image,ACTIVE_GAME_ART_URL_BY_FILE[NUCLEAR_MUTANT_ART],'high')
+      if(image.complete&&image.naturalWidth>0){
+        this.prepareMutantArtForRendering()
+        const sprite=this.mutantCleanImage??image,c=this.ctx,frame=Math.max(0,Math.min(3,poseFrame)),row=pose==='attack'?1:0,sourceLeft=Math.round(frame*sprite.width/4),sourceRight=Math.round((frame+1)*sprite.width/4),sourceTop=Math.round(row*sprite.height/2),sourceBottom=Math.round((row+1)*sprite.height/2),size=r*3.5
+        c.save();c.globalAlpha=.3;c.fillStyle='#07140f';c.beginPath();c.ellipse(x,y+r*.56,r*1.22,r*.48,0,0,Math.PI*2);c.fill();c.restore()
+        c.save();c.translate(x,y+bob-attackLift);c.rotate(heading);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(sprite,sourceLeft,sourceTop,sourceRight-sourceLeft,sourceBottom-sourceTop,-size/2,-size/2,size,size);c.restore();return true
+      }
+    }
     if(u.type==='priest'){
       const image=this.priestImage,url=ACTIVE_GAME_ART_URL_BY_FILE[COMMON_DEDICATED_UNIT_ART.priest]
       this.startLazyArt(image,url,'high')
@@ -979,10 +995,10 @@ export class Renderer {
       if(pose==='move')this.startLazyArt(walkImage,ACTIVE_GAME_ART_URL_BY_FILE[GIANT_MECH_WALK_ART],'high')
       const walking=pose==='move'&&walkImage.complete&&walkImage.naturalWidth>0
       if(!this.giantMechCleanImage||walking&&!this.giantMechWalkCleanImage)this.prepareGiantMechArtForRendering()
-      // The walk atlas already has a transparent background. Color-key cleanup
-      // also matches bronze armor, opening pinholes in the moving silhouette.
-      // Run the same conservative fringe cleanup on both atlases, and cache
-      // each cleaned bitmap once its source image has finished loading.
+      // The walk atlas already has a transparent background. Warm-color edge
+      // cleanup also matches bronze armor, opening pinholes in its silhouette;
+      // keep that cleanup on the base atlas only and retain strong-red removal
+      // for the walk atlas. Cache each cleaned bitmap after its source loads.
       const image=walking?(this.giantMechWalkCleanImage??walkImage):(this.giantMechCleanImage??baseSource),imageWidth=image instanceof HTMLCanvasElement?image.width:image.naturalWidth,imageHeight=image instanceof HTMLCanvasElement?image.height:image.naturalHeight
       const c=this.ctx,attackProgress=pose==='attack'?clamp(1-u.attackTimer/Math.max(.01,UNIT[u.type].cooldown),0,1):0,attackScale=pose==='attack'?giantAttackScale(attackProgress):1,cellWidth=imageWidth/4,cellHeight=imageHeight/4,height=r*4*attackScale,width=height*cellWidth/cellHeight
       const column=giantMechFacingColumn(heading,walking)
@@ -1048,36 +1064,37 @@ export class Renderer {
     c.restore()
     c.restore();return true
   }
-  private trackGiantMechDeaths(game:RTSGame,time:number){
+  private visibleUnitDeathIds(game:RTSGame,team:Team){return new Set(game.effects.filter(effect=>effect.deathUnitId!==undefined&&game.isVisible(team,effect)).map(effect=>effect.deathUnitId!))}
+  private trackGiantMechDeaths(game:RTSGame,time:number,team:Team,visibleDeaths:Set<number>){
     const alive=new Set<number>()
     for(const unit of game.units)if(unit.type==='giant-mech'){alive.add(unit.id);this.lastGiantMechs.set(unit.id,structuredClone(unit))}
-    for(const [id,unit] of this.lastGiantMechs){if(alive.has(id))continue;this.giantMechDeaths.set(id,{unit,started:time});this.lastGiantMechs.delete(id)}
+    for(const [id,unit] of this.lastGiantMechs){if(alive.has(id))continue;if((!unit.mutated&&game.isAlly(unit.team,team))||visibleDeaths.has(id))this.giantMechDeaths.set(id,{unit,started:time});this.lastGiantMechs.delete(id)}
     for(const [id,death] of this.giantMechDeaths)if(time-death.started>.9)this.giantMechDeaths.delete(id)
   }
   private drawGiantMechDeaths(game:RTSGame,time:number,team:Team){
     for(const {unit,started} of this.giantMechDeaths.values()){
-      if(!game.isAlly(unit.team,team)&&!game.isVisible(team,unit))continue
+      if((unit.mutated||!game.isAlly(unit.team,team))&&!game.isVisible(team,unit))continue
       const frame=time-started<.42?0:1,col=FACTIONS[game.factions[unit.team]].color,heading=unit.heading??0,r=48
       this.unitSprite(unit,r,unit.x,unit.y,0,0,null,'land',col,game.factions[unit.team],game.era[unit.team],heading,false,'death',frame)
     }
   }
-  private trackB2Deaths(game:RTSGame,time:number){
+  private trackB2Deaths(game:RTSGame,time:number,team:Team,visibleDeaths:Set<number>){
     const alive=new Set<number>()
     for(const unit of game.units)if(unit.type==='b2'){alive.add(unit.id);this.lastB2Units.set(unit.id,structuredClone(unit))}
-    for(const [id,unit] of this.lastB2Units){if(alive.has(id))continue;this.b2Deaths.set(id,{unit,started:time});this.lastB2Units.delete(id)}
+    for(const [id,unit] of this.lastB2Units){if(alive.has(id))continue;if((!unit.mutated&&game.isAlly(unit.team,team))||visibleDeaths.has(id))this.b2Deaths.set(id,{unit,started:time});this.lastB2Units.delete(id)}
     for(const [id,death] of this.b2Deaths)if(time-death.started>1.25)this.b2Deaths.delete(id)
   }
   private drawB2Deaths(game:RTSGame,time:number,team:Team){
     for(const {unit,started} of this.b2Deaths.values()){
-      if(!game.isAlly(unit.team,team)&&!game.isVisible(team,unit))continue
+      if((unit.mutated||!game.isAlly(unit.team,team))&&!game.isVisible(team,unit))continue
       const elapsed=time-started,frame=Math.min(3,Math.floor(elapsed*4)),c=this.ctx
       c.save();c.globalAlpha=clamp(1-elapsed/1.25,0,1);this.unitSprite(unit,32,unit.x,unit.y,0,0,null,'air',FACTIONS[game.factions[unit.team]].color,game.factions[unit.team],game.era[unit.team],unit.heading??0,false,'death',frame);c.restore()
     }
   }
-  private trackCorpses(game:RTSGame,time:number){
+  private trackCorpses(game:RTSGame,time:number,team:Team,visibleDeaths:Set<number>){
     const alive=new Set<number>()
     for(const unit of game.units){alive.add(unit.id);this.lastUnits.set(unit.id,structuredClone(unit))}
-    for(const [id,unit] of this.lastUnits){if(alive.has(id))continue;if(unit.embarkedOn===null&&unit.shelteredIn===undefined&&!(unit.type==='carrier-plane'&&unit.carrierState==='returning')){const deathDuration=unit.type==='giant-mech'?.9:unit.type==='b2'?1.25:0;this.corpses.set(id,{unit,started:time+deathDuration})}this.lastUnits.delete(id)}
+    for(const [id,unit] of this.lastUnits){if(alive.has(id))continue;const confirmedDeath=visibleDeaths.has(id),normalCarrierRecovery=unit.type==='carrier-plane'&&unit.carrierState==='returning'&&!confirmedDeath;if((!unit.mutated&&game.isAlly(unit.team,team)||confirmedDeath)&&unit.embarkedOn===null&&unit.shelteredIn===undefined&&!normalCarrierRecovery){const deathDuration=unit.type==='giant-mech'?.9:unit.type==='b2'?1.25:0;this.corpses.set(id,{unit,started:time+deathDuration})}this.lastUnits.delete(id)}
     for(const [id,corpse] of this.corpses)if(time-corpse.started>14)this.corpses.delete(id)
   }
   private trackBuildingDeaths(game:RTSGame,time:number,team:Team){
@@ -1149,7 +1166,7 @@ export class Renderer {
     const c=this.ctx
     for(const {unit,started} of this.corpses.values()){
       if(time<started)continue
-      if(!game.isAlly(unit.team,team)&&!game.isVisible(team,unit))continue
+      if((unit.mutated||!game.isAlly(unit.team,team))&&!game.isVisible(team,unit))continue
       const age=time-started,fade=clamp(1-age/14,0,1),radius=unit.type==='carrier'?25:unit.type==='armoredship'?22:unit.type==='destroyer'||unit.type==='warship'?18:unit.type==='cavalry'||unit.type==='bomber'?14:unit.type==='cannon'||unit.type==='aa-vehicle'?13:unit.type==='aircraft'||unit.type==='interceptor'?12:9
       if(unit.type==='giant-mech'||unit.type==='b2'){
         c.save();c.globalAlpha=.78*fade
@@ -1182,9 +1199,9 @@ export class Renderer {
   }
   private unit(u:UnitState,game:RTSGame,time:number,team:Team){
     if(u.embarkedOn!==null||u.shelteredIn!==undefined)return
-    const c=this.ctx,stat=UNIT[u.type],col=FACTIONS[game.factions[u.team]].color
+    const c=this.ctx,stat=UNIT[u.type],col=u.mutated?'#9bbd83':FACTIONS[game.factions[u.team]].color
     const {x,y}=this.unitPositions.get(u.id)??u
-    const r=u.type==='giant-mech'?48:u.type==='priest'?16:u.type==='b2'?32:u.type==='carrier'?54:u.type==='carrier-plane'?12:u.type==='armoredship'?36:u.type==='destroyer'?31:u.type==='warship'?28:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?23:stat.domain==='air'?18:u.type==='cavalry'?17:13
+    const r=u.mutated?21:u.type==='giant-mech'?48:u.type==='priest'?16:u.type==='b2'?32:u.type==='carrier'?54:u.type==='carrier-plane'?12:u.type==='armoredship'?36:u.type==='destroyer'?31:u.type==='warship'?28:u.type==='transport'?21:u.type==='gunboat'?17:u.type==='fastboat'?15:u.type==='cannon'?23:stat.domain==='air'?18:u.type==='cavalry'?17:13
     const previous=this.unitHealth.get(u.id)
     if(previous!==undefined&&u.hp<previous)this.unitHitTime.set(u.id,time)
     this.unitHealth.set(u.id,u.hp)
@@ -1197,7 +1214,7 @@ export class Renderer {
     const bob=servicing||u.airParked?0:stat.domain==='air'?Math.sin(time*5+u.id)*4:stride
     const attackLift=!u.airParked&&u.attackTimer>0?Math.sin(time*18+u.id)*1.5:0
     const heading=this.unitVisualHeading.get(u.id)??u.heading??(goal?Math.atan2(goal.y-y,goal.x-x):0),travelHeading=this.unitVisualTravelHeading.get(u.id)??heading
-    const poseFrame=Math.floor(time*(moving?(u.type==='giant-mech'?GIANT_MECH_WALK_FPS:6):1.3)+u.id)%(u.type==='giant-mech'&&moving?4:2)
+    const poseFrame=u.mutated?Math.floor(time*(u.attackTimer>0?9:7)+u.id)%4:Math.floor(time*(moving?(u.type==='giant-mech'?GIANT_MECH_WALK_FPS:6):1.3)+u.id)%(u.type==='giant-mech'&&moving?4:2)
     const pose=servicing||u.airParked?'idle':hitFlash>0?'hit':u.attackTimer>0?'attack':moving?'move':'idle'
     if(stat.domain==='sea'&&moving)this.shipWake(x,y,travelHeading,r,time,u.id)
     if(u.type==='giant-mech'&&moving&&isLandAt(game.mapId,x,y))this.giantMechFootfalls(x,y,heading,time,u.id)
@@ -1272,8 +1289,8 @@ export class Renderer {
       c.restore()
     }
     if(hitFlash>.01){const glowRadius=r*(1.12-hitFlash*.22),glow=c.createRadialGradient(x,y+bob-r*.12,1,x,y+bob-r*.12,glowRadius);glow.addColorStop(0,`rgba(255,248,218,${hitFlash*.36})`);glow.addColorStop(.48,`rgba(255,208,126,${hitFlash*.2})`);glow.addColorStop(1,'rgba(255,176,93,0)');c.save();c.globalCompositeOperation='screen';c.fillStyle=glow;c.beginPath();c.ellipse(x,y+bob-r*.08,glowRadius,glowRadius*.82,0,0,Math.PI*2);c.fill();c.restore()}
-    if(u.hp<u.maxHp||u.team!==0)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,game.isAlly(u.team,team)?team:(team===0?1:0),team)
-    this.teamBadge(x+r*1.28,y-r-15,u.team,clamp(r*.34,9,14),true,col)
+    if(u.hp<u.maxHp||u.team!==0||u.mutated)this.hpBar(x,y-r-15,r*2.2,u.hp,u.maxHp,u.mutated?(team===0?1:0):game.isAlly(u.team,team)?team:(team===0?1:0),team)
+    this.teamBadge(x+r*1.28,y-r-15,u.team,clamp(r*.34,9,14),true,u.mutated?'#a8cf77':col)
     if(game.selected.has(u.id)){c.strokeStyle='#ffe6a4';c.lineWidth=2;c.beginPath();if(u.type==='giant-mech')c.ellipse(x,y-r*1.8,r*1.62,r*2.02,0,0,Math.PI*2);else c.ellipse(x,y,r+8,r+5,0,0,Math.PI*2);c.stroke()}
   }
   private damageFx(u:UnitState,x:number,y:number,r:number,time:number){
@@ -1494,7 +1511,7 @@ export class Renderer {
   }
   private fog(game:RTSGame,team:Team,draw=true){if(this.fogGame===game&&this.fogTick===game.tick&&this.fogTeam===team){if(draw){this.ctx.drawImage(this.fogCanvas,0,0,WORLD.width,WORLD.height);this.ctx.drawImage(this.fogMemoryCanvas,0,0,WORLD.width,WORLD.height)}return}if(this.fogGame!==game||this.fogTeam!==team){this.fogSeenCtx.clearRect(0,0,WORLD.width,WORLD.height);this.rememberedResources.delete(team);this.rememberedBuildings.delete(team)}const visible=this.fogVisibleCtx,strictVisible=this.fogStrictVisibleCtx;visible.setTransform(.5,0,0,.5,0,0);visible.globalAlpha=1;visible.globalCompositeOperation='source-over';visible.clearRect(0,0,WORLD.width,WORLD.height);strictVisible.setTransform(.5,0,0,.5,0,0);strictVisible.globalAlpha=1;strictVisible.globalCompositeOperation='source-over';strictVisible.clearRect(0,0,WORLD.width,WORLD.height);strictVisible.fillStyle='#fff'
     const reveal=(x:number,y:number,r:number,strictRadius=r)=>{const g=visible.createRadialGradient(x,y,r*.55,x,y,r);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.72,'rgba(255,255,255,.96)');g.addColorStop(1,'rgba(255,255,255,0)');visible.fillStyle=g;visible.beginPath();visible.arc(x,y,r,0,Math.PI*2);visible.fill();strictVisible.beginPath();strictVisible.arc(x,y,strictRadius,0,Math.PI*2);strictVisible.fill()}
-    for(const u of game.units)if(game.isAlly(u.team,team)&&u.embarkedOn===null){const radius=unitVisionRadius(u.type,game.factions[team],game.hasTech(team,'tidewing'));reveal(u.x,u.y,radius,radius)}
+    for(const u of game.units)if(!u.mutated&&game.isAlly(u.team,team)&&u.embarkedOn===null){const radius=unitVisionRadius(u.type,game.factions[team],game.hasTech(team,'tidewing'));reveal(u.x,u.y,radius,radius)}
     for(const b of game.buildings)if(game.isAlly(b.team,team)&&b.progress>=1&&b.hp>0)reveal(b.x,b.y,buildingVisionRadius(b.type))
     this.fogSeenCtx.globalCompositeOperation='source-over';this.fogSeenCtx.drawImage(this.fogVisibleCanvas,0,0,WORLD.width,WORLD.height)
     const c=this.fogCtx;c.setTransform(.5,0,0,.5,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.clearRect(0,0,WORLD.width,WORLD.height);c.fillStyle='rgba(3,9,15,.78)';c.fillRect(0,0,WORLD.width,WORLD.height);c.globalCompositeOperation='destination-out';c.drawImage(this.fogVisibleCanvas,0,0,WORLD.width,WORLD.height);c.globalCompositeOperation='source-over'
@@ -1693,6 +1710,6 @@ export class Renderer {
     ctx.globalCompositeOperation='destination-in';ctx.drawImage(this.fogStrictVisibleCanvas,0,0,WORLD.width,WORLD.height);ctx.globalCompositeOperation='source-over'
     this.ctx.save();this.ctx.setTransform(1,0,0,1,0,0);this.ctx.globalAlpha=1;this.ctx.globalCompositeOperation='source-over';this.ctx.drawImage(this.falloutCanvas,0,0);this.ctx.restore()
   }
-  render(game:RTSGame|null,time:number,team:Team=0){this.nuclearObserverBounds=null;const c=this.ctx;c.globalAlpha=1;c.globalCompositeOperation="source-over";c.filter="none";c.shadowBlur=0;c.shadowColor="transparent";c.setLineDash([]);if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.unitVisualTravelHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.lastUnits.clear();this.corpses.clear();this.lastBuildings.clear();this.buildingDeaths.clear();this.buildingHealth.clear();this.buildingHitAt.clear();this.nuclearBlastStarts.clear();this.nuclearBlastRemaining.clear();this.nuclearBlastAtlasMode.clear();this.nuclearShockPulses.clear();this.motionGame=game;this.terrainEraTransition=null;this.terrainTargetEra=null}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);this.trackGiantMechDeaths(game,time);this.trackB2Deaths(game,time);this.trackCorpses(game,time);this.trackBuildingDeaths(game,time,team);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);const nuclearShake=this.nuclearShockCamera(game,time);this.nuclearShakeOffset=nuclearShake;c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom+nuclearShake.x*this.dpr,-this.camera.y*this.dpr*this.camera.zoom+nuclearShake.y*this.dpr);this.terrain(time,game?.mapId??'strait',game?.era??[]);this.christmasDressing(time,game?.mapId??'strait');if(game){this.territories(game,team);this.fog(game,team,false);this.drawFogMaskedFalloutFields(game,true,nuclearShake);this.drawFogMaskedFalloutFields(game,false,nuclearShake);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}this.purgeNuclearBuildingMemory(game,buildingMemory);for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.buildingLayers(b,game,team,time,game.era[b.team],true)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.buildingLayers(remembered.building,game,team,time,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.buildingLayers(remembered.building,game,team,time,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.drawCorpses(game,time,team);this.drawBuildingDeaths(time);this.fx(game,time);this.fog(game,team);this.fx(game,time,true,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team);this.nuclearShockNotice(game,time);this.nuclearObserverWindow(game,time,team)}else{this.miniEmpty()}}
+  render(game:RTSGame|null,time:number,team:Team=0){this.nuclearObserverBounds=null;const c=this.ctx;c.globalAlpha=1;c.globalCompositeOperation="source-over";c.filter="none";c.shadowBlur=0;c.shadowColor="transparent";c.setLineDash([]);if(game){if(this.motionGame!==game){this.unitMotion.clear();this.unitVisualHeading.clear();this.unitVisualTravelHeading.clear();this.lastGiantMechs.clear();this.giantMechDeaths.clear();this.lastB2Units.clear();this.b2Deaths.clear();this.lastUnits.clear();this.corpses.clear();this.lastBuildings.clear();this.buildingDeaths.clear();this.buildingHealth.clear();this.buildingHitAt.clear();this.nuclearBlastStarts.clear();this.nuclearBlastRemaining.clear();this.nuclearBlastAtlasMode.clear();this.nuclearShockPulses.clear();this.motionGame=game;this.terrainEraTransition=null;this.terrainTargetEra=null}this.unitsById.clear();this.buildingsById.clear();this.nodesById.clear();for(const u of game.units)this.unitsById.set(u.id,u);for(const b of game.buildings)this.buildingsById.set(b.id,b);for(const n of game.nodes)this.nodesById.set(n.id,n);this.interpolateUnits(game,time);const visibleDeaths=this.visibleUnitDeathIds(game,team);this.trackGiantMechDeaths(game,time,team,visibleDeaths);this.trackB2Deaths(game,time,team,visibleDeaths);this.trackCorpses(game,time,team,visibleDeaths);this.trackBuildingDeaths(game,time,team);if(time-this.healthSweepTime>5){const alive=new Set(game.units.map(u=>u.id));for(const id of this.unitHealth.keys())if(!alive.has(id)){this.unitHealth.delete(id);this.unitHitTime.delete(id);this.unitMotion.delete(id)}this.healthSweepTime=time}}c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle='#0b1d26';c.fillRect(0,0,this.width,this.height);const nuclearShake=this.nuclearShockCamera(game,time);this.nuclearShakeOffset=nuclearShake;c.setTransform(this.dpr*this.camera.zoom,0,0,this.dpr*this.camera.zoom,-this.camera.x*this.dpr*this.camera.zoom+nuclearShake.x*this.dpr,-this.camera.y*this.dpr*this.camera.zoom+nuclearShake.y*this.dpr);this.terrain(time,game?.mapId??'strait',game?.era??[]);this.christmasDressing(time,game?.mapId??'strait');if(game){this.territories(game,team);this.fog(game,team,false);this.drawFogMaskedFalloutFields(game,true,nuclearShake);this.drawFogMaskedFalloutFields(game,false,nuclearShake);this.resources(game,team);let buildingMemory=this.rememberedBuildings.get(team);if(!buildingMemory){buildingMemory=new Map();this.rememberedBuildings.set(team,buildingMemory)}this.purgeNuclearBuildingMemory(game,buildingMemory);for(const b of game.buildings){if(game.isVisible(team,b)){buildingMemory.set(b.id,{building:structuredClone(b),era:game.era[b.team]});this.buildingLayers(b,game,team,time,game.era[b.team],true)}else{const remembered=buildingMemory.get(b.id);if(remembered)this.buildingLayers(remembered.building,game,team,time,remembered.era)}}for(const [id,remembered] of buildingMemory){if(game.buildings.some(b=>b.id===id))continue;if(game.isVisible(team,remembered.building))buildingMemory.delete(id);else this.buildingLayers(remembered.building,game,team,time,remembered.era)}for(const u of game.units){this.unit(u,game,time,team);this.meleeCue(u,game)}this.drawGiantMechDeaths(game,time,team);this.drawB2Deaths(game,time,team);this.drawCorpses(game,time,team);this.drawBuildingDeaths(time);this.fx(game,time);this.fog(game,team);this.fx(game,time,true,team);this.commandCues(time);this.hoverLabel(game,team);this.ghost(game,team);this.selection();this.mini(game,team);this.nuclearShockNotice(game,time);this.nuclearObserverWindow(game,time,team)}else{this.miniEmpty()}}
   private miniEmpty(){const c=this.ctx;c.setTransform(this.dpr,0,0,this.dpr,0,0);T(c,'南海爭霸',this.width/2,this.height/2,55,'#f0ddb6')}
 }

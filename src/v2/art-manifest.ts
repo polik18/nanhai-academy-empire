@@ -19,6 +19,7 @@ export const ACTIVE_GAME_ART_ASSETS = [
   'nanhai-units-atlas-jianguo-v1.webp',
   'nanhai-units-atlas-guoyu-v1.webp',
   'nanhai-units-atlas-shiyou-v1.webp',
+  'nanhai-mutant-animations-v2.png',
   'nanhai-units-atlas-jianguo-modern-v1.webp',
   'nanhai-units-atlas-guoyu-modern-v1.webp',
   'nanhai-units-atlas-shiyou-modern-v1.webp',
@@ -80,6 +81,7 @@ export const ACTIVE_GAME_ART_URL_BY_FILE: Record<ActiveGameArtAsset, string> & R
   'nanhai-units-atlas-jianguo-v1.webp': new URL('../assets/nanhai-units-atlas-jianguo-v1.webp', import.meta.url).href,
   'nanhai-units-atlas-guoyu-v1.webp': new URL('../assets/nanhai-units-atlas-guoyu-v1.webp', import.meta.url).href,
   'nanhai-units-atlas-shiyou-v1.webp': new URL('../assets/nanhai-units-atlas-shiyou-v1.webp', import.meta.url).href,
+  'nanhai-mutant-animations-v2.png': new URL('../assets/nanhai-mutant-animations-v2.png', import.meta.url).href,
   'nanhai-units-atlas-jianguo-modern-v1.webp': new URL('../assets/nanhai-units-atlas-jianguo-modern-v1.webp', import.meta.url).href,
   'nanhai-units-atlas-guoyu-modern-v1.webp': new URL('../assets/nanhai-units-atlas-guoyu-modern-v1.webp', import.meta.url).href,
   'nanhai-units-atlas-shiyou-modern-v1.webp': new URL('../assets/nanhai-units-atlas-shiyou-modern-v1.webp', import.meta.url).href,
@@ -194,6 +196,7 @@ export const COMMON_DEDICATED_UNIT_ART = {
   carrier: 'nanhai-aircraft-carrier-v1.webp',
 } satisfies Record<Extract<UnitType, 'priest' | 'giant-mech' | 'b2' | 'carrier'>, string>
 export const GIANT_MECH_WALK_ART = 'nanhai-giant-mech-walk-v3.webp'
+export const NUCLEAR_MUTANT_ART = 'nanhai-mutant-animations-v2.png'
 export const AIRCRAFT_CARRIER_ART = COMMON_DEDICATED_UNIT_ART.carrier
 export const CHRISTMAS_WORLD_ART_URL = new URL('../assets/nanhai-christmas-world-atlas-v1.webp', import.meta.url).href
 

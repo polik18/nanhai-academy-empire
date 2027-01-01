@@ -8,6 +8,10 @@
     {
       "file": "nanhai-home-hero-portrait-v1.webp",
       "reason": "Responsive website landing-page illustration; intentionally excluded from the in-game V2 art loader."
+    },
+    {
+      "file": "nanhai-mutant-animations-v1.webp",
+      "reason": "Retired mutant atlas retained only as a rollback source until v2 passes unified visual acceptance; excluded from the runtime art manifest."
     }
   ]
 }

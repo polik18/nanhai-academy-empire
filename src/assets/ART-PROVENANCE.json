@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "ACTIVE_GAME_ART_ASSETS",
-  "updated": "2026-12-29",
+  "updated": "2027-01-01",
   "assets": [
     {
       "file": "nanhai-building-atlas-v3.webp",
@@ -428,6 +428,14 @@
       "rightsStatus": "no-external-image-input-recorded",
       "reviewNote": "Original transparent 2x2 nuclear-blast keyframe atlas generated with built-in OpenAI image generation using the project-owned v1 atlas as reference. Converted at WebP quality 90 / alpha quality 100. Source PNG SHA-256 a886b2dc9c4cdca1eac6ae103b83a534745fadfc7849c4f99ecad578d24f9ad9. Source frame cells are about 627px, twice the prior frame width. Composite review on the game background shows clean transparency; in-game playback review remains outstanding.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
+    },
+    {
+      "file": "nanhai-mutant-animations-v2.png",
+      "sha256": "3045d3e135255ae3002dfbf90858b160eb662bd2e1c0cd35c99e2f5841fcc015",
+      "sourceStatus": "documented-original-generation",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "Original transparent 4×2 RTS mutant atlas generated for this project with built-in OpenAI image generation on 2027-01-01, without external image input. PNG dimensions 1774×887 match the existing renderer crop grid. Renderer removes red/magenta key-color remnants near transparency, preserves opaque interior details, and clears RGB under fully transparent pixels before drawing. A gray-background preview of each cropped frame at 49px shows no obvious red outer frame; continuous Canvas playback and varied map backgrounds remain unreviewed.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ],
   "marketingAssets": [
@@ -453,6 +461,16 @@
       "sourceStatus": "unverified-origin",
       "rightsStatus": "unverified",
       "reviewNote": "JPEG quality 90 encoding of the documented supplied landscape homepage cover; 1344×756, no crop or compositional changes. Inherits its source and rights status.",
+      "sourceRecord": "src/assets/ART-SOURCES.md"
+    }
+  ],
+  "retiredAssets": [
+    {
+      "file": "nanhai-mutant-animations-v1.webp",
+      "sha256": "6106faa1c82379b83eae7e245b3c003031f310eca0dd1be7743f397efdfdc7b2",
+      "sourceStatus": "documented-generated-edit",
+      "rightsStatus": "no-external-image-input-recorded",
+      "reviewNote": "The project-owned 4×2 atlas was edited with built-in OpenAI image generation on 2027-01-01 to remove its opaque gray-white backdrop while preserving the 1774×887 pose grid. The edit references only the project-owned atlas and records no external image input. Edited source PNG SHA-256 d3523d880c18f799147c08fca80839a4778575d7a0ad8920f73dd9c92b07270b; runtime alpha WebP SHA-256 6106faa1c82379b83eae7e245b3c003031f310eca0dd1be7743f397efdfdc7b2. A thin warm/red fringe remains in the generated pixels; Renderer now removes unattached fringe pixels during lazy-load preprocessing. Atlas alpha metadata is confirmed; game-scale rendering and loop continuity remain pending unified visual validation.",
       "sourceRecord": "src/assets/ART-SOURCES.md"
     }
   ]

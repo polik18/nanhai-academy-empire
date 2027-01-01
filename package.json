@@ -13,6 +13,7 @@
     "test:v2-e2e": "node tests/v2-e2e.mjs",
     "test:pages-smoke": "node tests/pages-smoke.mjs",
     "test:pages-live-p2p-smoke": "node tests/pages-live-p2p-smoke.mjs",
+    "test:pages-live-authority-smoke": "node tests/pages-live-authority-smoke.mjs",
     "test:signal-worker-live-smoke": "node tests/signal-worker-live-smoke.mjs",
     "test:v2-network-e2e": "node tests/v2-network-e2e.mjs",
     "test:v2-p2p-sync-e2e": "node tests/v2-p2p-sync-e2e.mjs",

@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
-import { deleteAuthorityRecord, readAuthorityRecord, writeAuthorityRecord } from '../server/signal-worker/src/authority-storage.mjs'
+import { deleteAuthorityRecord, enqueueAuthorityRoomWrite, readAuthorityRecord, writeAuthorityRecord } from '../server/signal-worker/src/authority-storage.mjs'
 
 globalThis.crypto ??= webcrypto
 
 class MemoryStorage {
   values = new Map()
+  putRows = 0
 
   async get(key) { return this.values.get(key) }
 
@@ -16,6 +17,7 @@ class MemoryStorage {
       get: async key => nextValues.get(key),
       put: async entries => {
         if (typeof entries === 'string') throw new TypeError('storage values require a key and value')
+        this.putRows += Object.keys(entries).length
         for (const [key, value] of Object.entries(entries)) nextValues.set(key, value)
       },
       delete: async key => nextValues.delete(key),
@@ -37,6 +39,16 @@ test('authority records round trip Unicode data across durable chunks', async ()
   assert.deepEqual(await readAuthorityRecord(storage, prefix), record)
 })
 
+test('authority records above the per-record byte cap are rejected before any durable row is written', async () => {
+  const storage = new MemoryStorage()
+  const prefix = 'room:OVERSZ'
+  const index = { key: 'rooms:index', value: 'OVERSZ' }
+
+  await assert.rejects(writeAuthorityRecord(storage, prefix, { payload: 'x'.repeat(7 * 1024 * 1024) }, index), /exceeds the 7340032-byte durable record limit/)
+
+  assert.equal(storage.values.size, 0, 'an oversized checkpoint must not create a header, chunk, or room index row')
+})
+
 test('authority records remove old chunk tails when a record shrinks', async () => {
   const storage = new MemoryStorage()
   const prefix = 'room:EFGH'
@@ -47,6 +59,21 @@ test('authority records remove old chunk tails when a record shrinks', async () 
 
   assert.equal(storage.values.has(`${prefix}:chunk:1`), false)
   assert.deepEqual(await readAuthorityRecord(storage, prefix), { value: 'small' })
+})
+
+test('authority record updates write only changed chunks and leave an unchanged room index alone', async () => {
+  const storage = new MemoryStorage()
+  const prefix = 'room:DIFF23'
+  const index = { key: 'rooms:index', value: 'DIFF23' }
+  const stable = 'a'.repeat(130_000)
+  await writeAuthorityRecord(storage, prefix, { stable, mutable: 'x' }, index)
+  const initialRows = storage.putRows
+
+  await writeAuthorityRecord(storage, prefix, { stable, mutable: 'y' }, index)
+
+  assert.equal(storage.putRows - initialRows, 2, 'changing the tail should write only the header and changed final chunk')
+  assert.deepEqual(await readAuthorityRecord(storage, prefix), { stable, mutable: 'y' })
+  assert.deepEqual(await storage.get(index.key), [index.value])
 })
 
 test('authority records reject missing, modified, or invalidly deleted chunks', async () => {
@@ -76,4 +103,32 @@ test('authority record writes and deletes update the bounded room index atomical
   await deleteAuthorityRecord(storage, prefix, index)
   assert.deepEqual(await storage.get(index.key), [])
   assert.equal(await readAuthorityRecord(storage, prefix), null)
+})
+
+test('authority persistence failure prevents already queued room writes from recreating the deleted checkpoint', async () => {
+  const roomWrites = new Map()
+  const room = { code: 'QUEUE23', persistenceUnavailable: false }
+  let releaseFirstWrite
+  const firstWriteGate = new Promise(resolve => { releaseFirstWrite = resolve })
+  let writeCount = 0
+  let failClosedCount = 0
+  const onFailure = async () => {
+    failClosedCount++
+    room.persistenceUnavailable = true
+  }
+  const first = enqueueAuthorityRoomWrite(roomWrites, room, async () => {
+    writeCount++
+    await firstWriteGate
+    throw new Error('simulated durable quota failure')
+  }, onFailure)
+  const queued = enqueueAuthorityRoomWrite(roomWrites, room, async () => {
+    writeCount++
+  }, onFailure)
+
+  releaseFirstWrite()
+  await assert.rejects(first, /simulated durable quota failure/)
+  await assert.rejects(queued, /persistence is unavailable/)
+  assert.equal(writeCount, 1, 'the write queued behind the failed transaction must never execute')
+  assert.equal(failClosedCount, 1, 'the original persistence error should trigger a single fail-closed transition')
+  assert.equal(roomWrites.size, 0, 'the completed queue should release its room entry')
 })

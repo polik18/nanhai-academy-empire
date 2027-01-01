@@ -46,7 +46,7 @@ function closeRoom(ws) {
   if (state.role === 'visitor') {
     // v1.813（A-22）：洽談訪客不佔席位，離開只通知房主，不動房間。
     room.visitors.delete(state.visitorId)
-    send(room.host, { type: 'pre-join-chat-left', visitorId: state.visitorId })
+    send(room.host, { type: 'pre-join-chat-left', code: state.code, visitorId: state.visitorId })
     clients.delete(ws)
     return
   }
@@ -136,7 +136,7 @@ wss.on('connection', ws => {
           room.visitors.set(visitorId, ws)
           clients.set(ws, { code, role: 'visitor', visitorId, nickname: cleanNickname, clientId })
           send(ws, { type: 'pre-join-chat-opened', visitorId, code })
-          send(room.host, { type: 'pre-join-chat-started', visitorId, nickname: cleanNickname })
+          send(room.host, { type: 'pre-join-chat-started', code, visitorId, nickname: cleanNickname })
           return
         }
         if (state.role === 'visitor') {

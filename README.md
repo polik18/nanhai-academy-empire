@@ -1,6 +1,6 @@
 # 南海爭霸
 
-原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。多人採 WebRTC RTCDataChannel 點對點傳送戰局資料，由房主瀏覽器模擬；公開 Cloudflare Worker 交換建連訊息，並以 Durable Object 儲存玩家自願公開的邀請清單與最近十場賽果，不接收玩家指令、不運算戰局。訪客透過 hash 驗證的差量快照同步；不同步時會要求房主補送完整快照。雙設備區網、異地網路 P2P，以及訪客出口 2% 丟包／80±20 ms 延遲下的房間、指令同步均已有單次驗收紀錄；TURN／UDP 受限網路和長時間、多網路環境覆蓋仍有限。核能單位、首頁封面及多項原創單位／建築素材已接入；十二月的首頁驚喜可由右上角 ✦ 按鈕手動開啟，戰場節慶點綴在十二月出現；整體素材來源與畫面回歸、長局平衡仍待完成。另保留 Node／Cloudflare 權威伺服器作為非預設實驗模式，不是公開版玩法。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材；角色立繪、陸海空單位造型和戰略被動能力皆不同，AI 矩陣校準結果記於 `docs/balance-report.md`，長局平衡仍待完成。
+原創架空戰爭題材 RTS。**首頁 `/` 是 V2 滿版 RTS**：可玩單人 AI、四方 AI 混戰；可選海峽、大陸、四島群島三種地形與資源配置，並可建立 2／4／6／8 席真人房間，提供 FFA、2v2、3v3、4v4。公開 Pages 維持 WebRTC P2P：房主瀏覽器模擬戰局，玩家間 DataChannel 傳送指令與快照；Signal Worker 負責配對、公開邀請及戰績，不模擬戰局。依零付費限制不提供 TURN，受限 NAT／封鎖 UDP 的網路可能無法直連，遊戲會明確回報限制。Cloudflare Workers Free Authority 保留為可選候選，尚未成為 Pages 預設。核能單位、首頁封面及多項原創單位／建築素材已接入；十二月的首頁驚喜可由右上角 ✦ 按鈕手動開啟，戰場節慶點綴在十二月出現；整體素材來源與畫面回歸、長局平衡仍待完成。三個勢力「健國中學／國語時小／國語實幼」是架空勢力名稱，不採校園題材；角色立繪、陸海空單位造型和戰略被動能力皆不同，AI 矩陣校準結果記於 `docs/balance-report.md`，長局平衡仍待完成。
 
 ## 執行
 
@@ -9,9 +9,9 @@ npm install
 npm run dev
 ```
 
-開啟終端顯示的網址。多人戰局由 WebRTC DataChannel 在玩家之間直接傳送；房主瀏覽器負責遊戲模擬。公開版的 Cloudflare Worker 提供房間訊號，並用 Durable Object 儲存可選公開、30 分鐘自動失效的邀請及最近十場公開邀請戰績；Worker 不處理遊戲狀態或玩家指令。加入公開邀請房會公開保留參賽暱稱、戰場地圖與勝負；所在地預設不公開，玩家可自行同意顯示 Cloudflare 依網路推估的城市，遊戲不讀取 GPS。STUN 協助玩家穿越一般 NAT，受限網路可能需要 TURN 中繼。區網測試可在本機啟動 `npm run signal`；GitHub Pages 透過 `VITE_SIGNAL_URL` 連到公開訊號 Worker。Node／Cloudflare 權威伺服器模式是保留的實驗模式，設定 `VITE_AUTH_SERVER_URL` 才會啟用，不屬於公開版預設玩法。`npm run build` 會進行 TypeScript 檢查與正式打包。
+開啟終端顯示的網址。公開版以 `VITE_SIGNAL_URL` 連到 Cloudflare Worker signaling 與邀請服務，再由瀏覽器以免費 STUN 協商 WebRTC P2P；遊戲模擬仍在房主瀏覽器執行。Worker Authority 可用 `VITE_AUTH_SERVER_URL` 與 `VITE_AUTH_TRANSPORT=websocket` 選擇啟用，但不是 Pages 預設；它使用 Workers Free SQLite Durable Objects，超出免費額度會明確停止，不自動升級或計費。玩家建立公開邀請時，邀請清單及最近十場賽果仍由 Worker 儲存；加入公開邀請房會公開保留參賽暱稱、戰場地圖與勝負。所在地預設不公開，玩家可自行同意顯示 Cloudflare 依網路推估的城市，遊戲不讀取 GPS。零付費政策不提供 TURN；受限 NAT 或封鎖 UDP 的網路可能無法直連。`npm run build` 會進行 TypeScript 檢查與正式打包。
 
-Cloudflare Worker 同時包含公開版使用的訊號轉接／公開邀請／戰績紀錄與非預設的權威模式，兩者使用獨立 Durable Object。以 `npm run signal:worker:dev` 啟動本機 Worker；`npm run test:signal-worker-e2e` 驗收 WebRTC 訊號、邀請清單與公開賽果。`npm run test:authority-worker-e2e` 僅驗收實驗用權威模式。登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。公開 Worker 的 TURN secrets 目前未設定，因此 `/turn-credentials` 回 HTTP 503；本地候選有短效憑證路徑，但公開版尚未提供 TURN 中繼。
+Cloudflare Worker 同時包含 `/authority` 權威模擬、P2P signaling 相容路徑、公開邀請與戰績紀錄，使用分離的 Durable Object。以 `npm run signal:worker:dev` 啟動本機 Worker；`npm run test:signal-worker-e2e` 驗收 signaling、邀請清單與公開賽果；`npm run test:authority-worker-e2e` 驗收權威模式。`npm run test:pages-live-authority-smoke` 用兩個瀏覽器檢查已發布 Pages 是否能透過 `/authority` 建房、加入並交換戰局封包。登入 Cloudflare 後可執行 `npm run signal:worker:deploy` 發布。Worker 僅使用 Workers Free 與 SQLite-backed Durable Objects；若免費額度用完，連線／儲存操作可能失敗，維護時不得升級付費方案或新增計費服務（[Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)）。TURN relay 依專案零付費政策停用；舊版 `/turn-credentials` 相容端點固定回 HTTP 503，即使 Worker 留有舊 secrets 也不會呼叫 TURN 供應商。Node Authority 的 `AUTHORITY_ICE_SERVERS` 也只接受 STUN URL，包含 TURN 的清單會在 WebRTC 協商前拒絕。
 
 GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布後的 exact-SHA 統一驗收由 `post-deploy-validation.yml` 執行。啟用此工作流程時，Repository Settings → Pages → Build and deployment 的 Source 必須設為 **GitHub Actions**；首次設定後，每次推送 `main` 都會重新部署網站、sitemap、robots 與 favicon。
 
@@ -19,11 +19,12 @@ GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布�
 
 雙機驗收需先在遠端 Windows 啟動訊號服務 `npm run signal`、Vite 與 Chrome DevTools，並以 SSH 將遠端 5173、8787、9222 轉送至本機相同埠，再執行 `REMOTE_CHROME_CDP_URL=http://127.0.0.1:9222 CHROME_PATH="/path/to/Chrome" npm run test:cross-device`。這會以 Windows 兩個瀏覽器及本機兩個瀏覽器完成房主端模擬的 WebRTC P2P 2v2；最近一次結果與範圍見 `docs/multiplayer-verification-report.md`。
 
-跨網路 P2P smoke 可在本機 Chrome 執行 `CHROME_PATH="/path/to/Chrome" npm run test:cross-network-p2p`。本機瀏覽器會先在公開 Pages 建立真人房間，再派送 `.github/workflows/cross-network-p2p.yml`，由 GitHub Actions 的異地 Chrome 加入、準備並執行訓練指令；測試核對 DataChannel 封包、雙端遊戲狀態與 ICE candidate pair。這需要本機 `gh` 已登入並有 Actions 派送權限，僅是驗收工具，不是公開遊戲的執行依賴。網路 profile 有一般、`lossy`（80±20 ms、2% 丟包）、`degraded`（140±40 ms、5% 丟包）、`stress`（180±60 ms、8% 丟包）及 `udp-blocked`；丟包只施加於 GitHub 暫時性測試 runner 出口，測完即移除。設定 `P2P_SOAK_MINUTES=5` 可在命令成功後讓兩端保持連線五分鐘，逐段核對 DataChannel、ICE 與持續收到房主快照；工作流程支援 0–120 分鐘（最長兩小時）。公開多人房間最多維持兩小時；到期會明確提示房間已結束，需建立新房間，原局不能接續。`P2P_LOCAL_SOAK_MINUTES=3 npm run test:v2-p2p-soak-e2e` 則以本機兩個瀏覽器檢查連線與快照連續性；它不能替代異地網路長測。`npm run test:v2-p2p-sync-e2e` 會以本機兩個瀏覽器驗證 P2P 差量快照、要求重同步及完整快照恢復。V2 建房與加入前會向訊號 Worker 取得短效 TURN 憑證；TURN 長效金鑰只放在 Worker secrets，瀏覽器 bundle 不讀取或包含 `VITE_ICE_SERVERS` 憑證。訊號 Worker 程式目前請求 6 小時 TTL。`VITE_ICE_TRANSPORT_POLICY=relay` 可強制只走 TURN，憑證未設定或取得失敗時，會在開房／加入前明確停止並顯示原因；預設 `all` 在 Worker 無法提供 TURN 時仍可嘗試 STUN 直連，並在多人連線狀態顯示 TURN 未設定或憑證不可用的提醒，說明受限網路可能無法連線。2026-12-30 以 `wrangler secret list --config server/signal-worker/wrangler.toml` 再查仍為空陣列；公開 `/turn-credentials` 在核准 Origin 下回 HTTP 503 `TURN relay is not configured`。目前公開版未啟用 TURN，relay-only 異地連線尚無通過證據。
+跨網路 P2P smoke 可在本機 Chrome 執行 `CHROME_PATH="/path/to/Chrome" npm run test:cross-network-p2p`。本機瀏覽器會先在公開 Pages 建立真人房間，再派送 `.github/workflows/cross-network-p2p.yml`，由 GitHub Actions 的異地 Chrome 加入、準備並執行訓練指令；測試核對 DataChannel 封包、雙端遊戲狀態與 ICE candidate pair。這需要本機 `gh` 已登入並有 Actions 派送權限，僅是驗收工具，不是公開遊戲的執行依賴。網路 profile 有一般、`lossy`（80±20 ms、2% 丟包）、`degraded`（140±40 ms、5% 丟包）、`stress`（180±60 ms、8% 丟包）及 `udp-blocked`；丟包只施加於 GitHub 暫時性測試 runner 出口，測完即移除。`udp-blocked` 只能以不經 relay 的直接 TCP ICE 成功；若無直接路徑，測例要求明確回報免費直連失敗。任何 TURN relay candidate 都不符合零付費政策。設定 `P2P_SOAK_MINUTES=5` 可在命令成功後讓兩端保持連線五分鐘，逐段核對 DataChannel、ICE 與持續收到房主快照；工作流程支援 0–120 分鐘（最長兩小時）。公開多人房間最多維持兩小時；到期會明確提示房間已結束，需建立新房間，原局不能接續。`P2P_LOCAL_SOAK_MINUTES=3 npm run test:v2-p2p-soak-e2e` 則以本機兩個瀏覽器檢查連線與快照連續性；它不能替代異地網路長測。`npm run test:v2-p2p-sync-e2e` 會以本機兩個瀏覽器驗證 P2P 差量快照、要求重同步及完整快照恢復。多人連線只用免費 STUN 直連，不查 TURN 憑證、不自動轉付費；`VITE_ICE_TRANSPORT_POLICY=relay` 會在開房／加入前明確拒絕。封鎖 UDP 或受限 NAT 的網路可能連不上，網路 E2E 會確認客戶端不呼叫 `/turn-credentials`。
 
 ## V2 操作
 
 - 首頁的「實戰教學」會進入無 AI 練習戰場；依序實際選取拓荒者、下達採集指令、建造民居及訓練步兵。每一步完成前不會解鎖下一步，隨時可以結束教學並繼續練習。
+- 工作樹未發布候選中的多人 P2P 接手流程：訪客離線後先保留 20 秒讓原玩家用原席位重連，逾時由 AI 接手。房主之後可按「邀請接手」，產生限時 10 分鐘、只能使用一次的私人連結，交給可信任玩家接手指定席位；成功後舊席位憑證失效。此流程只轉交訪客席位，不移交房主模擬權；候選尚未發布或驗收。
 - 左鍵選單位／拖曳框選，右鍵移動、採集或攻擊；按住 Shift 再右鍵可下達攻擊移動命令，部隊沿途攻擊可見敵軍並繼續前進；選取部隊後按 P 再右鍵可在目前位置與點選位置間巡邏；按 G 再右鍵可守住指定位置並反擊守區敵軍；先選拓荒者，再從「建造」面板選建築並點選地點。拓荒者每趟最多運送 50 單位，須運回主城或前哨才會入帳。
 - 農田會慢慢補充食物；礦坑須建在金屬礦脈旁，完工後會緩慢產出可採集金屬。敵方建築摧毀後會留下廢墟，派拓荒者採集殘材並運回主城／前哨；「戰場回收」科技可提高廢墟材料量。
 - 手機與平板可點選單位後再點地面移動／採集／攻擊，點選建築後點地圖設定集合點；單指拖曳平移、雙指捏合縮放、同兵種雙擊全選。底部操作列保留目前選取與施工狀態，按鈕可直接觸控。
@@ -39,7 +40,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布�
 - 方向鍵或 W／S／Q／D 移動視角；戰場選單可切換 I／J／K／L 替代鍵並調整鍵盤與畫面邊緣自動平移速度，設定保存在本機。按住右鍵或中鍵拖曳平移，短按右鍵下令，滾輪縮放；小地圖可按住拖曳連續移動鏡頭。A 全選軍隊，Ctrl+1–4 設編隊，1–4 呼叫編隊；右上角可切換全螢幕與聲音。
 - 主城能量歸零即戰敗；沒有旗台計時勝利。
 - 戰爭迷霧會隱藏友軍視野外的敵軍與建築；拓荒者能在火器紀解鎖後採集燃料。戰場選擇提供海峽、大陸、四島群島三種地形與起始／資源配置；群島的四塊陸地需以海軍運輸往返。
-- 開始戰役前可選單人 1v1／四方 AI。可先建立並公開真人房間，再按「先玩 AI，邀請繼續等待」；也能在 AI 戰局中按「公開邀請」。有人應邀時，房主可婉拒並繼續 AI（邀請保留），或結束 AI 戰局，以公平的新 1 對 1 戰局接受挑戰。建立真人房間時可選自由混戰、2v2、3v3 或 4v4，分享 6 碼房號；2v2 固定 4 席、3v3 固定 6 席、4v4 固定 8 席。大廳逐席顯示隊伍、勢力、連線、準備與即時延遲；玩家選勢力後輸入房號加入，所有已連線玩家須按「準備開戰」，房主才可開始，多人更換勢力會取消該玩家的準備狀態。權威伺服器模式下空席由伺服器 AI 接手，斷線後可從戰場選單回到原席並載入最新快照。瀏覽器房主模式的工作樹候選已加入完整快照接手；候選需保持連線並定期成功同步，否則房主離線仍會結束該局。此接手候選尚未做多瀏覽器實測，也尚未發布；目前 Pages 版房主關頁會終止該局。
+- 開始戰役前可選單人 1v1／四方 AI。可先建立並公開真人房間，再按「先玩 AI，邀請繼續等待」；也能在 AI 戰局中按「公開邀請」。有人應邀時，房主可婉拒並繼續 AI（邀請保留），或結束 AI 戰局，以公平的新 1 對 1 戰局接受挑戰。建立真人房間時可選自由混戰、2v2、3v3 或 4v4，分享 6 碼房號；2v2 固定 4 席、3v3 固定 6 席、4v4 固定 8 席。大廳逐席顯示隊伍、勢力、連線、準備與即時延遲；玩家選勢力後輸入房號加入；戰局開始後舊房號不再接受新席位，原席位仍可用重連憑證回到戰局。所有已連線玩家須按「準備開戰」，房主才可開始，多人更換勢力會取消該玩家的準備狀態。權威伺服器模式下空席由伺服器 AI 接手，斷線後可從戰場選單回到原席並載入最新快照。瀏覽器房主模式的工作樹候選已加入完整快照接手；候選需保持連線並定期成功同步，否則房主離線仍會結束該局。此接手候選尚未做多瀏覽器實測，也尚未發布；目前 Pages 版房主關頁會終止該局。
 - 戰場選單可將單人戰局 checkpoint 儲存在此瀏覽器，或匯出／載入重播 JSON。重播支援暫停、0.5×／1×／2×／4×速度與時間軸跳轉，播放結尾會核對模擬狀態雜湊；單人、P2P 多人房各席位及權威多人房各席位都可下載重播檔。結束多人戰局後可從戰場選單載入播放，不能在多人戰局進行中切換成重播。
 
 ## 背景音樂
@@ -51,7 +52,7 @@ GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布�
 
 權威 Worker 長時間斷線／重連壓測執行 `npm run test:authority-soak`，預設持續 5 分鐘並反覆重連 8 席對局中的原席；可用 `AUTHORITY_SOAK_MS` 調整時長，或設定 `AUTHORITY_WORKER_URL` 對公開 Worker 測試。此測試不涵蓋跨 NAT、TURN 中繼或封包遺失。
 
-跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、訓練單位並驗證權威資源快照。這只驗收非預設實驗模式，不代表公開版 P2P 已通過外網測試；需要已登入且可派送此 repo Actions 的 GitHub CLI。
+跨網路 WSS 權威對戰 smoke 執行 `npm run test:cross-network-wss`：本機建立臨時房間，並以 `gh` 派送 GitHub Actions Linux runner 從外部網路加入房間、訓練單位並驗證權威資源快照。這驗收 Worker Authority 的外網連線；不代表 Pages Authority 候選已通過部署驗收。需已登入且可派送此 repo Actions 的 GitHub CLI。
 
 
 
@@ -66,13 +67,13 @@ GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布�
 - [x] P2P／權威房間全員準備狀態與未準備拒絕開戰
 - [x] 訪客離線後由 AI 接手，玩家可重回原房間還原權威快照（四遊戲頁 E2E 通過）
 - [x] 8 席權威伺服器、指令驗證、AI 補位與席位重連；八瀏覽器 4v4 E2E 通過
-- [x] GitHub Pages 公開版採 WebRTC RTCDataChannel 玩家直連；Cloudflare Worker 提供建連訊號、Durable Object 公開邀請與最近十場戰績紀錄，不模擬戰局
+- [x] 已部署 GitHub Pages 版採 WebRTC RTCDataChannel 玩家直連；目前工作樹候選改用 Workers Free Authority，尚未發布／驗收
 - [x] 兩台實體設備區網 2v2、ICE 連線與 DataChannel 封包驗收
 - [x] Mac 與 GitHub Actions 外部網路 WSS 權威對戰；遠端玩家收到權威勝負快照
-- [x] 異地網路 WebRTC P2P/STUN 驗收（Mac ↔ GitHub Actions Chrome，`srflx/srflx`、指令同步）；TURN／受限 NAT 中繼尚未驗收
+- [x] 異地網路 WebRTC P2P/STUN 驗收（Mac ↔ GitHub Actions Chrome，`srflx/srflx`、指令同步）；付費 TURN 依零付費政策不提供，受限 NAT／封鎖 UDP 可能無法連線
 - [x] 本機及公開 Cloudflare Worker 各完成 5 分鐘 8 席 soak：各 20 次原席重連、tick／資源隔離／對局存續驗收
 - [x] 異地 P2P 輕度網路壅塞驗收（訪客出口 2% 丟包、80±20 ms delay；單次通過）
-- [ ] 多小時公網連線、實際受限 NAT／TURN 服務與不同 ISP／地區覆蓋
+- [ ] 多小時公網連線與不同 ISP／地區覆蓋（不包含付費 TURN 或受限 NAT 中繼）
 - [x] 遠端 runner UDP 出口封鎖驗證：無 TURN 時顯示直連受限提示，臨時防火牆規則會清除
 - [x] 五項共通科技、三項勢力專屬戰術、陸海空兵種軟性相剋與防空塔規則（需持續平衡）
 - [x] 單人指令重播匯出／載入與狀態雜湊核對
@@ -80,4 +81,4 @@ GitHub Pages 由 `.github/workflows/pages.yml` 建置並發布 `dist/`；發布�
 - [x] 單人重播暫停、0.5×／1×／2×／4×播放、時間軸跳轉與結尾雜湊驗證
 - [ ] 完成海空移動與戰術回歸、全遊戲素材來源及版面收尾、長局平衡
 
-V2 目前仍在開發：區網與異地 P2P 有驗收紀錄；UDP 全封鎖的 runner 測試確認目前無 TURN 時無法直連並會顯示提示，但實際受限 NAT、TURN、多小時穩定度及不同 ISP／地區覆蓋仍有限。長局平衡、海空移動回歸、素材來源與整體畫面檢查、舊版存檔邊界及部分多人／重播流程仍未收尾。核能時代、巨神兵、B-2、首頁封面與多項原創素材已接入，素材整體收尾不代表每項都已完成畫面驗證。權威伺服器和跨網路 WSS 留作非預設實驗模式，不是公開遊戲依賴；未使用正式校徽或建築照片。
+V2 目前仍在開發：區網與異地 P2P 有驗收紀錄；UDP 全封鎖 runner 測試確認沒有 TURN 時無法直連。依零付費限制，公開 Pages 保留 P2P 預設與明確直連失敗提示；Authority 候選仍可選用，但不會在未完成免費額度、權限及續局驗收前改成預設。Workers Free Durable Objects 目前上限包含每日 100,000 請求、100,000 rows written、5,000,000 rows read、每個 SQLite DO 1 GB 與帳戶總計 5 GB storage；超限時可能無法啟動 DO，帳戶每日寫入額度耗盡會令相關 DO 暫停到額度重置。長局平衡、海空移動回歸、素材來源與整體畫面檢查、舊版存檔邊界及部分多人／重播流程仍未收尾。核能時代、巨神兵、B-2、首頁封面與多項原創素材已接入，素材整體收尾不代表每項都已完成畫面驗證；未使用正式校徽或建築照片。

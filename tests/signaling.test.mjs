@@ -393,7 +393,7 @@ test('signaling A-22：加入前洽談不佔席位，雙向傳訊、第二位訪
   assert.match((await waitFor(ghost, msg => msg.type === 'error')).message, /房間不存在或房主已離開/)
 
   // 第一位訪客開洽談：收到 opened，房主收到 started；訪客不是 peer-joined，不佔席位。
-  const started = waitFor(host, msg => msg.type === 'pre-join-chat-started')
+  const started = waitFor(host, msg => msg.type === 'pre-join-chat-started' && msg.code === created.code)
   const visitor = new WebSocket('ws://127.0.0.1:' + port)
   sockets.push(visitor)
   await once(visitor, 'open')
@@ -403,6 +403,7 @@ test('signaling A-22：加入前洽談不佔席位，雙向傳訊、第二位訪
   assert.equal(opened.code, created.code)
   const startedMsg = await started
   assert.equal(startedMsg.visitorId, opened.visitorId)
+  assert.equal(startedMsg.code, created.code, 'signaling start events must carry the room code used by the client stale-room guard')
   assert.equal(startedMsg.nickname, '訪客甲')
   // 房主之後加入一名真人仍拿到 p1：洽談訪客沒有佔掉席位。
   const peerJoined = waitFor(host, msg => msg.type === 'peer-joined' && msg.team === 1)
@@ -439,18 +440,21 @@ test('signaling A-22：加入前洽談不佔席位，雙向傳訊、第二位訪
   assert.match((await waitFor(second, msg => msg.type === 'error')).message, /房主正在與另一位玩家洽談/)
 
   // 訪客離開：房主收到 pre-join-chat-left，席位仍是 p1 的真人玩家，不受影響。
-  const left = waitFor(host, msg => msg.type === 'pre-join-chat-left' && msg.visitorId === opened.visitorId)
+  const left = waitFor(host, msg => msg.type === 'pre-join-chat-left' && msg.code === created.code && msg.visitorId === opened.visitorId)
   visitor.close()
-  await left
+  const leftMsg = await left
+  assert.equal(leftMsg.code, created.code, 'signaling departure events must carry the room code used by the client stale-room guard')
 
   // 下一位訪客可以接著洽談；房主主動結束時訪客收到 ended 通知。
-  const started2 = waitFor(host, msg => msg.type === 'pre-join-chat-started')
+  const started2 = waitFor(host, msg => msg.type === 'pre-join-chat-started' && msg.code === created.code)
   const visitor2 = new WebSocket('ws://127.0.0.1:' + port)
   sockets.push(visitor2)
   await once(visitor2, 'open')
   visitor2.send(JSON.stringify({ type: 'pre-join-chat', code: created.code, nickname: '訪客乙' }))
   const opened2 = await waitFor(visitor2, msg => msg.type === 'pre-join-chat-opened')
-  assert.equal((await started2).visitorId, opened2.visitorId)
+  const started2Msg = await started2
+  assert.equal(started2Msg.visitorId, opened2.visitorId)
+  assert.equal(started2Msg.code, created.code)
   const ended = waitFor(visitor2, msg => msg.type === 'pre-join-chat-ended')
   host.send(JSON.stringify({ type: 'pre-join-chat-end', visitorId: opened2.visitorId, message: '房主已結束洽談。' }))
   assert.match((await ended).message, /房主已結束洽談/)

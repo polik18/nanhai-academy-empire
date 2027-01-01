@@ -104,7 +104,8 @@ try {
     const startedPrejoin = hostPacket('pre-join-chat-started')
     prejoinVisitor.send(JSON.stringify({ type: 'pre-join-chat', code: room.code, nickname: '檢舉測試訪客' }))
     const prejoinSession = await openedPrejoin
-    await startedPrejoin
+    const startedPrejoinMsg = await startedPrejoin
+    assert.equal(startedPrejoinMsg.code, room.code, 'authority Worker start events must carry the room code used by the client stale-room guard')
     const visitorReportAck = visitorPacket('pre-join-chat-report-received')
     prejoinVisitor.send(JSON.stringify({ type: 'pre-join-chat-report', visitorId: prejoinSession.visitorId, category: 'other' }))
     assert.match((await visitorReportAck).message, /檢舉已送達/)
@@ -116,10 +117,19 @@ try {
     const authorityReports = (await authorityReportsResponse.json()).reports.filter(report => report.code === room.code)
     assert.deepEqual(authorityReports.map(report => report.category).sort(), ['other', 'spam'], 'authority visitor and host reports should persist in the protected review endpoint')
     assert.ok(authorityReports.every(report => !('text' in report) && !('message' in report) && !('ip' in report)), 'authority reports must exclude chat text and IP fields')
+    const visitorLeft = hostPacket('pre-join-chat-left', message => message.code === room.code && message.visitorId === prejoinSession.visitorId)
     prejoinVisitor.close()
+    await visitorLeft
     sockets.splice(sockets.indexOf(prejoinVisitor), 1)
   }
 
+  for (const nickname of ['', '玩家', '玩家 2', '匿名房主', 'AI（席位 1）']) {
+    const rejectedInvite = hostPacket('invite-status')
+    host.send(JSON.stringify({ type: 'publish-invite', nickname }))
+    const result = await rejectedInvite
+    assert.equal(result.ok, false, `AuthorityLobby must reject placeholder invite name ${JSON.stringify(nickname)}`)
+    assert.equal(result.published, false, 'a rejected public name must not create an authority invite')
+  }
   const publicInviteStatus = hostPacket('invite-status')
   host.send(JSON.stringify({ type: 'publish-invite', nickname: '權威房主' }))
   assert.equal((await publicInviteStatus).published, true, 'authority host must be able to publish a public invite')
@@ -191,12 +201,26 @@ try {
     assert.equal(start.state.state.wallets.filter((_, index) => index !== team).every(wallet => wallet.food === 0), true, `seat ${team} checkpoint must hide opponent resources`)
   }
 
+  const seatOneInfantry = states[1].state.state.units.find(unit => unit.team === 1 && unit.type === 'infantry')
+  assert.ok(seatOneInfantry, 'seat one checkpoint should contain its starting infantry')
+  const behaviorDefenseAccepted = players[1].packet('action-accepted', message => message.requestId === 'worker-behavior-defense')
+  const behaviorDefenseSnapshot = players[1].packet('snapshot', snapshot => snapshot.state?.state?.units?.some(unit => unit.id === seatOneInfantry.id && unit.behavior === 'defense'))
+  players[1].socket.send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'worker-behavior-defense', action: { kind: 'command', mode: 'behavior-defense', x: 1280, y: 820, ids: [seatOneInfantry.id] } }))
+  await behaviorDefenseAccepted
+  assert.equal((await behaviorDefenseSnapshot).state.state.units.find(unit => unit.id === seatOneInfantry.id).behavior, 'defense', 'Worker command mode must preserve behavior-defense instead of falling back to move')
+  const rejectedProducer = players[1].packet('error', message => message.requestId === 'worker-training-invalid-producer')
+  players[1].socket.send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'worker-training-invalid-producer', action: { kind: 'train', unit: 'infantry', producerId: 999999 } }))
+  assert.match((await rejectedProducer).message, /所選建築不是可訓練步兵的兵營/,'Worker training must preserve and validate the selected producerId')
+
   const missingRequestId = players[1].packet('error', message => message.message?.includes('命令缺少有效識別碼'))
   players[1].socket.send(JSON.stringify({ type: 'action', roundId: 1, action: { kind: 'train', unit: 'bomber' } }))
   await missingRequestId
   const staleRoundError = players[1].packet('error', message => message.message?.includes('舊戰局'))
   players[1].socket.send(JSON.stringify({ type: 'action', roundId: 0, requestId: crypto.randomUUID(), action: { kind: 'train', unit: 'infantry' } }))
   await staleRoundError
+  const rejectedUnknownUnitCommand = players[1].packet('error', message => message.requestId === 'worker-command-unknown-unit')
+  players[1].socket.send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'worker-command-unknown-unit', action: { kind: 'command', mode: 'guard', x: 1280, y: 820, ids: [999999] } }))
+  assert.match((await rejectedUnknownUnitCommand).message, /操作未成功/,'Worker must reject a command when the simulation rejects its unit IDs instead of acknowledging it')
   const rejectedTraining = players[1].packet('error', message => message.message?.includes('需要進入新能源時代才能訓練轟炸機'))
   players[1].socket.send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'worker-bomber-rejected', action: { kind: 'train', unit: 'bomber' } }))
   await rejectedTraining
@@ -229,6 +253,11 @@ try {
     assert.match(logs, new RegExp(`"seat":0,"roundId":1,"reason":"full-checkpoint-rejected","tick":${ticking.state.state.tick}`), 'authority diagnostic must include seat, round and divergent tick')
   }
   assert.equal(queuedUnits(resyncedHost.state.state, 0), hostQueueCountAfterTrain, 'repeating the same requestId must not add another training queue item')
+  host.send(JSON.stringify({ type: 'resync', roundId: 1, reason: 'duplicate-resync-suppressed', tick: resyncedHost.state.state.tick, hash: resyncedHost.state.hash }))
+  if (child) {
+    await new Promise(resolve => setTimeout(resolve, 120))
+    assert.doesNotMatch(logs, /duplicate-resync-suppressed/, 'a seat cannot force repeated full snapshots inside the per-seat resync cooldown')
+  }
 
   const reportedTick = resyncedHost.state.state.tick
   host.send(JSON.stringify({ type: 'snapshot-hash', roundId: 1, tick: resyncedHost.state.state.tick, hash: resyncedHost.state.hash.toUpperCase() }))

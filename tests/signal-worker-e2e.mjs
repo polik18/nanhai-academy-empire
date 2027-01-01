@@ -37,10 +37,14 @@ async function attestMatch(host, guest, result, roomCode) {
   host.send(JSON.stringify({ type: 'record-match', result }))
   const first = await hostAck
   assert.match(first.message, /等候其他真人席位確認/, 'one seat cannot publish a result before the other human seat attests')
+  assert.equal(first.code, roomCode, 'a pending acknowledgement must identify its room as well as its round')
+  assert.equal(first.roundId, result.roundId, 'a pending attestation acknowledgement must identify the exact round to stop only that retry loop')
   const pendingHistory = await (await fetch(`${origin}/matches`, { headers: { origin: 'http://localhost:5173' } })).json()
   assert.equal(pendingHistory.matches.some(match => match.id === `${roomCode}:${result.roundId}`), false, 'a pending attestation must not write the public result')
   guest.send(JSON.stringify({ type: 'record-match', result }))
   const second = await guestAck
+  assert.equal(second.code, roomCode, 'the final acknowledgement must preserve the room identity')
+  assert.equal(second.roundId, result.roundId, 'the final attestation acknowledgement must preserve the exact round identity')
   return [first, second]
 }
 
@@ -90,7 +94,7 @@ try {
   assert.equal(turnOptions.status, 204, 'the optional TURN route should support browser preflight')
   const turnDisabled = await fetch(`${origin}/turn-credentials`, { headers: { origin: 'http://localhost:5173' } })
   assert.equal(turnDisabled.status, 503, 'TURN must stay disabled without server-side key secrets')
-  assert.deepEqual(await turnDisabled.json(), { error: 'TURN relay is not configured' })
+  assert.deepEqual(await turnDisabled.json(), { error: 'TURN relay is disabled by the zero-paid-services policy' })
   const turnForbidden = await fetch(`${origin}/turn-credentials`, { headers: { origin: 'https://attacker.example' } })
   assert.equal(turnForbidden.status, 403, 'TURN credentials must not be issued to unapproved origins')
 
@@ -100,6 +104,14 @@ try {
   const { code, capacity } = await createdPromise
   assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/)
   assert.equal(capacity, 4)
+
+  for (const nickname of ['', '玩家', '玩家 2', '匿名房主', 'AI（席位 1）']) {
+    const rejectedInvite = packet(host, 'invite-status')
+    host.send(JSON.stringify({ type: 'publish-invite', nickname }))
+    const result = await rejectedInvite
+    assert.equal(result.ok, false, `SignalLobby must reject placeholder invite name ${JSON.stringify(nickname)}`)
+    assert.equal(result.published, false, 'a rejected public name must not create an invite')
+  }
 
   const publishResult = packet(host, 'invite-status')
   host.send(JSON.stringify({ type: 'publish-invite', nickname: '  海風玩家  ' }))
@@ -241,16 +253,16 @@ try {
 
   // A room seat token is a bearer credential for one seat. Two simultaneous
   // reconnects with the same token must not both be accepted into that seat.
-  const host6 = await connect(origin.replace('http:', 'ws:')); sockets.push(host6)
-  const created6 = packet(host6, 'created'); host6.send(JSON.stringify({ type: 'create', capacity: 4 })); const { code: code6 } = await created6
+  const handoffHost6 = await connect(origin.replace('http:', 'ws:')); sockets.push(handoffHost6)
+  const handoffCreated6 = packet(handoffHost6, 'created'); handoffHost6.send(JSON.stringify({ type: 'create', capacity: 4 })); const { code: handoffCode6 } = await handoffCreated6
   const originalSeat6 = await connect(origin.replace('http:', 'ws:')); sockets.push(originalSeat6)
-  const originalJoin6 = packet(originalSeat6, 'joined'); originalSeat6.send(JSON.stringify({ type: 'join', code: code6, clientId: 'worker-race-client-0001' })); const original6 = await originalJoin6
-  const originalLeft6 = packet(host6, 'peer-left')
+  const originalJoin6 = packet(originalSeat6, 'joined'); originalSeat6.send(JSON.stringify({ type: 'join', code: handoffCode6, clientId: 'worker-race-client-0001' })); const original6 = await originalJoin6
+  const originalLeft6 = packet(handoffHost6, 'peer-left')
   originalSeat6.close()
   await originalLeft6
   const racingGuests = await Promise.all([connect(origin.replace('http:', 'ws:')), connect(origin.replace('http:', 'ws:'))]); sockets.push(...racingGuests)
   const racingResults = racingGuests.map(guest => Promise.race([packet(guest, 'joined'), packet(guest, 'error')]))
-  for (const guest of racingGuests) guest.send(JSON.stringify({ type: 'join', code: code6, clientId: 'worker-race-client-0001', seatToken: original6.seatToken }))
+  for (const guest of racingGuests) guest.send(JSON.stringify({ type: 'join', code: handoffCode6, clientId: 'worker-race-client-0001', seatToken: original6.seatToken }))
   const raceOutcomes = await Promise.all(racingResults)
   assert.equal(raceOutcomes.filter(result => result.type === 'joined').length, 1, 'only one concurrent reconnect may claim a room seat token')
   assert.equal(raceOutcomes.filter(result => result.type === 'error').length, 1, 'the other concurrent reconnect must receive an explicit occupied-seat error')
@@ -263,10 +275,13 @@ try {
   const host4 = await connect(origin.replace('http:', 'ws:') + '?shareCity=1'); sockets.push(host4)
   const created4 = packet(host4, 'created'); host4.send(JSON.stringify({ type: 'create', capacity: 4 })); const { code: code4 } = await created4
   const earlyGuest = await connect(origin.replace('http:', 'ws:')); sockets.push(earlyGuest)
-  const earlyJoin = packet(earlyGuest, 'joined'); earlyGuest.send(JSON.stringify({ type: 'join', code: code4, clientId: 'worker-early-client-0001' })); assert.equal((await earlyJoin).peerId, 'p1')
+  const earlyJoin = packet(earlyGuest, 'joined'); earlyGuest.send(JSON.stringify({ type: 'join', code: code4, clientId: 'worker-early-client-0001' })); const earlySeat = await earlyJoin; assert.equal(earlySeat.peerId, 'p1')
+  const earlyDisconnect = packet(host4, 'peer-left'); earlyGuest.close(); await earlyDisconnect
   const publish4 = packet(host4, 'invite-status'); host4.send(JSON.stringify({ type: 'publish-invite', nickname: '房主四號' })); assert.equal((await publish4).published, true)
+  const earlyReturn = await connect(origin.replace('http:', 'ws:')); sockets.push(earlyReturn)
+  const earlyReturnJoin = packet(earlyReturn, 'joined'); earlyReturn.send(JSON.stringify({ type: 'join', code: code4, clientId: 'worker-early-retry-0001', seatToken: earlySeat.seatToken })); assert.equal((await earlyReturnJoin).peerId, 'p1')
   host4.send(JSON.stringify({ type: 'lock-room' }))
-  const earlyResult = packet(host4, 'match-recorded'); host4.send(JSON.stringify({ type: 'record-match', result: { map: 'strait', players: ['房主四號', '早到訪客'], winnerTeam: 0, alliances: [0, 1], draw: false, durationSeconds: 60, roundId: 0 } })); assert.equal((await earlyResult).ok, false, 'a guest who joined before the invite was published did not consent to a public record')
+  const earlyResult = packet(host4, 'match-recorded'); host4.send(JSON.stringify({ type: 'record-match', result: { map: 'strait', players: ['房主四號', '早到訪客'], winnerTeam: 0, alliances: [0, 1], draw: false, durationSeconds: 60, roundId: 0 } })); assert.equal((await earlyResult).ok, false, 'a seat that joined before publication must stay non-consenting after token reconnect with a new clientId')
   const historyAfterEarly = (await (await fetch(`${origin}/matches`, { headers: { origin: 'http://localhost:5173' } })).json()).matches
   assert.equal(historyAfterEarly.some(match => match.players.some(player => player.name === '早到訪客')), false, '24 項：未同意公開的對局不得出現在公開紀錄')
 
@@ -352,10 +367,11 @@ try {
   // P2P host handoff: promote only the announced, recently synchronized seat and route new RTC offers through it.
   const host6 = await connect(origin.replace('http:', 'ws:')); sockets.push(host6)
   const created6 = packet(host6, 'created'); host6.send(JSON.stringify({ type: 'create', capacity: 4 })); const { code: code6 } = await created6
+  const invite6 = packet(host6, 'invite-status'); host6.send(JSON.stringify({ type: 'publish-invite', nickname: '接手測例房主' })); assert.equal((await invite6).published, true)
   const guest6a = await connect(origin.replace('http:', 'ws:')); sockets.push(guest6a)
   const guest6b = await connect(origin.replace('http:', 'ws:')); sockets.push(guest6b)
-  const joined6a = packet(guest6a, 'joined'); guest6a.send(JSON.stringify({ type: 'join', code: code6 })); assert.equal((await joined6a).peerId, 'p1')
-  const joined6b = packet(guest6b, 'joined'); guest6b.send(JSON.stringify({ type: 'join', code: code6 })); assert.equal((await joined6b).peerId, 'p2')
+  const joined6a = packet(guest6a, 'joined'); guest6a.send(JSON.stringify({ type: 'join', code: code6, clientId: 'worker-handoff-seat-0001', nickname: '接手玩家一' })); assert.equal((await joined6a).peerId, 'p1')
+  const joined6b = packet(guest6b, 'joined'); guest6b.send(JSON.stringify({ type: 'join', code: code6, clientId: 'worker-handoff-seat-0002', nickname: '接手玩家二' })); const guest6bSeat = await joined6b; assert.equal(guest6bSeat.peerId, 'p2')
   host6.send(JSON.stringify({ type: 'lock-room' }))
   const position6Accepted = packet(host6, 'handoff-position-accepted')
   host6.send(JSON.stringify({ type: 'handoff-position', roundId: 2, tick: 500, leaderEpoch: 0, successorPeerId: 'p1', hash: 'a'.repeat(64) }))
@@ -368,7 +384,6 @@ try {
   assert.deepEqual(await ready6Accepted, { type: 'handoff-ready-accepted', peerId: 'p1', roundId: 2, tick: 500, leaderEpoch: 0, hash: 'a'.repeat(64) }, 'Worker should confirm the exact ready tick and hash it stored')
   assert.deepEqual(await hostReady6Accepted, { type: 'handoff-ready-accepted', peerId: 'p1', roundId: 2, tick: 500, leaderEpoch: 0, hash: 'a'.repeat(64) }, 'Worker should tell the host which guest confirmed the exact checkpoint')
   const promoted6 = packet(guest6a, 'host-promoted')
-  const changed6 = packet(guest6b, 'host-changed')
   host6.close()
   const promotion6 = await promoted6
   assert.equal(promotion6.leaderEpoch, 1)
@@ -376,11 +391,40 @@ try {
   assert.ok(promotion6.handoffEvidence.positionAgeMs >= 0 && promotion6.handoffEvidence.positionAgeMs <= 2500)
   assert.ok(promotion6.handoffEvidence.readyAgeMs >= 0 && promotion6.handoffEvidence.readyAgeMs <= 2500)
   assert.ok(Number.isFinite(promotion6.handoffEvidence.readyAfterPositionMs), 'the Worker should expose the signed ordering delta between position and ready')
-  assert.equal((await changed6).peerId, 'p1')
+  const noEarlyHostChanged6 = packet(guest6b, 'host-changed', 350, () => true).then(() => true, () => false)
+  assert.equal(await noEarlyHostChanged6, false, 'remaining guests must wait until the promoted host confirms checkpoint restoration before switching topology')
+  assert.equal(promotion6.publicMatchEnded, true, 'public match attestation must stop when host transfer removes the original human host seat')
+  const retryPromotion6 = packet(guest6a, 'host-promoted', 5000, msg => msg.leaderEpoch === promotion6.leaderEpoch && msg.handoffEvidence?.readyHash === promotion6.handoffEvidence.readyHash)
+  const retryPong6 = packet(guest6a, 'pong', 5000, msg => msg.nonce === 6101)
+  guest6a.send(JSON.stringify({ type: 'ping', nonce: 6101 }))
+  assert.deepEqual(await retryPromotion6, promotion6, 'the existing free signaling heartbeat should resend the same pending promotion until the promoted host restores its checkpoint')
+  await retryPong6
+  const changed6 = packet(guest6b, 'host-changed')
+  guest6a.send(JSON.stringify({ type: 'host-promotion-ack', roundId: promotion6.roundId, tick: promotion6.tick, leaderEpoch: promotion6.leaderEpoch, hash: promotion6.handoffEvidence.readyHash }))
+  const ackPong6 = packet(guest6a, 'pong', 5000, msg => msg.nonce === 6102)
+  const noRetryPromotion6 = packet(guest6a, 'host-promoted', 350, () => true).then(() => true, () => false)
+  guest6a.send(JSON.stringify({ type: 'ping', nonce: 6102 }))
+  await ackPong6
+  const changedResult6 = await changed6
+  assert.equal(changedResult6.peerId, 'p1')
+  assert.equal(changedResult6.publicMatchEnded, true, 'all remaining human seats must learn that host transfer ended public-record consent collection')
+  assert.equal(await noRetryPromotion6, false, 'the Worker should stop resending promotion after the matching checkpoint-restore ACK')
+  const recordAfterHandoff6 = packet(guest6a, 'match-recorded'); guest6a.send(JSON.stringify({ type: 'record-match', result: { roundId: 0 } }))
+  assert.equal((await recordAfterHandoff6).ok, false, 'Worker must reject public records after a host handoff')
   const offer6 = packet(guest6b, 'offer'); guest6a.send(JSON.stringify({ type: 'offer', peerId: 'p2', data: { type: 'offer', sdp: 'replacement' } }))
   assert.equal((await offer6).peerId, 'p2', 'the promoted seat must signal replacement RTC links')
   const answer6 = packet(guest6a, 'answer'); guest6b.send(JSON.stringify({ type: 'answer', peerId: 'p2', data: { type: 'answer', sdp: 'replacement-answer' } }))
   assert.equal((await answer6).peerId, 'p2', 'replacement RTC answers must route back to the promoted host')
+  const peerLeftAfterHandoff6 = packet(guest6a, 'peer-left', 5000, msg => msg.peerId === 'p2')
+  guest6b.close()
+  await peerLeftAfterHandoff6
+  const reconnectAfterHandoff6 = await connect(origin.replace('http:', 'ws:')); sockets.push(reconnectAfterHandoff6)
+  const rejoinedAfterHandoff6 = packet(reconnectAfterHandoff6, 'joined')
+  reconnectAfterHandoff6.send(JSON.stringify({ type: 'join', code: code6, clientId: 'worker-handoff-seat-0002', seatToken: guest6bSeat.seatToken, nickname: '過時暱稱' }))
+  const rejoinedSeat6 = await rejoinedAfterHandoff6
+  assert.equal(rejoinedSeat6.peerId, 'p2', 'a promoted room must restore the existing token to its original guest seat')
+  assert.equal(rejoinedSeat6.leaderEpoch, 1, 'a seat-token reconnect after promotion must receive the current leader epoch')
+  assert.equal(rejoinedSeat6.leaderPeerId, 'p1', 'a seat-token reconnect after promotion must receive the current promoted host identity')
   const host7 = await connect(origin.replace('http:', 'ws:')); sockets.push(host7)
   const created7 = packet(host7, 'created'); host7.send(JSON.stringify({ type: 'create', capacity: 2 })); const { code: code7 } = await created7
   const guest7 = await connect(origin.replace('http:', 'ws:')); sockets.push(guest7)
@@ -399,7 +443,53 @@ try {
   guest8.send(JSON.stringify({ type: 'handoff-ready', roundId: 0, tick: 20, leaderEpoch: 0, hash: 'c'.repeat(64) }))
   const explicitlyEnded8 = packet(guest8, 'room-ended'); host8.send(JSON.stringify({ type: 'end-room' }))
   assert.match((await explicitlyEnded8).message, /房主已結束房間/)
-  console.log('CLOUDFLARE SIGNAL WORKER E2E PASS：RTC 訊號、房主接手、公開邀請清單與戰績、離席重連與踢人封鎖')
+  const host9 = await connect(origin.replace('http:', 'ws:')); sockets.push(host9)
+  const created9 = packet(host9, 'created'); host9.send(JSON.stringify({ type: 'create', capacity: 2 })); const { code: code9 } = await created9
+  const original9 = await connect(origin.replace('http:', 'ws:')); sockets.push(original9)
+  const originalJoin9 = packet(original9, 'joined'); original9.send(JSON.stringify({ type: 'join', code: code9, clientId: 'original-takeover-seat-0009', nickname: '原玩家' })); const originalSeat9 = await originalJoin9
+  host9.send(JSON.stringify({ type: 'lock-room' }))
+  const occupiedTicket9 = packet(host9, 'seat-takeover-ticket'); host9.send(JSON.stringify({ type: 'create-seat-takeover', team: 1 })); assert.equal((await occupiedTicket9).ok, false, 'the Worker must not issue a takeover ticket while the original human is connected')
+  const guestTicket9 = packet(original9, 'seat-takeover-ticket'); original9.send(JSON.stringify({ type: 'create-seat-takeover', team: 1 })); assert.equal((await guestTicket9).ok, false, 'a guest must not issue seat takeover tickets')
+  const staleSessionMark9 = packet(host9, 'seat-disconnected-accepted'); host9.send(JSON.stringify({ type: 'mark-seat-disconnected', peerId: 'p1', team: 1, sessionId: '00000000-0000-4000-8000-000000000000' })); assert.equal((await staleSessionMark9).ok, false, 'a stale host disconnect report must not evict a newer player session')
+  const originalClosed9 = once(original9, 'close')
+  const markedDisconnected9 = packet(host9, 'seat-disconnected-accepted'); host9.send(JSON.stringify({ type: 'mark-seat-disconnected', peerId: 'p1', team: 1, sessionId: originalSeat9.sessionId }))
+  assert.equal((await markedDisconnected9).team, 1, 'the Worker must accept a host report for the exact disconnected peer seat')
+  await originalClosed9
+  const graceTicket9 = packet(host9, 'seat-takeover-ticket'); host9.send(JSON.stringify({ type: 'create-seat-takeover', team: 1 })); assert.equal((await graceTicket9).ok, false, 'the Worker must preserve the original player reconnect window before allowing takeover')
+  await new Promise(resolve => setTimeout(resolve, 20_050))
+  const ticket9 = packet(host9, 'seat-takeover-ticket'); host9.send(JSON.stringify({ type: 'create-seat-takeover', team: 1 })); const issued9 = await ticket9
+  assert.equal(issued9.ok, true, 'only a disconnected registered seat in a started room should receive a takeover ticket')
+  assert.equal(issued9.team, 1)
+  assert.ok(issued9.expiresAt > Date.now() && issued9.expiresAt <= Date.now() + 10 * 60_000, 'takeover tickets should have a short expiry')
+  const originalReturn9 = await connect(origin.replace('http:', 'ws:')); sockets.push(originalReturn9)
+  const originalReturnJoin9 = packet(originalReturn9, 'joined'); originalReturn9.send(JSON.stringify({ type: 'join', code: code9, seatToken: originalSeat9.seatToken, nickname: '原玩家重連' })); assert.equal((await originalReturnJoin9).peerId, 'p1', 'the original player must keep the reconnect right while an unused takeover ticket exists')
+  const originalReturnLeft9 = packet(host9, 'peer-left', 5000, message => message.peerId === 'p1'); originalReturn9.close(); await originalReturnLeft9
+  await new Promise(resolve => setTimeout(resolve, 20_050))
+  const refreshedTicket9 = packet(host9, 'seat-takeover-ticket'); host9.send(JSON.stringify({ type: 'create-seat-takeover', team: 1 })); const issuedAfterReturn9 = await refreshedTicket9
+  assert.equal(issuedAfterReturn9.ok, true, 'a fresh disconnect after original-player reconnect should allow a new grace-bound ticket')
+  const replacement9 = await connect(origin.replace('http:', 'ws:')); sockets.push(replacement9)
+  const replacementNotice9 = packet(host9, 'peer-joined', 5000, message => message.peerId === 'p1' && message.takeover === true)
+  const replacementJoin9 = packet(replacement9, 'joined'); replacement9.send(JSON.stringify({ type: 'join', code: code9, seatToken: originalSeat9.seatToken, takeoverToken: issuedAfterReturn9.ticket, nickname: '接手玩家' })); const replacementSeat9 = await replacementJoin9
+  assert.equal(replacementSeat9.peerId, 'p1', 'a one-time ticket should assign the exact disconnected seat')
+  assert.equal(replacementSeat9.nickname, '接手玩家', 'a takeover must replace the former player nickname with the new human identity')
+  assert.notEqual(replacementSeat9.seatToken, originalSeat9.seatToken, 'accepting takeover must rotate and revoke the previous seat token')
+  const takeoverNoticeData9 = await replacementNotice9
+  assert.equal(takeoverNoticeData9.team, 1, 'the host must be told that a visitor claimed the released AI seat')
+  assert.equal(takeoverNoticeData9.nickname, '接手玩家', 'the host must learn who took over the AI seat')
+  const replacementLeft9 = packet(host9, 'peer-left', 5000, message => message.peerId === 'p1'); replacement9.close(); await replacementLeft9
+  const oldTokenSocket9 = await connect(origin.replace('http:', 'ws:')); sockets.push(oldTokenSocket9)
+  const oldTokenRejected9 = packet(oldTokenSocket9, 'error')
+  oldTokenSocket9.send(JSON.stringify({ type: 'join', code: code9, seatToken: originalSeat9.seatToken }))
+  assert.match((await oldTokenRejected9).message, /戰局已開始/, 'the previous seat token must not reclaim a seat after a takeover rotation')
+  const spentTicketSocket9 = await connect(origin.replace('http:', 'ws:')); sockets.push(spentTicketSocket9)
+  const spentTicketRejected9 = packet(spentTicketSocket9, 'error')
+  spentTicketSocket9.send(JSON.stringify({ type: 'join', code: code9, takeoverToken: issuedAfterReturn9.ticket }))
+  assert.match((await spentTicketRejected9).message, /戰局已開始/, 'a consumed ticket must not be reused')
+  const revokedTicketSocket9 = await connect(origin.replace('http:', 'ws:')); sockets.push(revokedTicketSocket9)
+  const revokedTicketRejected9 = packet(revokedTicketSocket9, 'error')
+  revokedTicketSocket9.send(JSON.stringify({ type: 'join', code: code9, takeoverToken: issued9.ticket }))
+  assert.match((await revokedTicketRejected9).message, /戰局已開始/, 'the original reconnect must revoke any ticket issued for its earlier disconnect')
+  console.log('CLOUDFLARE SIGNAL WORKER E2E PASS：RTC 訊號、房主接手、一次性離席接手票券、公開邀請清單與戰績、離席重連與踢人封鎖')
 } catch (error) {
   console.error(logs)
   throw error

@@ -1,15 +1,19 @@
 # Multiplayer Verification Report
 
-Date: 2026-12-23
+Date: 2026-12-31
 
-## Current TURN implementation candidate (2026-12-28; not validated)
+## Current zero-paid policy and Authority Pages candidate (2027-01-01; not deployed)
 
-- V2 no longer reads `VITE_ICE_SERVERS`; it obtains TURN ICE servers from the signaling Worker before opening the signaling socket. The Worker credential request TTL is now six hours. The removed legacy prototype was STUN-only and is not a published entry.
-- With `VITE_ICE_TRANSPORT_POLICY=relay`, missing, invalid, or timed-out Worker credentials now reject create/join before signaling. The network E2E has a separate relay-policy Vite server and a mocked HTTP 503 preflight case; neither that E2E nor the Worker test was run in this work session.
+- The user requires no paid plans or services that can automatically bill. The currently deployed Pages version uses free STUN-assisted WebRTC direct connections; the unshipped candidate switches public multiplayer to the Workers Free SQLite Durable Object Authority over WSS. The browser does not request `/turn-credentials`; the Worker compatibility endpoint always returns HTTP 503 and never calls a TURN provider, even if legacy secrets are present. No paid TURN is configured. Current P2P may fail on restricted NAT or UDP-blocked networks.
+- The Pages candidate sets `VITE_AUTH_SERVER_URL` to the Worker `/authority` endpoint and `VITE_AUTH_TRANSPORT=websocket`; the post-deployment rebuild uses matching values and a new two-browser live smoke requires both clients to exchange Worker packets. Static review only; no tests, build, E2E, or deployment were run. Free quota failures must stop/report without paid fallback. Older TURN provisioning notes below are historical and superseded.
+
+## Historical TURN implementation notes (2026-12-28; superseded by zero-paid policy)
+
+- At that historical point V2 obtained TURN ICE servers from the signaling Worker before opening the signaling socket, with six-hour credentials. That design is superseded: current code does not request credentials and the Worker compatibility endpoint always returns HTTP 503.
+- The historical relay-policy design rejected create/join when credentials were unavailable. Current public V2 rejects relay-only configuration before signaling and supports free STUN/direct P2P only.
 - Public match result storage now keeps a seven-day durable receipt for `roomCode:roundId`: identical retries are idempotent, conflicting payloads are rejected, and the existing recent-history entry is not replaced. The Worker E2E includes a conflicting same-round case but has not been run.
-- 2026-12-28 read-only Cloudflare inspection found no Worker secrets; deployment history currently ends at 2026-12-18. A public GET to `/turn-credentials` with the approved Pages Origin returns HTTP 503 `TURN relay is not configured`. The local Worker candidate can vend short-lived credentials, but public TURN is not enabled and no relay-only pair has been verified.
-- Cloudflare's current guide (updated 2026-12-18) recommends newly created `k1` TURN keys, which support signed fallback when key lookup fails. Create with `npx cf realtime turn keys create --name nanhai-conquest-production`; the creating identity needs Realtime Admin/Realtime/Calls Write. This machine's Wrangler OAuth login has no Realtime/Calls scope and the `cf` CLI is not authenticated, so no key or Worker secret was created. Do not paste key material into chat or the repository.
-- Cloudflare currently lists 1,000 GB/month free, then US$0.05 per GB of TURN egress. TURN remains explicitly disabled until the authorized account identity is available; after provisioning, validate `iceTransportPolicy: relay` from an external UDP-restricted browser and confirm a nominated `relay` candidate plus an in-game action. Sources: [credential guide](https://developers.cloudflare.com/realtime/turn/generate-credentials/) · [pricing FAQ](https://developers.cloudflare.com/realtime/turn/faq/).
+- 2026-12-28 read-only Cloudflare inspection found no Worker secrets and a public HTTP 503. That was the historical unconfigured-service state; the current Worker deliberately keeps the endpoint disabled regardless of legacy secrets.
+- No TURN key or Worker secret should be created under the current zero-paid policy. Historical provider pricing and credential research are retained only as background, not as implementation or release instructions. Restricted NAT relay-only verification is excluded from release gates.
 
 ## Current local worktree: nuclear-era authority room rule
 
@@ -29,7 +33,7 @@ Date: 2026-12-23
 - Latest UDP-egress-blocked boundary: PASS on app SHA `33f38a4f479a909c66cbd8b8c50a602863d06215`, run `50147002633`, room `WV9SL8`. The guest retained TCP signaling but could not open the P2P DataChannel and displayed the explicit no-TURN limitation. This verifies the supported failure boundary, not connectivity through UDP-restricted NAT.
 - Lossy cross-network runs `50106398239` (`f0bc349`) and `50111830250` (`107e49f`) completed 120 minutes with 478/478 intervals, zero recovered ICE disconnects, and a guest action applied on the host. Run `50111830250` nominated `srflx/srflx`, RTT 224 ms, and snapshots remained fresh after signaling became unavailable (maximum age 3,126 ms). Run `50136922663` (`56ae95e`) completed 120 minutes: 479/479 intervals, zero recovered ICE disconnects, guest action applied, nominated `srflx/srflx`, RTT 238 ms, and maximum snapshot age 3,285 ms while the signaling service was unavailable and the DataChannel stayed open. Lossy 120-minute runs `50146516356` (`33f38a4`), `50154881063` (`e2bf6c2`), and `50209167017` (`42aa3b3`) completed successfully; `50209167017` is the newest test of the unchanged current network implementation.
 - Two earlier lossy 120-minute runs have now completed successfully: run `50094085262` on app SHA `e73be8879123ac9aac146af1744750821f9240aa` completed 480/480 intervals, applied a guest game action, had zero recovered ICE disconnects, and kept snapshots live after signaling became unavailable (max snapshot age 715 ms). Run `50073749814` on app SHA `349da9e583acc06e52d0e280732d3480e8ad109b` completed 478 intervals, applied a guest game action and had zero recovered ICE disconnects (max snapshot age 2,141 ms). These confirm two tested lossy STUN routes on those app revisions; they do not prove TURN or all NAT/ISP conditions.
-- TURN credential vending and relay-only ICE configuration exist in code, but `wrangler secret list` is empty and the public `/turn-credentials` endpoint returns the expected HTTP 503 `TURN relay is not configured`. Cloudflare TURN remains disabled; relay-only connectivity, multi-ISP coverage, human usability, and player balance remain open.
+- Current public code does not vend TURN credentials: the compatibility endpoint always returns HTTP 503 without contacting a provider, and relay-only configuration is rejected before signaling. TURN relay success is excluded by the zero-paid policy. Multi-ISP coverage, human usability, and player balance remain open within the free STUN/direct-P2P path.
 
 ## Historical five-minute cross-network P2P retests (2026-12-16/17)
 
@@ -43,10 +47,10 @@ Date: 2026-12-23
 
 ## ICE configuration diagnostics
 
-- `VITE_ICE_SERVERS` is validated at runtime; malformed server lists and TURN URLs without credentials now produce specific configuration errors instead of silently falling back to public STUN.
-- `VITE_ICE_TRANSPORT_POLICY=relay` forces TURN-only candidate selection and reports a clear error when TURN is not configured. Browser checks cover default `all`, valid `relay`, malformed JSON, missing TURN, and missing credentials.
+- Historical behavior only: an older build parsed `VITE_ICE_SERVERS` at runtime and reported malformed lists or credential-less TURN URLs. The current public candidate deliberately does not read this variable; `rtcConfiguration()` supplies built-in free STUN servers and rejects any `VITE_ICE_TRANSPORT_POLICY` value other than `all` before signaling. Node Authority separately rejects TURN URLs in `AUTHORITY_ICE_SERVERS`.
+- Historical behavior on the then-deployed build: `VITE_ICE_TRANSPORT_POLICY=relay` attempted TURN-only candidate selection. This behavior is superseded; the current candidate rejects relay policy and all TURN URLs before signaling. The old browser checks are historical evidence only, not current expectations.
 - Local verification: `npm run build` and `npm run test:v2-network-e2e` passed. The network E2E also passed eight-seat RTC mesh, action delivery, disconnect AI takeover, and seat reclaim.
-- This validates configuration handling only. No TURN service or credentials are configured, so successful relay connectivity and UDP-restricted NAT remain unverified.
+- Those validation results apply to the historical build and do not verify current candidate behavior. No TURN service or credentials were configured; successful relay connectivity remains outside the current zero-paid release scope.
 
 ## Public signaling service
 
@@ -70,10 +74,10 @@ Date: 2026-12-23
 - PASS on 2026-12-17, local Chromium host and guest joined through the local signaling process; twenty consecutive 15-second checks passed. The guest DataChannel stayed open and a fresh host checkpoint arrived in every interval; no ICE recovery was needed.
 - Scope: both browser contexts share one computer and network. This catches local app/channel stalls but does not verify external NAT paths, packet-loss tolerance, TURN, multi-hour reliability, or separate ISP connectivity. Cross-network runs are tracked separately above.
 
-## Optional server-authoritative experiment (not the public game mode)
+## Authority endpoint and Pages candidate
 
 - Endpoint: `wss://nanhai-conquest-signal.vote-platform-api.workers.dev/authority`.
-- Cloudflare Durable Object authority remains available as an experiment. The GitHub Pages build configuration now omits `VITE_AUTH_SERVER_URL`; the public game sends no gameplay commands or simulation state to this endpoint.
+- Cloudflare Durable Object Authority is the selected public target for the unshipped Pages candidate. The deployed Pages version remains P2P until a complete candidate is published. The new live Authority smoke and exact-SHA validation have not run.
 - A recent Worker deployment received a new version ID, but the first public E2E ran before the existing Durable Object adopted that code and timed out on an expected error response. Do not treat that run as verification of the latest authority code.
 - Local authority E2E remains covered by the Pages workflow. Neither it nor the older cross-network WSS smoke verifies public WebRTC P2P or TURN relay behavior.
 
@@ -116,35 +120,32 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - PASS, Actions run `49889014960`: eight minutes, 32 consecutive 15-second checks, zero ICE disconnects, DataChannel stayed open, snapshots remained fresh, and a guest training action applied in the host simulation. Both selected ICE candidates were `srflx`; guest measured 268 ms RTT.
 - This verifies one lossy network profile and one STUN-assisted path. TURN, some UDP-restricted NAT configurations, transient recovery during longer runs, and multi-hour stability remain unverified.
 
-## TURN relay feasibility update (2026-12-17)
+## Historical TURN relay feasibility research (2026-12-17; rejected by zero-paid policy)
 
-- Cloudflare offers managed Realtime TURN for standalone WebRTC P2P. It relays encrypted packets without simulating or authorizing the match, preserving host-browser simulation while adding an external relay path. Cloudflare says WebRTC DTLS protects DataChannel content end-to-end; the relay still handles connection metadata such as client addresses, ports and timing. Sources: [TURN privacy FAQ](https://developers.cloudflare.com/realtime/turn/faq/) and [TURN service](https://developers.cloudflare.com/realtime/turn/).
-- The existing signaling Worker now issues 24-hour temporary ICE credentials, keeps the long-lived key in Worker secrets, validates the origin and returned ICE servers, and rate-limits credential requests. The browser retains direct STUN and adds TURN as a fallback. Cloudflare documents TURN client transports over UDP, TCP and TLS, including TLS over TCP 443. Sources: [credential generation](https://developers.cloudflare.com/realtime/turn/generate-credentials/) and [TURN service ports](https://developers.cloudflare.com/realtime/turn/).
-- Current published billing is $0.05/GB of egress from Cloudflare to TURN clients, with 1,000 GB/month free; billing includes TURN overhead after successful authentication. Verify the account's current billing terms before enabling. Source: [TURN pricing FAQ](https://developers.cloudflare.com/realtime/turn/faq/).
-- Decision boundary: no TURN key has been created, `wrangler secret list` is empty, and the current public `/turn-credentials` endpoint returns HTTP 503. Direct STUN-assisted P2P and the tested UDP-block failure message are the supported behavior today. Enabling requires creating a Realtime TURN key (Cloudflare documents Realtime Admin permission), storing `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` as Worker secrets and deploying the Worker. Do not call TURN connectivity supported until an external UDP-blocked guest forms a nominated `relay` ICE pair and applies an in-game action. This enables packet relay only; it does not add a game-state server.
+- Cloudflare Realtime TURN was researched as a possible P2P relay. It can incur usage charges after its free allowance and does not fit the user's no-paid-services requirement.
+- Do not provision a TURN key, store TURN secrets, deploy a relay path, or schedule relay-only validation. Public multiplayer stays on free STUN/direct P2P; UDP-restricted networks may fail. Current implementation and release gates are recorded at the top of this report.
 
 ## UDP-restricted cross-network boundary
 
 - Command: `P2P_NETWORK_PROFILE=udp-blocked P2P_SOAK_MINUTES=0 npm run test:cross-network-p2p`.
 - PASS, Actions run `49894874494`, room `A7R9SW`: the GitHub guest runner's UDP egress was rejected on `eth0`; TCP WebSocket signaling still reached the room and created an RTC peer, but ICE only gathered a `host` candidate and no game DataChannel opened.
 - The guest UI explicitly reported that WebRTC direct connection failed, the network may restrict UDP/NAT traversal, and this version has no TURN relay. The guest workflow completed successfully only after asserting this exact supported-boundary message; its cleanup removed the temporary firewall rule.
-- This is a controlled UDP-egress-block experiment, not a test of every symmetric/restricted NAT implementation. The current public build cannot carry a match through this path until a TURN service is configured and tested.
+- This is a controlled UDP-egress-block experiment, not a test of every symmetric/restricted NAT implementation. Under the current zero-paid policy this path remains unsupported; the UI must state that direct P2P failed and the room cannot start on this network.
+- The current unrun fixture now accepts only a direct TCP ICE pair if a connection succeeds, rejects either candidate being `relay`, and otherwise requires the explicit free-direct failure message. This tightens the release contract; it is not a new network result.
 
 ## UDP-restricted retest on deployed SHA `349da9e`
 
 - Actions run `50075153324` applied an `iptables` UDP egress rejection, but the guest reached a visible “準備開戰” button. That button is intentionally shown while the P2P connection is still negotiating, so its visibility did not prove a data channel had opened. Run `50076006719` added route inspection but confirmed the measurement error: the lobby looked ready while no nominated ICE candidate pair existed.
 - Commit `e25076f` added nominated ICE route inspection, and `8dc35b3` changed the probe to wait for an open `game-*` RTCDataChannel or the explicit no-TURN error. Actions run `50079993444` confirmed a real UDP-blocked failure: only `host` candidates were gathered, STUN returned 701 timeouts, and the data channel stayed closed after 90 seconds.
 - That run exposed a recovery bug: handling an offer or answer called `markPeerRecovered()` before ICE connected, resetting retry counts during repeated unsuccessful negotiations. The fix now resets retry counts only after the peer connection, ICE transport, or RTCDataChannel actually recovers. Re-run the UDP-blocked case against the fix before claiming its user-facing failure path is verified.
+- The guest-side candidate now treats TURN relay as forbidden even if a route is nominated; direct TCP is the only acceptable success route. This specification change has not been executed against a cross-network runner.
 
-## Cloudflare TURN credential provisioning and relay verification (updated 2026-12-28)
+## Historical Cloudflare TURN research (2026-12-28; not a current task)
 
-- The existing signaling Worker now has a `/turn-credentials` route. When TURN secrets are absent it returns HTTP 503 and the browser falls back to the existing STUN-only direct path. The current public Worker has no TURN secrets configured; therefore TURN relay is still disabled and no TURN traffic or usage charge is generated.
-- Once configured, the Worker requests six-hour credentials from Cloudflare Realtime and returns only the temporary ICE server list. The long-lived TURN key remains in Worker secrets. Requests are origin-checked, capped at 20 per source IP per hour, and the IP itself is stored only as a SHA-256-derived key. The signaling Worker still exchanges room/signaling metadata; host-browser simulation and WebRTC end-to-end encryption remain unchanged.
-- Provisioning sequence: authorize `cf` CLI with a Cloudflare identity that has Realtime Admin (or Realtime / Calls Write); create the key with `npx cf realtime turn keys create --name nanhai-conquest-production`; securely set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` using `npx wrangler secret put ... --config server/signal-worker/wrangler.toml`; deploy the signaling Worker. Never put the dashboard/API/key secret in the browser bundle, chat, or repository. The current Wrangler login lacks those scopes and `cf` CLI is logged out, so this sequence is pending account authorization.
-- Cloudflare currently documents 1,000 GB/month free, then US$0.05 per GB of TURN egress to clients. TURN is an external packet relay; it does not simulate matches or decrypt WebRTC DataChannel payloads. [Cloudflare credential guide](https://developers.cloudflare.com/realtime/turn/generate-credentials/) · [Cloudflare pricing FAQ](https://developers.cloudflare.com/realtime/turn/faq/).
-- Provider feasibility research: Cloudflare lists TURN client transport options over UDP on ports 3478/443, TCP on 3478/80, and TLS/TCP on 5349/443. For a network that blocks UDP egress but permits outbound TCP 443, the candidate to test is `turns:turn.cloudflare.com:443?transport=tcp`; the provider states TURN/TCP relay mode under RFC 6062 is unsupported, so this must be validated with actual browser ICE candidates and should not be represented as covering every TCP-only firewall. The global service excludes Cloudflare's China Network. Sources: [service ports and limits](https://developers.cloudflare.com/realtime/turn/) and [TURN FAQ, TCP relay and region notes](https://developers.cloudflare.com/realtime/turn/faq/).
-- Local checks: five isolated Worker/credentials tests cover missing secrets, CORS/method rejection, short-lived credential request shape, redacted upstream failures, and the per-IP limit; the Worker E2E confirms the public route stays disabled without secrets. Build passed in the historical session. Still required before TURN can be called supported: authorize the Cloudflare identity, configure a real key, deploy the Worker, and rerun UDP-blocked connectivity until the selected candidate pair is `relay`. Current public verification remains HTTP 503 because secrets are not configured.
-- Both 120-minute lossy soaks listed in the previous revision have completed successfully; see the current status at the top of this report for interval counts and observed snapshot ages.
+- The earlier candidate could vend six-hour credentials when Worker secrets were configured. It is superseded by the current zero-paid policy: the browser never requests TURN credentials and the Worker endpoint always returns HTTP 503, even if legacy secrets exist. Do not create TURN keys or configure Worker secrets.
+- Historical provider research found that TURN egress could incur charges after the listed free allowance. The provider's transport and pricing notes are retained as background only: [service ports and limits](https://developers.cloudflare.com/realtime/turn/) · [pricing FAQ](https://developers.cloudflare.com/realtime/turn/faq/).
+- TURN provisioning, relay-only validation, and UDP-blocked relay success are excluded from current release gates. Current multiplayer work covers free STUN/direct P2P, explicit restrictive-NAT messaging, and separately tracked duration/ISP coverage.
+- Both 120-minute lossy soaks listed in the previous revision completed successfully; see the current status at the top of this report for interval counts and observed snapshot ages.
 
 ## Public match record multi-seat attestation (candidate, not validated)
 
@@ -152,8 +153,8 @@ That recorded run verifies two physical devices using server-authoritative DataC
 - The host and every consented human seat must submit the same normalized result fingerprint over their own Worker-authenticated room connection. A host-only result is stored as a pending attestation and is not visible in `/matches`; the Worker writes history only when all required human seats agree. Guests submit after restoring their own final checkpoint. A disconnected participant can rejoin with its seat token and attest later; if a required seat never returns, the record remains unpublished.
 - Worker E2E candidate covers single-seat pending, unanimous result persistence, duplicate-round idempotence, conflicting overwrite, nickname impersonation, reconnect rename, and hiding a registered human as AI. This candidate has not been executed. It reduces host-only result forgery but is not cryptographic proof that every client ran an uncompromised simulation; public match history remains unverified until exact-SHA validation.
 
-## 2026-12-28 最新連線診斷
+## Historical connection diagnosis (2026-12-28; superseded by zero-paid policy)
 
 - 公開 signaling Worker `/health` 回 HTTP 200，`{"ok":true,"sockets":0}`；服務有回應。
-- Cloudflare Worker `secret list` 為空；`/turn-credentials` 對 Pages Origin 回 HTTP 503 `TURN relay is not configured`。因此 STUN 直連成功的網路仍可使用 P2P，UDP 受限或嚴格 NAT 用戶目前無 TURN relay，不能建立可靠連線。
-- 要完成 TURN 修復，需 Cloudflare Realtime 帳號 owner 建立 API key id／API token，將兩者安全設為 signaling Worker secrets，再部署；驗收要包括異地 relay-only 雙端建房、加入與下指令。沒有憑證前，不能把多人連線列為已修復。
+- At that time the Worker had no TURN secrets and the endpoint returned HTTP 503. The current compatibility endpoint is deliberately disabled regardless of secrets, and the browser uses free STUN/direct P2P only.
+- Historical key provisioning and relay-only verification instructions are superseded and are not current work items. Do not create TURN keys or Worker secrets; restricted NAT and UDP-blocked networks may fail under the zero-paid policy.

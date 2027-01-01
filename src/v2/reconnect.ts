@@ -9,6 +9,12 @@ export type ReconnectState = 'transient' | 'timed-out' | 'room-ended' | 'duplica
 export const RECONNECT_TIMEOUT_MS = 60_000
 /** 與 src/v2/network.ts 的 PEER_DISCONNECT_GRACE_MS 一致：ICE 斷線後的寬限期。 */
 export const RECONNECT_GRACE_MS = 20_000
+/** 房主先保留離線席位供真人重連；逾時後才將該席交給 AI。 */
+export const HUMAN_SEAT_TAKEOVER_GRACE_MS = 20_000
+export const AUTHORITY_PERSISTENCE_CLOSE_CODE = 1013
+export const AUTHORITY_PERSISTENCE_CLOSE_REASON = 'room persistence unavailable'
+export const AUTHORITY_OVERSIZED_CLOSE_CODE = 1009
+export const AUTHORITY_OVERSIZED_CLOSE_REASON = 'snapshot exceeds transport limit'
 
 export const RECONNECT_STATE_COPY: Record<ReconnectState, string> = {
   transient: '網路短暫中斷，正在等待房主歸隊；戰局已暫停。',
@@ -22,7 +28,7 @@ export const RECONNECT_STATE_COPY: Record<ReconnectState, string> = {
  * 呼叫端應視為短暫中斷（transient），不要直接認定房間已結束。
  */
 export function classifyRoomError(message: unknown, code?: unknown): ReconnectState | null {
-  if (code === 'room-ended') return 'room-ended'
+  if (code === 'room-ended' || code === 'snapshot-too-large') return 'room-ended'
   if (code === 'duplicate-seat') return 'duplicate'
   if (code === 'room-full' || code === 'room-started') return 'transient'
   const text = typeof message === 'string' ? message : ''
@@ -30,6 +36,10 @@ export function classifyRoomError(message: unknown, code?: unknown): ReconnectSt
   if (/仍在連線中|重複加入|已在連線/.test(text)) return 'duplicate'
   if (/逾時|連線逾時|timeout/i.test(text)) return 'timed-out'
   return null
+}
+
+export function classifyAuthoritySocketClose(code: unknown, reason: unknown): ReconnectState | null {
+  return code === AUTHORITY_PERSISTENCE_CLOSE_CODE && reason === AUTHORITY_PERSISTENCE_CLOSE_REASON || code === AUTHORITY_OVERSIZED_CLOSE_CODE && reason === AUTHORITY_OVERSIZED_CLOSE_REASON ? 'room-ended' : null
 }
 
 export function reconnectTimedOut(startedAt: number, now = Date.now(), timeoutMs = RECONNECT_TIMEOUT_MS): boolean {

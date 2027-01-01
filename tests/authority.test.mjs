@@ -39,6 +39,29 @@ async function connect(url) {
   return socket
 }
 
+test('Node Authority 拒絕任何 TURN 中繼設定以維持零付費連線', async t => {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['server/authority.mjs'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, AUTHORITY_HOST: '127.0.0.1', AUTHORITY_PORT: String(port), AUTHORITY_ICE_SERVERS: JSON.stringify([{ urls: 'turn:relay.example.invalid:3478', username: 'unused', credential: 'unused' }]) },
+    stdio: 'ignore'
+  })
+  t.after(async () => {
+    child.kill()
+    if (child.exitCode === null) await once(child, 'exit').catch(() => {})
+  })
+  const url = `ws://127.0.0.1:${port}`
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  const socket = await connect(url)
+  t.after(() => socket.close())
+  const rejected = packet(socket, value => value.type === 'error')
+  socket.send(JSON.stringify({ type: 'rtc-offer', description: { type: 'offer', sdp: 'v=0\\r\\n' } }))
+  assert.match((await rejected).message, /只允許 STUN URL.*停用 TURN/)
+})
+
 test('authoritative server runs an eight seat 4v4 match and reclaims a disconnected seat', async t => {
   const port = await freePort()
   const child = spawn(process.execPath, ['server/authority.mjs'], {
@@ -118,6 +141,15 @@ test('authoritative server runs an eight seat 4v4 match and reclaims a disconnec
   players[7].send(JSON.stringify({ type: 'action', roundId: 1, requestId: randomUUID(), action: { kind: 'command', mode: 'guard', x: 1280, y: 820, ids: [infantry.id] } }))
   const guardCheckpoint = await guardSnapshot
   assert.ok(guardCheckpoint.state.state.units.find(unit => unit.id === infantry.id).guardPoint, '權威伺服器應同步守衛位置')
+  const behaviorDefenseSnapshot = packet(players[7], p => p.type === 'snapshot' && p.state.state.units.some(unit => unit.id === infantry.id && unit.behavior === 'defense'))
+  players[7].send(JSON.stringify({ type: 'action', roundId: 1, requestId: randomUUID(), action: { kind: 'command', mode: 'behavior-defense', x: 1280, y: 820, ids: [infantry.id] } }))
+  assert.equal((await behaviorDefenseSnapshot).state.state.units.find(unit => unit.id === infantry.id).behavior, 'defense', '權威伺服器必須保留 behavior-defense 模式')
+  const invalidProducer = packet(players[7], p => p.type === 'error' && p.requestId === 'node-training-invalid-producer')
+  players[7].send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'node-training-invalid-producer', action: { kind: 'train', unit: 'infantry', producerId: 999999 } }))
+  assert.match((await invalidProducer).message, /所選建築不是可訓練步兵的兵營/, '權威伺服器必須保留並驗證選取的 producerId')
+  const invalidCommand = packet(players[7], p => p.type === 'error' && p.requestId === 'node-command-unknown-unit')
+  players[7].send(JSON.stringify({ type: 'action', roundId: 1, requestId: 'node-command-unknown-unit', action: { kind: 'command', mode: 'guard', x: 1280, y: 820, ids: [999999] } }))
+  assert.match((await invalidCommand).message, /操作未成功/, '權威伺服器不得回報模擬器已拒絕的單位命令成功')
 
   players[7].send(JSON.stringify({ type: 'action', roundId: 1, requestId: randomUUID(), action: { kind: 'advance' } }))
   const advanced = await packet(players[7], p => p.type === 'snapshot' && p.state.state.era[7] > 0)
@@ -183,13 +215,15 @@ test('authoritative server A-22：加入前洽談不佔席位，入房洽談狀�
   host.send(JSON.stringify({ type: 'create', capacity: 2, mode: 'ffa', map: 'strait', faction: 'jianguo', clientId: randomUUID() }))
   const room = await created
 
-  const started = packet(host, p => p.type === 'pre-join-chat-started')
+  const started = packet(host, p => p.type === 'pre-join-chat-started' && p.code === room.code)
   const visitor = await connect(url); sockets.push(visitor)
   const opened = packet(visitor, p => p.type === 'pre-join-chat-opened')
   visitor.send(JSON.stringify({ type: 'pre-join-chat', code: room.code, nickname: '洽談訪客' }))
   const openedMsg = await opened
   assert.match(openedMsg.visitorId, /^v[1-9][0-9]*$/)
-  assert.equal((await started).nickname, '洽談訪客')
+  const startedMsg = await started
+  assert.equal(startedMsg.nickname, '洽談訪客')
+  assert.equal(startedMsg.code, room.code, 'host-side start events must carry the room code used by the client stale-room guard')
   const toHost = packet(host, p => p.type === 'pre-join-chat' && p.text === '你好，請問要開戰嗎？')
   visitor.send(JSON.stringify({ type: 'pre-join-chat', text: '你好，請問要開戰嗎？', messageId: 'a-1' }))
   assert.equal((await toHost).messageId, 'a-1')
@@ -212,7 +246,10 @@ test('authoritative server A-22：加入前洽談不佔席位，入房洽談狀�
 
   // 房主主動結束另一場洽談時，訪客收到 ended 通知。
   // 先關掉第一位訪客（一間房一次只談一方），等伺服器清掉洽談名額。
+  const visitorLeft = packet(host, p => p.type === 'pre-join-chat-left' && p.visitorId === openedMsg.visitorId)
   visitor.close()
+  const visitorLeftMsg = await visitorLeft
+  assert.equal(visitorLeftMsg.code, room.code, 'host-side departure events must carry the room code used by the client stale-room guard')
   await new Promise(resolve => setTimeout(resolve, 500))
   const visitor2 = await connect(url); sockets.push(visitor2)
   const opened2 = packet(visitor2, p => p.type === 'pre-join-chat-opened')

@@ -84,10 +84,9 @@ try {
         window.__iceConfigChecks = {
           defaultPolicy: resolveRtcConfiguration('[]').iceTransportPolicy,
           defaultStunCount: resolveRtcConfiguration('[]').iceServers.length,
-          relayPolicy: resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478","username":"test","credential":"test"}]', 'relay').iceTransportPolicy,
           malformed: collectError(() => resolveRtcConfiguration('{')),
-          relayWithoutTurn: collectError(() => resolveRtcConfiguration('[]', 'relay')),
-          missingTurnCredentials: collectError(() => resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478"}]'))
+          relayPolicy: collectError(() => resolveRtcConfiguration('[]', 'relay')),
+          turnUrl: collectError(() => resolveRtcConfiguration('[{"urls":"turn:turn.example.test:3478","username":"test","credential":"test"}]'))
         }
       }
       const state = { ready: [], joined: [], left: [], messages: [], statuses: [], disconnects: 0, promoted: null }
@@ -104,24 +103,20 @@ try {
     }, i === 0)
     pages.push(page)
   }
-
   const turnCredentialRequests = Array(pages.length).fill(0)
   for (const [index, page] of pages.entries()) {
-    await page.evaluate(() => { window.__turnCredentialRequests = 0 })
-    await page.route('**/turn-credentials', async route => {
+    await page.route('**/turn-credentials', route => {
       turnCredentialRequests[index]++
-      await page.evaluate(count => { window.__turnCredentialRequests = count }, turnCredentialRequests[index])
-      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: JSON.stringify({ iceServers: [{ urls: 'turn:turn.example.invalid:3478?transport=udp', username: 'e2e-short-lived-user', credential: 'e2e-short-lived-secret' }] }) })
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'TURN relay is disabled by the zero-paid-services policy' }) })
     })
   }
 
   const iceChecks = await pages[0].evaluate(() => window.__iceConfigChecks)
   assert.equal(iceChecks.defaultPolicy, 'all')
   assert.equal(iceChecks.defaultStunCount, 5)
-  assert.equal(iceChecks.relayPolicy, 'relay')
   assert.match(iceChecks.malformed, /JSON 陣列/)
-  assert.match(iceChecks.relayWithoutTurn, /relay-only 需要 TURN/)
-  assert.match(iceChecks.missingTurnCredentials, /username 與 credential/)
+  assert.match(iceChecks.relayPolicy, /僅支援免費 STUN 直連/)
+  assert.match(iceChecks.turnUrl, /只允許 STUN URL/)
 
   const protocolHostCode = await pages[0].evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
@@ -159,40 +154,11 @@ try {
   assert.deepEqual(protocolRejectPacket, { packet: { type: 'protocol-rejected', message: '房間遊戲版本不相容；請重新整理後再加入。' }, peerId: 'host' })
   await Promise.all([pages[0].evaluate(() => window.__protocolRejectHost.close()), pages[1].evaluate(() => window.__protocolRejectGuest.close())])
 
-  const retryContext = await browser.newContext()
-  contexts.push(retryContext)
-  const retryPage = await retryContext.newPage()
-  let retryTurnResponses = 0
-  await retryPage.route('**/turn-credentials', route => {
-    retryTurnResponses++
-    if (retryTurnResponses === 1) return route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: JSON.stringify({ error: 'temporary outage' }) })
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: JSON.stringify({ iceServers: [{ urls: 'turn:turn.example.invalid:3478?transport=udp', username: 'retry-user', credential: 'retry-secret' }] }) })
-  })
-  await retryPage.goto('http://127.0.0.1:' + relayWebPort + '/')
-  const turnRecovery = await retryPage.evaluate(async () => {
-    const { V2Multiplayer } = await import('/src/v2/network.ts')
-    const network = new V2Multiplayer()
-    network.resetPeerIceServers()
-    await network.preparePeerIceServers()
-    const afterFailure = (network.p2pIceServers || []).some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => url.startsWith('turn:')))
-    const retryAt = network.turnCredentialsRetryAt
-    network.turnCredentialsRetryAt = 0
-    await network.preparePeerIceServers()
-    const afterRecovery = (network.p2pIceServers || []).some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => url.startsWith('turn:')))
-    await network.preparePeerIceServers()
-    return { afterFailure, retryAt, afterRecovery }
-  })
-  assert.equal(turnRecovery.afterFailure, false, 'temporary Worker failure should preserve STUN fallback')
-  assert.ok(turnRecovery.retryAt > Date.now(), 'failed TURN credentials should schedule a bounded retry')
-  assert.equal(turnRecovery.afterRecovery, true, 'a later successful credential response should add TURN within the same room')
-  assert.equal(retryTurnResponses, 2, 'successful STUN-only rooms should retry unavailable TURN credentials after backoff')
-
   const timeoutRelayDiagnostic = await pages[0].evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
     const network = new V2Multiplayer()
     const statuses = []
     let connectionState = null
-    network.turnRelayNotice = 'TURN 中繼未設定；此網路可能需要 TURN 才能連線。'
     network.onStatus = message => statuses.push(message)
     network.onConnectionState = state => { connectionState = state }
     network.closePeer = () => {}
@@ -201,30 +167,30 @@ try {
     return { statuses, connectionState }
   })
   assert.equal(timeoutRelayDiagnostic.statuses.length, 1, 'peer retry exhaustion should report one network diagnosis')
-  assert.match(timeoutRelayDiagnostic.connectionState?.message ?? '', /TURN 中繼未設定/, 'the visible connection-state path should carry the TURN diagnosis after peer retries are exhausted')
+  assert.match(timeoutRelayDiagnostic.connectionState?.message ?? '', /免費 STUN 直連.*受限 NAT/, 'the visible connection-state path should explain the free direct-connect boundary after peer retries are exhausted')
   assert.equal(timeoutRelayDiagnostic.connectionState?.message, timeoutRelayDiagnostic.statuses[0], 'home status and in-match connection gate should receive the same timeout diagnosis')
 
   const relayContext = await browser.newContext()
   contexts.push(relayContext)
   const relayPage = await relayContext.newPage()
-  await relayPage.route('**/turn-credentials', route => route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: JSON.stringify({ error: 'TURN relay is not configured' }) }))
   await relayPage.goto('http://127.0.0.1:' + relayWebPort + '/')
+  let relayCredentialRequests = 0
+  await relayPage.route('**/turn-credentials', route => {
+    relayCredentialRequests++
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'TURN relay is disabled by the zero-paid-services policy' }) })
+  })
   const relayPreflight = await relayPage.evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
     const network = new V2Multiplayer()
     try { await network.create(2); return { message: '', role: network.role, code: network.code } }
     catch (error) { return { message: error instanceof Error ? error.message : String(error), role: network.role, code: network.code } }
   })
-  assert.match(relayPreflight.message, /目前網路需 TURN 中繼，尚未設定 TURN 服務/,'relay-only should name missing TURN configuration instead of reporting a generic network failure')
-  assert.equal(relayPreflight.role, null, 'relay-only must stop before opening signaling when the Worker has no TURN credentials')
+  assert.match(relayPreflight.message, /僅支援免費 STUN 直連.*受限 NAT/,'relay-only should clearly state that the free build has no TURN relay')
+  assert.equal(relayPreflight.role, null, 'relay-only must stop before opening signaling in the zero-paid build')
   assert.equal(relayPreflight.code, '')
+  assert.equal(relayCredentialRequests, 0, 'relay-only rejection must not request paid TURN credentials')
 
-  const directContext = await browser.newContext()
-  contexts.push(directContext)
-  const directPage = await directContext.newPage()
-  await directPage.route('**/turn-credentials', route => route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: JSON.stringify({ error: 'TURN relay is not configured' }) }))
-  await directPage.goto('http://127.0.0.1:' + webPort + '/')
-  const directPreflight = await directPage.evaluate(async () => {
+  const directPreflight = await pages[0].evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
     const network = new V2Multiplayer()
     await network.create(2)
@@ -232,8 +198,8 @@ try {
     network.close()
     return result
   })
-  assert.equal(directPreflight.role, 'host', 'direct ICE can still create a room when TURN is unavailable')
-  assert.match(directPreflight.notice, /HTTP 503.*STUN 直連.*需要 TURN/, 'normal room creation must preflight TURN and expose the STUN fallback warning')
+  assert.equal(directPreflight.role, 'host', 'direct ICE can create a room without a TURN preflight')
+  assert.equal(directPreflight.notice, '', 'normal room creation should not depend on a paid relay service')
 
   const host = pages[0]
   await host.evaluate(() => window.__v2Network.create(4))
@@ -244,23 +210,18 @@ try {
   for (const page of pages) {
     await waitFor(page, () => window.__v2Network.connectedCount === (window.__v2Network.role === 'host' ? 3 : 1), 'RTC peer mesh did not open')
   }
-  assert.deepEqual(turnCredentialRequests, [2, 2, 1, 1], 'each host and guest should check TURN before opening each normal P2P room')
+  assert.deepEqual(turnCredentialRequests, [0, 0, 0, 0], 'direct rooms must not request paid TURN credentials')
   assert.equal(await pages[1].evaluate(() => window.__v2Network.team), 1)
   assert.equal(await pages[2].evaluate(() => window.__v2Network.team), 2)
   assert.equal(await pages[3].evaluate(() => window.__v2Network.team), 3)
 
   await pages[1].evaluate(() => window.__v2Network.restartPeer('p1',window.__v2Network.peers.get('p1')))
-  await waitFor(host, () => window.__turnCredentialRequests > 0, 'host did not request TURN credentials after a direct ICE restart was needed')
-  await waitFor(pages[1], () => window.__turnCredentialRequests > 0, 'guest did not request TURN credentials before asking for ICE restart')
-  await waitFor(host, () => window.__v2Network.peers.get('p1')?.connection.getConfiguration().iceServers?.some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => url.startsWith('turn:'))), 'host did not apply the returned TURN credentials to its restarted peer')
-  await waitFor(pages[1], () => window.__v2Network.peers.get('p1')?.connection.getConfiguration().iceServers?.some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => url.startsWith('turn:'))), 'guest did not apply the returned TURN credentials before its restart request')
   await waitFor(host, () => ['connected','completed'].includes(window.__v2Network.peers.get('p1')?.connection.iceConnectionState) && window.__v2Network.peers.get('p1')?.restartAttempts === 0, 'host could not restore its ICE path after a guest restart request')
   await waitFor(pages[1], () => ['connected','completed'].includes(window.__v2Network.peers.get('p1')?.connection.iceConnectionState) && window.__v2Network.connectedCount === 1, 'guest lost its peer during ICE restart')
   await host.evaluate(() => window.__v2Network.restartPeer('p2',window.__v2Network.peers.get('p2')))
-  await waitFor(pages[2], () => window.__turnCredentialRequests > 0, 'guest did not request TURN credentials after receiving a host-initiated ICE restart offer')
-  await waitFor(pages[2], () => window.__v2Network.peers.get('p2')?.connection.getConfiguration().iceServers?.some(server => (typeof server.urls === 'string' ? [server.urls] : server.urls || []).some(url => url.startsWith('turn:'))), 'guest did not apply TURN credentials received for a host-initiated restart')
   await waitFor(host, () => ['connected','completed'].includes(window.__v2Network.peers.get('p2')?.connection.iceConnectionState) && window.__v2Network.peers.get('p2')?.restartAttempts === 0, 'host-initiated ICE restart did not restore its second guest')
   await waitFor(pages[2], () => ['connected','completed'].includes(window.__v2Network.peers.get('p2')?.connection.iceConnectionState), 'guest did not complete the host-initiated ICE restart')
+  assert.deepEqual(turnCredentialRequests, [0, 0, 0, 0], 'room creation and ICE restarts must not request paid TURN credentials')
   await host.evaluate(() => window.__v2Network.send({ type: 'after-ice-restart' }, 'p1'))
   await waitFor(pages[1], () => window.__v2State.messages.some(item => item.packet.type === 'after-ice-restart'), 'gameplay DataChannel stopped after ICE restart')
 
@@ -287,10 +248,19 @@ try {
   // Verify the signaling service can elect the one guest that acknowledges
   // the checkpoint message, then rebuild the star from the new host.
   await host.evaluate(() => window.__v2Network.lockRoom())
-  const malformedPromotions=await pages[2].evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts');async function run(packet){const probe=new V2Multiplayer(),statuses=[];probe.role='guest';probe.team=2;probe.socket={readyState:WebSocket.OPEN,close(){}};probe.onStatus=message=>statuses.push(message);let restored=false;probe.onHostPromoted=()=>{restored=true;return true};await probe.handleSignal(JSON.stringify(packet),()=>{},()=>{});return{role:probe.role,statuses,restored}}return{duplicateGuests:await run({type:'host-promoted',peerId:'p2',team:2,leaderEpoch:1,roundId:0,tick:100,guests:['p3','p3']}),wrongSeat:await run({type:'host-promoted',peerId:'p1',team:1,leaderEpoch:1,roundId:0,tick:100,guests:['p3']})}})
+  const malformedPromotions=await pages[2].evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts');async function run(packet){const probe=new V2Multiplayer(),statuses=[];probe.role='guest';probe.team=2;probe.publicMatch=true;probe.socket={readyState:WebSocket.OPEN,close(){}};probe.onStatus=message=>statuses.push(message);let restored=false;probe.onHostPromoted=()=>{restored=true;return true};await probe.handleSignal(JSON.stringify(packet),()=>{},()=>{});return{role:probe.role,statuses,restored,publicMatch:probe.publicMatch}}return{duplicateGuests:await run({type:'host-promoted',peerId:'p2',team:2,leaderEpoch:1,roundId:0,tick:100,guests:['p3','p3']}),wrongSeat:await run({type:'host-promoted',peerId:'p1',team:1,leaderEpoch:1,roundId:0,tick:100,guests:['p3']}),missingEvidence:await run({type:'host-promoted',peerId:'p2',team:2,leaderEpoch:1,roundId:0,tick:100,guests:['p3']}),publicMatchTransfer:await run({type:'host-promoted',peerId:'p2',team:2,leaderEpoch:1,roundId:0,tick:100,guests:['p3'],handoffEvidence:{positionTick:100,readyTick:100,positionHash:'0123abcd',readyHash:'0123abcd',positionAgeMs:2,readyAgeMs:2,readyAfterPositionMs:0},publicMatchEnded:true})}})
   for(const rejected of [malformedPromotions.duplicateGuests,malformedPromotions.wrongSeat]){assert.equal(rejected.role,null,'a malformed promotion must terminate safely rather than leave client and server in different roles');assert.equal(rejected.restored,false,'an invalid promotion must not invoke the restore callback')}
   assert.match(malformedPromotions.duplicateGuests.statuses.join(' '),/名單格式錯誤.*安全中止/,'a malformed guest roster should explain why the handoff was rejected')
   assert.match(malformedPromotions.wrongSeat.statuses.join(' '),/訊息格式錯誤.*安全中止/,'a promotion for another seat should explain why the handoff was rejected')
+  assert.equal(malformedPromotions.missingEvidence.role,null,'a promotion without matching checkpoint evidence must stop before role transfer')
+  assert.equal(malformedPromotions.missingEvidence.restored,false,'a promotion without matching checkpoint evidence must not invoke restore')
+  assert.match(malformedPromotions.missingEvidence.statuses.join(' '),/缺少一致的 checkpoint 確認資料.*安全中止/,'a promotion without checkpoint evidence should explain why the handoff was rejected')
+  assert.equal(malformedPromotions.publicMatchTransfer.publicMatch,false,'a promoted host must stop submitting under the departed host’s public-record consent')
+  assert.match(malformedPromotions.publicMatchTransfer.statuses.join(' '),/公開戰績確認已取消/,'the promoted host should be told that public-record confirmation ended with host transfer')
+  const reconnectLeaderState=await pages[2].evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts'),probe=new V2Multiplayer();probe.role='guest';await probe.handleSignal(JSON.stringify({type:'joined',code:'ABC234',peerId:'p4',capacity:8,seatToken:'12345678-1234-4234-9234-123456789abc',nickname:'重連席位',leaderEpoch:2,leaderPeerId:'p3'}),()=>{},()=>{});return{role:probe.role,team:probe.team,leaderEpoch:probe.leaderEpoch,leaderPeerId:probe.leaderPeerId}})
+  assert.deepEqual(reconnectLeaderState,{role:'guest',team:4,leaderEpoch:2,leaderPeerId:'p3'},'a reconnecting seat should adopt the Worker’s current room leader epoch and identity')
+  const staleDisconnectSession=await pages[2].evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts'),probe=new V2Multiplayer(),left=[];probe.role='host';probe.peerSessionIds.set('p1','session-current');probe.onPeerLeft=(peerId,sessionId)=>left.push({peerId,sessionId});for(const sessionId of ['session-stale','session-current','session-current'])await probe.handleSignal(JSON.stringify({type:'peer-left',peerId:'p1',sessionId}),()=>{},()=>{});return left})
+  assert.deepEqual(staleDisconnectSession,[{peerId:'p1',sessionId:'session-current'}],'a delayed disconnect for an old Worker session must not clear a reconnected peer, and repeated current-session disconnect notices must be idempotent')
   const handoffAcks=await pages[2].evaluate(async()=>{const {V2Multiplayer}=await import('/src/v2/network.ts'),probe=new V2Multiplayer(),received=[];probe.onHandoffAck=ack=>received.push(ack);for(const packet of [{type:'handoff-position-accepted',roundId:4,tick:900,leaderEpoch:2,successorPeerId:'p2',hash:'0123abcd'},{type:'handoff-ready-accepted',roundId:4,tick:900,leaderEpoch:2,hash:'0123abcd'},{type:'handoff-ready-accepted',roundId:4,tick:900,leaderEpoch:2,hash:'invalid'}])await probe.handleSignal(JSON.stringify(packet),()=>{},()=>{});return received})
   assert.deepEqual(handoffAcks,[{type:'handoff-position-accepted',roundId:4,tick:900,leaderEpoch:2,hash:'0123abcd',successorPeerId:'p2'},{type:'handoff-ready-accepted',roundId:4,tick:900,leaderEpoch:2,hash:'0123abcd'}],'the client should report structurally valid handoff ACKs and ignore an ACK with an invalid checkpoint hash')
   assert.equal(await host.evaluate(() => window.__v2Network.announceHandoffPosition(0,100,0,'p2','0123abcd')),true)
@@ -314,9 +284,12 @@ try {
   await waitFor(pages[2],() => window.__v2State.messages.some(item=>item.packet.type==='after-host-promotion'),'guest command did not reach the promoted host')
   await pages[3].evaluate(() => window.__v2Network.socket.onmessage({data:JSON.stringify({type:'host-changed',peerId:'p1',leaderEpoch:2})}))
   assert.equal(await pages[3].evaluate(() => window.__v2Network.peers.has('p2')),false,'a second host change did not close the previous promoted host peer')
+  await pages[3].evaluate(() => window.__v2Network.socket.onmessage({data:JSON.stringify({type:'host-changed',peerId:'p2',leaderEpoch:1})}))
+  assert.equal(await pages[3].evaluate(() => window.__v2Network.leaderEpoch),2,'a delayed older host-change message must not roll the client back to a prior epoch')
+  assert.equal(await pages[3].evaluate(() => window.__v2Network.leaderPeerId),'p1','a delayed older host-change message must preserve the current leader identity')
   await pages[3].evaluate(async () => {
     window.__v2Network.onHostPromoted = () => false
-    await window.__v2Network.handleSignal(JSON.stringify({type:'host-promoted',peerId:'p3',team:3,leaderEpoch:2,roundId:0,tick:100,guests:['p2']}),()=>{},()=>{})
+    await window.__v2Network.handleSignal(JSON.stringify({type:'host-promoted',peerId:'p3',team:3,leaderEpoch:3,roundId:0,tick:100,guests:['p2'],handoffEvidence:{positionTick:100,readyTick:100,positionHash:'0123abcd',readyHash:'0123abcd',positionAgeMs:2,readyAgeMs:2,readyAfterPositionMs:0}}),()=>{},()=>{})
   })
   assert.equal(await pages[3].evaluate(() => window.__v2Network.role),null,'a guest that rejects checkpoint restoration must not remain a half-promoted host')
   assert.equal(await pages[2].evaluate(() => window.__v2Network.role),'host','a rejected promotion callback must not end the actual room host')
@@ -566,14 +539,26 @@ try {
   await gamePages[1].locator('#world').click({ button: 'right', position: { x: 8, y: 8 } })
   await waitFor(gamePages[1], () => document.querySelector('#toast')?.textContent === '請先選取己方部隊或生產建築', 'empty selection did not explain why a right-click command had no effect')
   await gamePages[3].close()
-  await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('離線；空席由 AI 接手'), undefined, { timeout: 30_000 }).catch(async error => { throw new Error(`disconnected seat was not taken over by AI; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
+  await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('保留 20 秒供真人重連'), undefined, { timeout: 30_000 }).catch(async error => { throw new Error(`host did not announce the human reconnect grace window; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
+  const graceRejoinPage = await contexts[3].newPage()
+  graceRejoinPage.on('pageerror', error => { throw error })
+  await graceRejoinPage.goto('http://127.0.0.1:' + webPort + '/?test-christmas=off')
+  await graceRejoinPage.evaluate(clientId => localStorage.setItem('nanhai-v2-client-id', clientId), rejoiningClientId)
+  await graceRejoinPage.locator('[data-faction="shiyou"]').click()
+  await joinRoomFromUi(graceRejoinPage,roomCode)
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('AI 接手已取消，正在同步戰局'), 'host did not cancel AI takeover after the original player reclaimed the seat')
+  await graceRejoinPage.locator('#top-hud').waitFor({ state: 'visible' })
+  assert.equal(await graceRejoinPage.locator('#intro').isVisible(), false, 'reconnected player should remain in the active battle after restoring the match snapshot')
+  await graceRejoinPage.close()
+  await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('保留 20 秒供真人重連'), undefined, { timeout: 30_000 }).catch(async error => { throw new Error(`host did not start a second reconnect grace window; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
+  await gamePages[0].waitForFunction(() => document.querySelector('#network-status')?.textContent?.includes('未在 20 秒內重連；空席現由 AI 接手'), undefined, { timeout: 60_000 }).catch(async error => { throw new Error(`disconnected seat was not taken over by AI after the grace window; status=${await gamePages[0].locator('#network-status').textContent()}; cause=${error.message}`) })
   const rejoinPage = await contexts[3].newPage()
   rejoinPage.on('pageerror', error => { throw error })
   await rejoinPage.goto('http://127.0.0.1:' + webPort + '/?test-christmas=off')
   await rejoinPage.evaluate(clientId => localStorage.setItem('nanhai-v2-client-id', clientId), rejoiningClientId)
   await rejoinPage.locator('[data-faction="shiyou"]').click()
   await joinRoomFromUi(rejoinPage,roomCode)
-  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已重連，正在同步戰局'), 'host did not send the active match checkpoint to the returning player')
+  await waitFor(gamePages[0], () => document.querySelector('#network-status')?.textContent?.includes('玩家 p3 已重連，正在同步戰局'), 'host did not send the active match checkpoint to the returning player after AI takeover')
   await rejoinPage.locator('#top-hud').waitFor({ state: 'visible' })
   await rejoinPage.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()
   assert.equal(await rejoinPage.locator('#intro').isVisible(), false, 'returning player should remain in the active battle after restoring the match snapshot')
@@ -685,7 +670,7 @@ try {
   await clickLiveCommand(handoffGuest,'步兵')
   await handoffGuest.waitForFunction(food=>Number(document.querySelector('#resource-hud .food strong')?.textContent)<food,foodBeforeTakeoverCommand,{timeout:20_000})
 
-  console.log('V2 MULTI-RTC E2E PASS：relay-only 憑證前置拒絕、八席直連、等待／開戰聊天、準備按鈕、既有玩家重連、開戰拒絕、房主踢人封鎖、AI 接手與 P2P 房主離線續局')
+  console.log('V2 MULTI-RTC E2E PASS：零付費 relay-only 拒絕、STUN 直連／ICE 重連、八席連線、等待／開戰聊天、準備按鈕、既有玩家重連、開戰拒絕、房主踢人封鎖、AI 接手與 P2P 房主離線續局')
 } catch (error) {
   console.error(error)
   process.exitCode = 1

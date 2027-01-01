@@ -5,9 +5,63 @@ export type Point = { x: number; y: number }
 export type MapId = 'strait' | 'lowland' | 'isles'
 
 export type Landmass = { x: number; y: number; rx: number; ry: number }
+export type FalloutMovementZone = Point & { radius:number }
 
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** Move a heading toward a target along the shortest wrapped arc, up to maxTurn. */
+export function movementSteerAngle(current:number,target:number,maxTurn:number){
+  const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current))
+  return current+clamp(delta,-maxTurn,maxTurn)
+}
+/** Skip every consecutive route waypoint already inside its capture radius. */
+export function movementNextWaypointIndex(position:Point,waypoints:readonly Point[],currentIndex:number,captureRadius:number){
+  let index=Math.max(0,currentIndex)
+  while(index<waypoints.length&&D(position,waypoints[index])<captureRadius)index++
+  return index
+}
+/** Brake along the current heading so a unit stops inside the target circle. */
+export function movementStepToward(position:Point,target:Point,targetGap:number,direction:number,maxStep:number){
+  const dx=target.x-position.x,dy=target.y-position.y,forward=dx*Math.cos(direction)+dy*Math.sin(direction),lateralSquared=Math.max(0,dx*dx+dy*dy-forward*forward)
+  if(forward>0&&lateralSquared<targetGap*targetGap){
+    const stopDistance=forward-Math.sqrt(targetGap*targetGap-lateralSquared)
+    return Math.min(maxStep,Math.max(0,stopDistance))
+  }
+  return maxStep
+}
+/** Pick the farthest forward route point the unit can safely steer toward. */
+export function movementSafeLookaheadIndex(
+  position:Point,
+  waypoints:readonly Point[],
+  currentIndex:number,
+  lastCandidate:number,
+  heading:number,
+  lookaheadDistance:number,
+  minimumForward:number,
+  turnRadius:number,
+  isSegmentClear:(from:Point,to:Point)=>boolean,
+  maxTurnSagitta=10,
+){
+  const headingX=Math.cos(heading),headingY=Math.sin(heading)
+  for(let candidate=Math.min(waypoints.length-1,lastCandidate);candidate>currentIndex;candidate--){
+    const waypoint=waypoints[candidate],dx=waypoint.x-position.x,dy=waypoint.y-position.y
+    if(Math.hypot(dx,dy)>lookaheadDistance||dx*headingX+dy*headingY<minimumForward)continue
+    const bearing=Math.atan2(dy,dx),turnAngle=Math.abs(Math.atan2(Math.sin(bearing-heading),Math.cos(bearing-heading)))
+    if(turnRadius*(1-Math.cos(turnAngle))>maxTurnSagitta)continue
+    if(isSegmentClear(position,waypoint))return candidate
+  }
+  return currentIndex
+}
+/** Block fresh fallout entry and require net penetration loss while escaping. */
+export function movementFalloutStepBlocked(start:Point,next:Point,zones:readonly FalloutMovementZone[],canTraverse:boolean){
+  if(canTraverse)return false
+  const containing=zones.filter(zone=>D(start,zone)<zone.radius)
+  if(!containing.length)return zones.some(zone=>D(next,zone)<zone.radius)
+  const startPenetration=containing.reduce((total,zone)=>total+zone.radius-D(start,zone),0)
+  const nextPenetration=zones.reduce((total,zone)=>total+Math.max(0,zone.radius-D(next,zone)),0)
+  const entersNewFallout=zones.some(zone=>!containing.includes(zone)&&D(next,zone)<zone.radius)
+  return entersNewFallout||nextPenetration>=startPenetration-1e-4
+}
 export const MAP_SCALE = 1.4
 export const WORLD = { width: 2200 * MAP_SCALE, height: 1400 * MAP_SCALE, seaY: 1010 * MAP_SCALE }
 const MapDefinition = {} as { name: string; seaY: number; coastWave: [number, number, number, number]; starts2: Point[]; starts4: Point[]; starts8: Point[]; islands: Landmass[] }

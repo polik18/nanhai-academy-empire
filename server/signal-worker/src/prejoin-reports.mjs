@@ -1,3 +1,5 @@
+import { reserveAuthorityWriteBudget } from './authority-storage.mjs'
+
 const REPORT_PREFIX = 'nanhai-prejoin-report:v1:'
 const REPORT_TTL_SECONDS = 30 * 24 * 60 * 60
 const MAX_REPORTS_PER_READ = 200
@@ -6,8 +8,13 @@ export function preJoinReportKey(reportId, createdAt) {
   return `${REPORT_PREFIX}${String(createdAt).padStart(13, '0')}:${reportId}`
 }
 
-export async function storePreJoinReport(storage, report) {
-  await storage.put(preJoinReportKey(report.reportId, report.createdAt), report, { expirationTtl: REPORT_TTL_SECONDS })
+export async function storePreJoinReport(storage, report, budgetOptions) {
+  const budget = await storage.transaction(async transaction => {
+    const reservation = await reserveAuthorityWriteBudget(transaction, 1, budgetOptions)
+    await transaction.put(preJoinReportKey(report.reportId, report.createdAt), report, { expirationTtl: REPORT_TTL_SECONDS })
+    return reservation
+  })
+  return { rowMutations: 1, budgetRowWrites: 1, dailyBudget: budget }
 }
 
 async function equalSecret(expected, supplied) {

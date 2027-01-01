@@ -216,3 +216,8 @@
 | `nanhai-gate-segment-v1.webp` | `a7ef9c35381595e17ee914b4c4c610986886c62aaa5b8522ea33a79116c46c78` |
 | `nanhai-priest-v1.webp` | `6b794caa3be01714f63e070854c2758a63e8288497adf35ee7d6f0d2c03272fc` |
 | `nanhai-nuclear-blast-animations-v2.webp` | `46cf2b0ccd11cf80d8ea2bd8dd55356c580f334f6bc6b9bc6c214cd8bc3036f4` |
+
+## Mutant animation atlases
+
+- Active `nanhai-mutant-animations-v2.png` — original transparent 4×2 RTS sprite atlas generated for this project with built-in OpenAI image generation on 2027-01-01. No external image input was used. Dimensions: 1774×887; SHA-256: `3045d3e135255ae3002dfbf90858b160eb662bd2e1c0cd35c99e2f5841fcc015`. Prompt summary: one original grey-green mutated infantry creature; four sequential screen-right walk poses in row one; four matching attack poses in row two; transparent background, equal cells, no scenery or cell crossings. Renderer preprocesses red/magenta key-color remnants near transparency, preserves opaque interior details, and clears RGB under fully transparent pixels before drawing. A gray-background preview of each cropped frame at 49px shows no obvious red outer frame; continuous Canvas playback and varied map backgrounds remain unreviewed.
+- Retired `nanhai-mutant-animations-v1.webp` — previous transparent 4×2 atlas, dimensions 1774×887, SHA-256 `6106faa1c82379b83eae7e245b3c003031f310eca0dd1be7743f397efdfdc7b2`. It remains only as a rollback source until v2 passes unified visual acceptance, is excluded from the runtime manifest, and is listed in `ART-ASSET-EXEMPTIONS.json`. Its source PNG SHA-256 is `d3523d880c18f799147c08fca80839a4778575d7a0ad8920f73dd9c92b07270b`; the active renderer's red-matte cleanup was originally added for its warm/red fringe.

@@ -1,14 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  AUTHORITY_PERSISTENCE_CLOSE_CODE,
+  AUTHORITY_PERSISTENCE_CLOSE_REASON,
+  AUTHORITY_OVERSIZED_CLOSE_CODE,
+  AUTHORITY_OVERSIZED_CLOSE_REASON,
   RECONNECT_TIMEOUT_MS,
   RECONNECT_STATE_COPY,
+  classifyAuthoritySocketClose,
   classifyRoomError,
   createActionDedup,
   createChatRateLimit,
   createSnapshotGuard,
   reconnectTimedOut
 } from '../src/v2/reconnect.ts'
+
+test('Authority persistence close is terminal while unrelated 1013 closes remain retryable', () => {
+  assert.equal(classifyAuthoritySocketClose(AUTHORITY_PERSISTENCE_CLOSE_CODE, AUTHORITY_PERSISTENCE_CLOSE_REASON), 'room-ended')
+  assert.equal(classifyAuthoritySocketClose(AUTHORITY_OVERSIZED_CLOSE_CODE, AUTHORITY_OVERSIZED_CLOSE_REASON), 'room-ended', 'an oversized checkpoint close must remain terminal even if its preceding error message is lost')
+  assert.equal(classifyAuthoritySocketClose(1013, 'client is too slow'), null, 'slow-client eviction must not be mistaken for a storage failure')
+  assert.equal(classifyAuthoritySocketClose(1006, ''), null, 'generic disconnects remain retryable')
+  assert.equal(classifyRoomError('免費權威服務無法保存戰局，房間已結束，本局已停止；不會切換到付費服務。', 'room-ended'), 'room-ended')
+})
 
 test('23 項：連線錯誤依 code／訊息分類為房間已結束、重複加入或重連逾時', () => {
   assert.equal(classifyRoomError('房間不存在或已結束', 'room-ended'), 'room-ended')

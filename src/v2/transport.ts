@@ -24,7 +24,20 @@ type PendingTransportPacket = {
 
 export type TransportPacketFailure = {
   id: string
-  reason: 'expired' | 'pending-limit' | 'inconsistent-total' | 'conflicting-duplicate' | 'oversized-assembly'
+  reason: 'expired' | 'pending-limit' | 'inconsistent-total' | 'conflicting-duplicate' | 'oversized-assembly' | 'invalid-fragment' | 'invalid-packet'
+}
+
+export type DecodedTransportPacket = { ok: true; packet: unknown } | { ok: false; failure: TransportPacketFailure }
+
+/** Surface a completed fragment set whose joined payload is not valid JSON. */
+export function decodeAssembledTransportPacket(encoded: string, id: string): DecodedTransportPacket {
+  try {
+    const packet:unknown=JSON.parse(encoded)
+    if(!packet||typeof packet!=='object'||Array.isArray(packet))return {ok:false,failure:{id,reason:'invalid-packet'}}
+    if(typeof (packet as Record<string,unknown>).type!=='string')return {ok:false,failure:{id,reason:'invalid-packet'}}
+    return { ok: true, packet }
+  }
+  catch { return { ok: false, failure: { id, reason: 'invalid-packet' } } }
 }
 
 /** Split oversized JSON packets into bounded strings for P2P and authority transports. */
@@ -82,11 +95,19 @@ export class TransportPacketAssembler {
     if (!value || typeof value !== 'object') return null
     const fragment = value as Partial<TransportPacketFragment>
     if (fragment.type !== 'transport-fragment' || typeof fragment.id !== 'string' || !/^[a-zA-Z0-9-]{16,64}$/.test(fragment.id)) return null
-    if (!Number.isInteger(fragment.index) || !Number.isInteger(fragment.total) || typeof fragment.payload !== 'string') return null
+    if (!Number.isInteger(fragment.index) || !Number.isInteger(fragment.total) || typeof fragment.payload !== 'string') {
+      this.pending.delete(fragment.id)
+      this.recordFailure(fragment.id, 'invalid-fragment')
+      return null
+    }
     const index = fragment.index as number
     const total = fragment.total as number
     const payload = fragment.payload
-    if (total < 2 || total > TRANSPORT_PACKET_MAX_PARTS || index < 0 || index >= total || payload.length > TRANSPORT_PACKET_CHUNK_CHARS) return null
+    if (total < 2 || total > TRANSPORT_PACKET_MAX_PARTS || index < 0 || index >= total || payload.length > TRANSPORT_PACKET_CHUNK_CHARS) {
+      this.pending.delete(fragment.id)
+      this.recordFailure(fragment.id, 'invalid-fragment')
+      return null
+    }
 
     let pending = this.pending.get(fragment.id)
     if (pending && pending.total !== total) {

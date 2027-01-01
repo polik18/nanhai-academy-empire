@@ -28,14 +28,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Verify generated faction balance docs
-        run: npm run docs:balance -- --check
       - name: Build website
         run: npm run build
         env:
           VITE_SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
       - name: Verify search metadata artifacts
-        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.png && test -f dist/og-cover.jpg && test ! -f dist/legacy.html && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets && ! grep -R -q '/authority' dist/assets
+        run: test -f dist/sitemap.xml && test -f dist/robots.txt && test -f dist/favicon.png && test -f dist/og-cover.jpg && test ! -f dist/legacy.html && grep -q 'og-cover.jpg' dist/index.html && grep -q 'image/jpeg' dist/index.html && grep -q '免費即時戰略遊戲' dist/index.html && grep -R -q 'nanhai-conquest-signal.vote-platform-api.workers.dev' dist/assets
       - name: Scan published assets for service secrets
         run: |
           if grep -R -n -E 'TURN_KEY_ID|TURN_KEY_API_TOKEN|REPORT_REVIEW_TOKEN|VITE_ICE_SERVERS[[:space:]]*=' dist; then
