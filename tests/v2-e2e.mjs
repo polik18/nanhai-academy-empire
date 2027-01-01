@@ -64,6 +64,8 @@ try {
   const preJoinHostClosePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   await preJoinHostClosePage.goto(`http://127.0.0.1:${port}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await preJoinHostClosePage.waitForFunction(()=>document.querySelector('#art-loading')?.getAttribute('data-menu-ready')==='true')
+  await preJoinHostClosePage.locator('#intro-advanced-settings > summary').click()
+  await preJoinHostClosePage.locator('#create-room').waitFor({state:'visible'})
   await preJoinHostClosePage.evaluate(()=>{
     const network=window.__gameNetwork
     network.create=async()=>{network.role='host';network.code='QWERTY';network.capacity=2;network.team=0}
