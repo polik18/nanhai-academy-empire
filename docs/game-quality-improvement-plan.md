@@ -5,8 +5,9 @@
 ## 目前基準
 - **目前 Git／Pages（2027-01-02）**：本機 `main` 有尚未推送的工程／計畫提交，`origin/main` 與 Pages 遊戲候選為 `c9474eabf880c608b7e2dc87307ddcf748db7c3b`；Pages publish run `53200958591` 成功，exact-SHA validation run `53201082830` 仍在執行（目前停在單元／服務測試步驟，後續 E2E 尚未開始）。上一個已結束的完整驗收 run `53196810816` 在 `npm test` 718 項中 659 通過、59 失敗；整體改善計畫仍未完成。
 - **公開邀請洽談窗最新回報（2027-01-02）**：直接讀取 Pages HTML／主程式資產，確認公開 SHA `c9474ea` 已含洽談窗右上角 ×、訪客離開／房主結束先收 UI、pending-open 取消及舊 visitor-started 防重開程式。既有房主／訪客 Chromium 關閉路徑曾走到後續無關核能 HUD 失敗點，但目前新回報尚未提供關閉入口與房主／訪客角色，無法確認這是同一重現路徑或新缺陷。**下一步**：依使用者回覆的關閉入口／角色，靜態追該事件路徑並修正；開發收斂前不跑測試、E2E、build 或部署。
-- 本機候選包含本輪的 Authority 儲存測試 adapter 與本計畫狀態更新；`docs/.backups/` 是不相關未追蹤備份，不得加入 commit。遊戲 runtime 程式未修改。
+- 本機候選包含本輪 Authority 儲存測試 adapter、matte 邊界候選與計畫狀態更新；`docs/.backups/` 是不相關未追蹤備份，不得加入 commit。遊戲 runtime 僅改 matte 邊界處理，未修改 simulation／多人狀態。
 - **Authority 儲存測試模型候選（未執行）**：exact-SHA run `53196810816` 的 authority storage 案例在 `MemoryStorage.transaction().put(key, value)` 失敗；Cloudflare Durable Object transaction API 支援 key/value 與 entries object 兩種形式，而測試 adapter 只模擬 object 形式。現在 adapter 補齊 key/value 形式及輸入檢查，未跑測試或 build；這是測試替身修正，不代表 Authority persistence runtime 已驗收。
+- **Mutant matte 內部細節保護候選（未執行）**：同一 exact-SHA run 的 #77 顯示距離透明區四格的隔離紅色細節被清除；#459 顯示青銅像素 `[190,150,55]` 被寬鬆亮黃分類刪除。現將紅色邊界距離 flood 限制沿透明／半透明邊緣及已辨識 matte 色傳遞，避免穿過不透明主體；亮黃另要求 G−B > 110，保留青銅細節且仍匹配兩個既有亮黃樣本。未跑測試／build／部署，需由統一驗收確認 matte 去邊與內部細節均符合案例及實際圖集。
 - **#209 新 source gap（候選未驗證）**：施工停滯超過 180 tick 時，未完工緊急機場的自動取消／退款條件原本沒有檢查該隊是否由 AI 控制；人類玩家唯一機場的工人若卡在工作半徑外，也可能被 AI 專用恢復路徑刪除工地。現在該自動取消僅限 AI 隊伍；新增玩家工人路徑停滯後保留機場工地的回歸草稿，尚未執行。AI 仍可沿原恢復路徑取消死工地並在後續決策重新選址。這項修正不代表 #209 長局已解決。
 - P2P 不是單一故障原因：公開版由房主瀏覽器模擬，WebRTC DataChannel 傳送遊戲狀態／指令，Worker 做 signaling／邀請等服務；目前不供 TURN relay。NAT、UDP 或防火牆限制會令直連失敗；重連憑證／房間席位和離線接手則另有程式缺口。 本輪決策維持既有 P2P 預設，避免未授權拓撲切換。Pages workflow 不再注入 Authority URL；Worker Authority 僅作候選選項。
 - 本機已存在免費 Cloudflare Durable Object Authority 候選及 Pages workflow 設定，但尚未部署到公開 Pages。它可能避開玩家彼此直連，仍需先完成架構、容量／免費額度、權限視野、配額中止與回滾設計，再決定是否作為公開預設。不得購買／升級 TURN、訂閱、開啟按量付費或依賴付費服務；免費服務不足時要清楚失敗。

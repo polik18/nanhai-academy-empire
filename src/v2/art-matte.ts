@@ -7,7 +7,7 @@ export function cleanMutantMattePixels(source: Uint8ClampedArray, width: number,
   const matteKind = new Uint8Array(width * height)
   const strongRedMatte = (red: number, green: number, blue: number) => red > 150 && green < 100 && blue < 100 && red > green * 1.5 && red > blue * 1.5
   const redMagentaBoundary = (red: number, green: number, blue: number) => red > 135 && red > green * 1.5 && red > blue * 1.08
-  const brightYellowMatte = (red: number, green: number, blue: number) => red > 170 && green > 125 && blue < 105 && red > green * 1.08 && green > blue * 1.3
+  const brightYellowMatte = (red: number, green: number, blue: number) => red > 170 && green > 125 && blue < 105 && red > green * 1.08 && green - blue > 110
   for (let pixel = 0; pixel < alpha.length; pixel++) {
     const offset = pixel * 4, red = source[offset], green = source[offset + 1], blue = source[offset + 2]
     if (strongRedMatte(red, green, blue) || redMagentaBoundary(red, green, blue)) matteKind[pixel] = 1
@@ -68,6 +68,11 @@ export function cleanMutantMattePixels(source: Uint8ClampedArray, width: number,
       if ((!dx && !dy) || x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue
       const neighbor = (y + dy) * width + x + dx
       if (edgeDistance[neighbor]) continue
+      // Do not measure geometric distance through the opaque sprite body: a
+      // legitimate red detail can sit close to transparency while remaining
+      // separated from the edge by solid artwork. Follow only the lossy
+      // semi-transparent contour and known matte-color pixels.
+      if (alpha[neighbor] === 255 && matteKind[neighbor] === 0) continue
       edgeDistance[neighbor] = distance + 1
       edgeQueue[tail++] = neighbor
     }
