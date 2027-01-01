@@ -321,12 +321,14 @@ test('公開戰績訪客斷線重連後允許重送同回合席位確認',async(
   assert.match(main,/function loopBody\(time:number\)\{[\s\S]{0,180}submitHostPublicMatchAttestation\(\);submitGuestPublicMatchAttestation\(\)/,'畫面 loop 必須讓 host 和 guest 都能重送未確認的終局席位結果')
   assert.match(main,/function submitHostPublicMatchAttestation\(\)\{if\(!game\|\|!started\|\|network\.authoritative\|\|network\.role!=='host'\|\|!network\.publicMatch\|\|!matchRecordConsent/,'Worker 結束公開戰績資格後，新房主不可沿用 handoff checkpoint 的舊 consent 再提交')
   assert.match(main,/matchRecordConsent=handoff\.publicMatchEnded\?null:pending\.matchRecordConsent/,'公開邀請局房主接手時要丟棄離線原房主的公開戰績同意快照')
-  assert.equal((network.match(/if \(kind === 'room-ended' \|\| kind === 'duplicate'\) \{\n\s+this\.emitConnectionState\(kind, error\.message\)\n\s+this\.close\(\)\n\s+\}/g)||[]).length,2,'Authority terminal errors must close established DataChannel and WebSocket sessions, not only reject initial joins')
+  const authorityFailureHandlers=[...network.matchAll(/const fail = \(error: Error, code\?: unknown\) => \{([\s\S]*?)\n      \}/g)].map(match=>match[1])
+  assert.equal(authorityFailureHandlers.length,2,'both Authority transports must define their own failure handling')
+  for(const handler of authorityFailureHandlers)assert.match(handler,/if \(kind === 'room-ended' \|\| kind === 'duplicate'\) \{[\s\S]*?this\.emitConnectionState\(kind, error\.message\)[\s\S]*?this\.close\(\)/,'Authority terminal errors must close established DataChannel and WebSocket sessions, not only reject initial joins')
 })
 
 test('Authority 分片／快照失敗的重同步請求會合併節流並在接受快照後取消待送請求',async()=>{
   const main=await readFile(new URL('../src/v2/main.ts',import.meta.url),'utf8')
-  assert.match(main,/pendingCheckpointResync:\{roundId:number;reason:string;tick:number;hash:string\}\|null=null/,'重同步應保留最近一個待送失敗，不可在節流窗內直接丟棄')
+  assert.match(main,/pendingCheckpointResync:\{code:string;roundId:number;reason:string;tick:number;hash:string\}\|null=null/,'重同步應按房間與回合保留最近一個待送失敗，不可在節流窗內直接丟棄')
   assert.match(main,/const wait=2000-\(performance\.now\(\)-lastCheckpointResyncAt\);if\(wait>0\)\{checkpointResyncTimer=window\.setTimeout\(flushCheckpointResync,wait\);return\}/,'重同步節流窗內的新失敗應排程在剩餘冷卻時間後送出')
   assert.match(main,/function noteHostSnapshot\(\)\{clearCheckpointResync\(\);/,'接受新 checkpoint 後必須取消尚未送出的舊 resync')
   assert.match(main,/network\.onTransportPacketFailure=\(peerId,failures\)=>\{[\s\S]{0,360}requestCheckpointResync\(`transport-fragment-\$\{reason\}`/,'assembler 失敗必須共用中央 resync 節流佇列')

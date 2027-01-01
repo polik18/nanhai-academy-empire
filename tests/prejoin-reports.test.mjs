@@ -7,6 +7,26 @@ function memoryStorage() {
   return {
     values,
     async put(key, value) { values.set(key, structuredClone(value)) },
+    async transaction(callback) {
+      const nextValues = new Map(values)
+      const transaction = {
+        async get(key) { return nextValues.get(key) },
+        async put(keyOrEntries, value) {
+          if (typeof keyOrEntries === 'string') {
+            if (value === undefined) throw new TypeError('storage values require a key and value')
+            nextValues.set(keyOrEntries, structuredClone(value))
+            return
+          }
+          if (!keyOrEntries || typeof keyOrEntries !== 'object' || Array.isArray(keyOrEntries)) throw new TypeError('storage entries must be an object')
+          for (const [key, entryValue] of Object.entries(keyOrEntries)) nextValues.set(key, structuredClone(entryValue))
+        },
+        async delete(key) { return nextValues.delete(key) },
+      }
+      const result = await callback(transaction)
+      values.clear()
+      for (const [key, entryValue] of nextValues) values.set(key, entryValue)
+      return result
+    },
     async list({ prefix, reverse, limit }) {
       const entries = [...values.entries()].filter(([key]) => key.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b))
       if (reverse) entries.reverse()
