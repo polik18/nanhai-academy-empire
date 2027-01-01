@@ -15,10 +15,18 @@ class MemoryStorage {
     const nextValues = new Map(this.values)
     const transaction = {
       get: async key => nextValues.get(key),
-      put: async entries => {
-        if (typeof entries === 'string') throw new TypeError('storage values require a key and value')
+      put: async (entries, value) => {
+        // DurableObjectStorageTransaction supports both put(key, value) and
+        // put({ key: value, ... }). Keep this adapter faithful to both forms.
+        if (typeof entries === 'string') {
+          if (value === undefined) throw new TypeError('storage values require a key and value')
+          this.putRows++
+          nextValues.set(entries, value)
+          return
+        }
+        if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new TypeError('storage entries must be an object')
         this.putRows += Object.keys(entries).length
-        for (const [key, value] of Object.entries(entries)) nextValues.set(key, value)
+        for (const [key, entryValue] of Object.entries(entries)) nextValues.set(key, entryValue)
       },
       delete: async key => nextValues.delete(key),
     }
