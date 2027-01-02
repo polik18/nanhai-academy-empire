@@ -121,7 +121,7 @@ test('緊急機場沒有合格建造者時會取消死工地並返還未施工�
   const hq = game.buildings.find(building => building.team === 1 && building.type === 'hq')
   assert.ok(hq, 'AI must have its main base')
   const workers = game.units.filter(unit => unit.team === 1 && unit.type === 'worker')
-  assert.ok(workers.length, 'the recovery case needs the scaffold's original builders')
+  assert.ok(workers.length, 'the recovery case needs the original scaffold builders')
   const airfield = game.spawnBuilding(1, 'airfield', hq.x + 315, hq.y - 255)
   airfield.progress = 0.35
   for (const worker of workers) {
