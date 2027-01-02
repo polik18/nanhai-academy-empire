@@ -1711,7 +1711,7 @@ test('核警報期間的截擊機可在目標附近擊落 B-2 並迫使核彈於
     game.spawnBuilding(0,'airfield',500,850,true)
     const bomber=game.spawnUnit(0,'b2',1200,850)
     bomber.nuclearBombLoaded=true
-    const target=game.spawnBuilding(1,'tower',1550,850,true)
+    const target={x:1550,y:850}
     const accepted=game.command(target.x,target.y,0,[bomber.id],'nuclear-strike')
     const interceptors=Array.from({length:4},(_,index)=>game.spawnUnit(1,'interceptor',1400+index*12,820))
     for(let tick=0;tick<20*30&&!game.events.some(event=>event.type==='nuclear-warning');tick++)game.update(.05)
@@ -2111,6 +2111,7 @@ test('盟友沒有空軍場時核防補產配額全數交給可生產的盟友',
 test('截擊機等帶彈 B-2 離開友軍建築致死圈後才開火',()=>{
   const game=new RTSGame('jianguo','guoyu',true,2,[1],[0,1],'strait','standard',true)
   const protectedBuilding=game.spawnBuilding(1,'tower',1850,850,true)
+  game.buildings=game.buildings.filter(building=>building.team!==1||building.id===protectedBuilding.id)
   const bomber=game.spawnUnit(0,'b2',1850,850)
   bomber.nuclearBombLoaded=true;bomber.nuclearStrikeOrder=true;bomber.nuclearPassStage='pass';bomber.nuclearAim={x:protectedBuilding.x,y:protectedBuilding.y};bomber.nuclearTargetTeam=1;bomber.nuclearCountdown=10;bomber.target={x:2300,y:850}
   const interceptor=game.spawnUnit(1,'interceptor',1850,830)
