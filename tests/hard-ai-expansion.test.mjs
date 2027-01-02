@@ -158,7 +158,7 @@ test('玩家緊急機場工人路線停滯時不會被 AI 恢復邏輯自動拆�
   game.update(0.05)
 
   assert.ok(game.buildings.some(building => building.id === airfield.id), 'only an AI with a recovery loop may cancel a stalled emergency airfield')
-  assert.equal(airfield.progress, 0, 'a stalled route must not silently delete the player's unfinished scaffold')
+  assert.equal(airfield.progress, 0, 'a stalled route must not silently delete the unfinished player scaffold')
 })
 
 test('時代三缺機場時工人會優先補足機場所需石材', () => {
