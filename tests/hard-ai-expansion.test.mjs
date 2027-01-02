@@ -682,5 +682,6 @@ test('完整對局：困難 AI 陸軍首攻在 480 秒總攻門檻發生，空�
   airState.aiSpendEvents = aiSpendEvents
   airState.airfieldWorkTimeline = airfieldWorkTimeline
   assert.ok(firstAirTarget !== null, `困難 AI 空軍應在 500 秒內接敵；末態=${JSON.stringify(airState)}`)
-  assert.ok(firstAirTarget >= 360 && firstAirTarget < 480, `困難 AI 空軍首個目標應在 360 秒出擊門檻後、480 秒總攻前出現，實際 ${firstAirTarget}`)
+  const airContactDiagnostics={firstAirTarget,era:airState.era,airSortie:airState.airSortie,airUnits:airState.airUnits,airfields:airState.airfields,visibleEnemies:airState.visibleEnemies,airfieldWorkTimeline:airState.airfieldWorkTimeline.slice(-12)}
+  assert.ok(firstAirTarget >= 360 && firstAirTarget < 480, `困難 AI 空軍首個目標應在 360 秒出擊門檻後、480 秒總攻前出現；診斷=${JSON.stringify(airContactDiagnostics)}`)
 })

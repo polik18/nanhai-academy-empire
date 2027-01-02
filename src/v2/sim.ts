@@ -4573,10 +4573,10 @@ export class RTSGame {
     // the population cap, keep one otherwise eligible builder available for
     // the house that unlocks the next production slots. Without this reserve
     // the airfield can claim every idle worker before housing gets a builder.
-    if(type!=='house'&&constructionWorkers.length>1&&this.aiHousingDemand(team)){
-      const hq=this.buildings.find(building=>building.team===team&&building.type==='hq'&&building.hp>0),homeRegion=hq?landRegionAt(this.mapId,hq.x,hq.y):-1,unfinishedHouse=this.buildings.filter(building=>building.team===team&&building.type==='house'&&building.hp>0&&building.progress<1&&(this.mapId!=='isles'||landRegionAt(this.mapId,building.x,building.y)===homeRegion)).sort((a,b)=>D(a,hq??origin)-D(b,hq??origin)||a.id-b.id)[0],housingWorkers=constructionWorkers.filter(worker=>this.mapId!=='isles'||landRegionAt(this.mapId,worker.x,worker.y)===homeRegion),anchor=unfinishedHouse??hq??origin
-      const reservedWorker=[...housingWorkers].sort((a,b)=>D(a,anchor)-D(b,anchor)||a.id-b.id)[0]
-      if(reservedWorker)constructionWorkers=constructionWorkers.filter(worker=>worker.id!==reservedWorker.id)
+    if(type!=='house'&&constructionWorkers.length>0&&this.aiHousingDemand(team)){
+      const hq=this.buildings.find(building=>building.team===team&&building.type==='hq'&&building.hp>0),homeRegion=hq?landRegionAt(this.mapId,hq.x,hq.y):-1,unfinishedHouse=this.buildings.filter(building=>building.team===team&&building.type==='house'&&building.hp>0&&building.progress<1&&(this.mapId!=='isles'||landRegionAt(this.mapId,building.x,building.y)===homeRegion)).sort((a,b)=>D(a,hq??origin)-D(b,hq??origin)||a.id-b.id)[0],unfinishedPrioritySite=this.buildings.find(building=>building.team===team&&building.type===type&&building.hp>0&&building.progress<1),housingWorkers=constructionWorkers.filter(worker=>(unfinishedPrioritySite===undefined||worker.buildingId!==unfinishedPrioritySite.id)&&(this.mapId!=='isles'||landRegionAt(this.mapId,worker.x,worker.y)===homeRegion)),anchor=unfinishedHouse??hq??origin,assignedHousingWorkers=unfinishedHouse?this.units.filter(worker=>worker.team===team&&worker.type==='worker'&&worker.hp>0&&worker.embarkedOn===null&&worker.buildingId===unfinishedHouse.id).length:0,reserveCount=unfinishedHouse?Math.max(0,2-assignedHousingWorkers):constructionWorkers.length>1?1:0
+      const reservedWorkers=[...housingWorkers].sort((a,b)=>D(a,anchor)-D(b,anchor)||a.id-b.id).slice(0,reserveCount),reservedIds=new Set(reservedWorkers.map(worker=>worker.id))
+      if(reservedIds.size)constructionWorkers=constructionWorkers.filter(worker=>!reservedIds.has(worker.id))
     }
     const unfinished=this.buildings.find(building=>building.team===team&&building.type===type&&building.progress<1&&building.hp>0)
     if(unfinished){
@@ -4699,7 +4699,10 @@ export class RTSGame {
           // emergency airfield may deliberately reclaim builders from lower
           // priority construction, so release those assignments after site
           // validation and before the shared build path selects its workers.
-          if(type==='airfield')for(const worker of builders){delete worker.buildingId;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
+          if(type==='airfield'&&missingCompletedAirfield){
+            for(const worker of constructionWorkers)if(worker.buildingId!==undefined){delete worker.buildingId;worker.target=null;worker.targetId=null;worker.harvestId=null;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
+            for(const worker of builders){worker.target=null;worker.targetId=null;worker.harvestId=null;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
+          }
           for(const worker of builders)releaseFerryReservation(worker)
           const started=this.build(type,site.x,site.y,team,builders.map(worker=>worker.id))
           this.aiBuildDiagnosticObserver?.({team,buildingType:type,stage:started?'accepted':'candidate',reason:started?'build-started':'build-rejected-after-validation',x:site.x,y:site.y})

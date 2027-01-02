@@ -1704,7 +1704,7 @@ test('變種圖集只清除紅色 matte 與貼近透明底的亮黃色邊緣',()
   assert.equal(pixels[(2*5+1)*4+3],255,'source atlas pixels must remain unchanged')
 })
 
-test('核警報期間的截擊機可在目標附近擊落 B-2 並迫使核彈於墜落點引爆',()=>{
+test('核警報期間的截擊機可在來襲路線上擊落 B-2 並迫使核彈於墜落點引爆',()=>{
   const factions=['jianguo','guoyu','shiyou'],maps=['strait','lowland','isles']
   for(const mapId of maps)for(const attackerFaction of factions)for(const defenderFaction of factions){
     const game=new RTSGame(attackerFaction,defenderFaction,false,2,[],[0,1],mapId,'easy',true)
@@ -1713,7 +1713,7 @@ test('核警報期間的截擊機可在目標附近擊落 B-2 並迫使核彈於
     bomber.nuclearBombLoaded=true
     const target={x:1550,y:850}
     const accepted=game.command(target.x,target.y,0,[bomber.id],'nuclear-strike')
-    const interceptors=Array.from({length:4},(_,index)=>game.spawnUnit(1,'interceptor',1400+index*12,820))
+    const interceptors=Array.from({length:4},(_,index)=>game.spawnUnit(1,'interceptor',1050+index*12,820))
     for(let tick=0;tick<20*30&&!game.events.some(event=>event.type==='nuclear-warning');tick++)game.update(.05)
     const context=`${mapId}/${attackerFaction}/${defenderFaction}`
     const missionState=JSON.stringify({accepted,hp:Number(bomber.hp.toFixed(1)),x:Number(bomber.x.toFixed(1)),y:Number(bomber.y.toFixed(1)),heading:Number((bomber.heading??0).toFixed(3)),countdown:bomber.nuclearCountdown??null,passStage:bomber.nuclearPassStage??null,aim:bomber.nuclearAim??null,strikeOrder:bomber.nuclearStrikeOrder===true,airReturning:bomber.airReturning===true,flightRemaining:Number((bomber.airFlightRemaining??0).toFixed(1)),events:game.events.map(event=>({type:event.type,team:event.team,x:event.x,y:event.y}))})
@@ -1739,7 +1739,7 @@ test('AI 收到投彈前核偵測會按地圖、難度與勢力派附近截擊�
     bomber.nuclearBombLoaded=true
     const target=game.spawnBuilding(1,'tower',1550,850,true)
     const accepted=game.command(target.x,target.y,0,[bomber.id],'nuclear-strike')
-    const interceptors=Array.from({length:4},(_,index)=>game.spawnUnit(1,'interceptor',1400+index*12,820))
+    const interceptors=Array.from({length:4},(_,index)=>game.spawnUnit(1,'interceptor',1050+index*12,820))
     const antiAirVehicles=Array.from({length:difficulty==='hard'?2:0},(_,index)=>game.spawnUnit(1,'aa-vehicle',1430+index*16,880))
     const defenders=[...interceptors,...antiAirVehicles]
     game.update(.05)
