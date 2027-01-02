@@ -2249,7 +2249,7 @@ test('三地圖三架同時來襲的 B-2 由十八架截擊機分組攔截',()=>
 })
 
 test('核攔截預測的單位先後順序與 fairOrder 一致',()=>{
-  const game=makeGame()
+  const game=new RTSGame('jianguo','guoyu',true)
   for(const tick of [1,2]){
     game.tick=tick
     const expected=game.fairOrder([0,1]).indexOf(0)<game.fairOrder([0,1]).indexOf(1)
