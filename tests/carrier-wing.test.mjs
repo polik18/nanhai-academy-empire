@@ -104,6 +104,21 @@ test('艦載機攻擊會扣血，且航母本身不再發射抽象投射物', ()
   assert.ok(planesOf(game, carrier).length > 0, '攻擊期間編隊應仍在空中')
 })
 
+test('艦載機成功返艦消失時不得建立死亡殘骸特效', () => {
+  const game = makeGame()
+  const carrier = carrierAt(game)
+  game.spawnUnit(1, 'transport', 1100, 1800)
+  step(game, 1)
+  const planes = planesOf(game, carrier)
+  assert.equal(planes.length, CARRIER_WING_SIZE, '前提：艦載機已正常出動')
+  const returningPlaneIds = new Set(planes.map(plane => plane.id))
+  for (const plane of planes) plane.airFlightRemaining = .05
+  step(game, 3)
+  assert.equal(planesOf(game, carrier).length, 0, '返艦中的編隊應降落並從戰場單位移除')
+  assert.equal(game.effects.some(effect => effect.deathUnitId !== undefined && returningPlaneIds.has(effect.deathUnitId)), false, '成功返艦不是擊落，不應產生飛機死亡殘骸')
+  assert.equal(carrier.carrierWingServicing.length, CARRIER_WING_SIZE, '成功返艦的七架飛機應進入整補佇列')
+})
+
 test('續航將盡時艦載機返艦整補，整補後重新出擊', () => {
   const game = makeGame()
   const carrier = carrierAt(game)
