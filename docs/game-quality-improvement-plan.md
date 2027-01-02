@@ -4,7 +4,7 @@
 
 ## 本輪接手卡
 - 查證時間：2027-01-02 03:15 UTC；`origin/main`／Pages 為 `61d11f846ff5dcc4a8f7ccbc8828d6feef26c67e`；本機 `main` 含未推送 checkpoint，matte code commit 為 `86accb9`。Pages deploy `53237164945` 成功，公開首頁 HTTP 200 並回傳 `index-BL0WyGhD.js`／`index-D0dznFZt.css`。exact-SHA run `53237238944` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、snapshot resync／soak、V2 room controls、公開邀請洽談 E2E 與 AI 中途公開邀請 E2E；目前跑勢力平衡矩陣。舊版 `b9d3342` run `53230833599` 同時仍在勢力平衡矩陣，不作為新 SHA 證據。`docs/.backups/` 為無關未追蹤資料，保持未加入。
-- 洽談視窗最新追查：使用者在 `61d11f8` Pages 再次回報「公開邀請洽談的視窗不會消失」。線上 HTML 目前仍載入 `index-BL0WyGhD.js`，bundle 同時含加入前 `#prejoin-chat-close` 與加入後 `#chat-close`；兩條 close 路徑在 source 都先同步收起 UI。`53237238944` 的公開邀請洽談與 AI 局中邀請 E2E 已通過，但這次新回報構成真實裝置重現證據，不能以 E2E 通過抵銷。新增一組 connected-room E2E 草稿，以實際多人訊息通知路徑點擊 ×，驗證收起後 incoming message 不重開，以及從通知重開再點 × 可收起；未執行。仍待確認使用者遇到加入前或加入後哪一種面板，追到實際缺口後修正並隨整合 RC 發布，再驗精確 SHA。
+- 洽談視窗最新追查：使用者在 `61d11f8` Pages 再次回報「公開邀請洽談的視窗不會消失」。線上 HTML 目前仍載入 `index-BL0WyGhD.js`，bundle 同時含加入前 `#prejoin-chat-close` 與加入後 `#chat-close`；兩條 close 路徑在 source 都先同步收起 UI。`53237238944` 的公開邀請洽談與 AI 局中邀請 E2E 已通過，但這次新回報構成真實裝置重現證據，不能以 E2E 通過抵銷。commit `95b8036` 新增 connected-room E2E 草稿，以實際多人訊息通知路徑點擊 ×，驗證收起後 incoming message 不重開，以及從通知重開再點 × 可收起；未執行。仍待確認使用者遇到加入前或加入後哪一種面板，追到實際缺口後修正並隨整合 RC 發布，再驗精確 SHA。
 - 巨神兵 matte cleanup source review 與靜態斷言覆核已完成，commit `86accb9`；已將同色紅像素無界 flood 改為最多五像素的外緣帶，補相連內部紅色細節與近邊青銅保留斷言。尚未測試、build、部署。公開邀請洽談的新回報仍待使用者區分加入前／加入後路徑。
 - 唯一下一步：完成 connected-room 洽談關閉 E2E 草稿及 source/diff review，收斂其他待做候選；不在開發期間測試。只有候選收斂並經靜態 review 後才推送 Pages，隨後對精確 SHA 統一驗收。`docs/.backups/` 為無關未追蹤資料，不加入提交。
 - 未推送路徑：本機 `main` 有多筆 checkpoint commit 領先 `origin/main`，包含 `86accb9` matte candidate；目前不推送，仍有開發候選待整合。`docs/.backups/` 為無關未追蹤資料，不加入提交。
