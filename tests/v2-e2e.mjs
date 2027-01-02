@@ -32,6 +32,8 @@ try {
   await directJoinPage.locator('#toast').filter({hasText:'已選取下方加入連結'}).waitFor()
   assert.equal(await directJoinPage.locator('#room-share-url-copy').evaluate(input=>input===document.activeElement&&input.selectionStart===0&&input.selectionEnd===input.value.length),true,'clipboard denial should leave the complete room URL selected for manual copying')
   const preJoinClosePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const preJoinCloseErrors=[]
+  preJoinClosePage.on('pageerror',error=>preJoinCloseErrors.push(error.message))
   await preJoinClosePage.goto(`http://127.0.0.1:${port}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await preJoinClosePage.waitForFunction(()=>document.querySelector('#art-loading')?.getAttribute('data-menu-ready')==='true')
   await preJoinClosePage.locator('#intro-advanced-settings > summary').click()
@@ -52,6 +54,7 @@ try {
   await preJoinClosePage.locator('#prejoin-chat-close').click()
   await preJoinClosePage.locator('#prejoin-chat-panel').waitFor({state:'hidden'})
   assert.deepEqual(await preJoinVisitorPanel.evaluate(panel=>({hidden:panel.hidden,inert:panel.inert,connected:panel.isConnected})),{hidden:true,inert:true,connected:false},'closing a visitor chat must remove the panel from layout and interaction until another chat opens')
+  assert.deepEqual(preJoinCloseErrors,[],'closing a visitor chat must finish local cleanup without throwing after its panel is detached')
   await preJoinClosePage.evaluate(()=>window.__gameNetwork.onPreJoinChat({kind:'opened',code:'ZXCVBN',visitorId:'v1'}))
   await preJoinClosePage.evaluate(()=>window.__gameNetwork.onPreJoinChat({kind:'message',code:'ZXCVBN',visitorId:'v1',nickname:'延遲訪客',text:'關閉後到達的訊息'}))
   await preJoinClosePage.waitForTimeout(50)
@@ -68,6 +71,8 @@ try {
   assert.equal(await preJoinClosePage.locator('#prejoin-chat-log').getByText('面板收起時只更新內容').count(),1,'incoming messages may update an already hidden active conversation without reopening its panel')
   await preJoinClosePage.close()
   const preJoinHostClosePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const preJoinHostCloseErrors=[]
+  preJoinHostClosePage.on('pageerror',error=>preJoinHostCloseErrors.push(error.message))
   await preJoinHostClosePage.goto(`http://127.0.0.1:${port}/?test-christmas=off`,{waitUntil:'domcontentloaded'})
   await preJoinHostClosePage.waitForFunction(()=>document.querySelector('#art-loading')?.getAttribute('data-menu-ready')==='true')
   await preJoinHostClosePage.locator('#intro-advanced-settings > summary').click()
@@ -87,6 +92,7 @@ try {
   await preJoinHostClosePage.locator('#prejoin-chat-close').click()
   await preJoinHostClosePage.locator('#prejoin-chat-panel').waitFor({state:'hidden'})
   assert.deepEqual(await preJoinHostPanel.evaluate(panel=>({hidden:panel.hidden,inert:panel.inert,connected:panel.isConnected})),{hidden:true,inert:true,connected:false},'closing a host chat must remove the panel from layout and interaction')
+  assert.deepEqual(preJoinHostCloseErrors,[],'closing a host chat must finish local cleanup without throwing after its panel is detached')
   await preJoinHostClosePage.evaluate(()=>{
     const network=window.__gameNetwork
     network.onPreJoinChat({kind:'visitor-started',code:'QWERTY',visitorId:'v1',nickname:'延遲重複事件'})
