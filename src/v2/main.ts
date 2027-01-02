@@ -453,7 +453,7 @@ const authConfigured=Boolean(import.meta.env.VITE_AUTH_SERVER_URL)
 const multiplayerConfigError=import.meta.env.PROD&&!import.meta.env.VITE_SIGNAL_URL?'多人服務設定錯誤：正式版缺少 VITE_SIGNAL_URL，請修正部署設定；不會切換到付費服務。':''
 const authorityTransport=import.meta.env.VITE_AUTH_TRANSPORT==='websocket'?'WSS':'WebRTC DataChannel'
 const multiplayerHelp=document.querySelector('.network-panel small')
-if(multiplayerHelp)multiplayerHelp.textContent=multiplayerConfigError|| (authConfigured?`目前使用 ${authorityTransport} 連接權威伺服器；伺服器負責模擬戰局，支援斷線重連與 AI 接手。`:'建立房間召集戰友，或輸入房間代碼加入戰局。玩家彼此連線作戰；房主離線時會由最近完成完整快照的玩家嘗試接手，若沒有合格快照則結束本局。')
+if(multiplayerHelp)multiplayerHelp.textContent=multiplayerConfigError|| (authConfigured?`目前使用 ${authorityTransport} 連接權威伺服器；伺服器負責模擬戰局，支援斷線重連與 AI 接手。`:'建立房間召集戰友，或輸入房間代碼加入戰局。玩家彼此直連作戰；房主離線時可能中斷，其他玩家可嘗試重新連線，但目前不保證能安全接手續局。')
 let actionSequence=0
 const pendingActionTimers=new Map<string,number>()
 const pendingActionLabels=new Map<string,string>()
