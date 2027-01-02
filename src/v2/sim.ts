@@ -1,4 +1,4 @@
-import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance, movementReflectWithinBounds } from './movement.ts'
+import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance, movementReflectWithinBounds, UNIT_TURN_RADIUS } from './movement.ts'
 import type { MapId, Point, UnitType } from './movement.ts'
 import { AI_NUCLEAR_B2_FLEET_TARGET, NUCLEAR_DEFENSE_RESERVATION_SECONDS, NUCLEAR_DEFENSE_REVALIDATION_SECONDS, aiShouldAssault, aiShouldNavalSortie, aiShouldAirSortie, aiShouldLandOnIsles, aiShouldReserveAirfield, aiPrioritizeUnfinishedBuildings, aiInterceptorProductionPlan, aiResourceGoalPlan, aiWorkerBaseResourceForRole, aiChooseConstructionRoster, aiChooseHarvestNode } from './ai.ts'
 import { calculateFortificationAxes, calculateWallLineSegments, findFortificationDirectNeighbors } from './fortification.ts'
@@ -113,12 +113,6 @@ export function buildingVisionRadius(type:BuildingType){
   return type==='hq'?380:type==='outpost'?300:type==='tower'?260:160
 }
 const LAND_ANTI_AIR_TYPES:ReadonlySet<UnitType>=new Set(['aa-vehicle'])
-const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
-  // Smaller craft answer the helm more closely; large hulls retain a wider
-  // but reduced arc so swept-hull shore and building guards remain effective.
-  transport:66,gunboat:48,fastboat:41,warship:98,destroyer:108,armoredship:121,carrier:156,
-  aircraft:180,interceptor:180,bomber:210,b2:200,'carrier-plane':170
-}
 export const AIR_SORTIE_SECONDS:Partial<Record<UnitType,number>>={aircraft:72,interceptor:58,bomber:48,b2:108,'carrier-plane':42}
 // v1.788（20 項）：航母七機編隊。待命／整補中的艦載機不是單位，
 // 只記在航母身上的待命數與整補佇列裡（不會被誤打、不用額外快照

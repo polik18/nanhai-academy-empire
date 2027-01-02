@@ -1,4 +1,9 @@
 export type UnitType = 'worker' | 'priest' | 'infantry' | 'archer' | 'cavalry' | 'cannon' | 'transport' | 'gunboat' | 'fastboat' | 'warship' | 'destroyer' | 'armoredship' | 'carrier' | 'carrier-plane' | 'aircraft' | 'interceptor' | 'bomber' | 'b2' | 'aa-vehicle' | 'giant-mech'
+/** Physical steering radii shared by live movement and trajectory forecasts. */
+export const UNIT_TURN_RADIUS:Partial<Record<UnitType,number>>={
+  transport:66,gunboat:48,fastboat:41,warship:98,destroyer:108,armoredship:121,carrier:156,
+  aircraft:180,interceptor:180,bomber:210,b2:200,'carrier-plane':170
+}
 
 export type Point = { x: number; y: number }
 
