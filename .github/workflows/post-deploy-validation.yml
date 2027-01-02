@@ -66,47 +66,106 @@ jobs:
           rm -f "$published_html"
           [[ "$verified" == true ]]
       - name: Run unit and service tests against the deployed commit
+        id: unit-tests
+        continue-on-error: true
         run: npm test
       - name: Install Playwright Chromium for browser E2E
+        id: playwright-install
+        continue-on-error: true
         run: node_modules/.bin/playwright-core install --with-deps chromium
       - name: Smoke test the exact published Pages build
         id: published-page-smoke
+        continue-on-error: true
         run: npm run test:pages-smoke
         env:
           PAGES_SMOKE_URL: https://polik18.github.io/nanhai-academy-empire/?test-christmas=off
       - name: Verify the production Signal Worker join contract
+        id: signal-live-smoke
+        continue-on-error: true
         run: npm run test:signal-worker-live-smoke
         env:
           SIGNAL_URL: wss://nanhai-conquest-signal.vote-platform-api.workers.dev
           SIGNAL_ORIGIN: https://polik18.github.io
       - name: Verify published Pages two-client P2P flow
+        id: pages-live-p2p-smoke
+        continue-on-error: true
         run: npm run test:pages-live-p2p-smoke
         env:
           PAGES_LIVE_P2P_URL: https://polik18.github.io/nanhai-academy-empire/?test-christmas=off
       - name: Upload published-page smoke diagnostics
-        if: failure() && steps.published-page-smoke.outcome == 'failure'
+        if: always() && steps.published-page-smoke.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: published-pages-smoke-diagnostics
           path: test-results/
           if-no-files-found: ignore
       - name: Verify P2P delta snapshots and resync
+        id: p2p-sync-e2e
+        continue-on-error: true
         run: npm run test:v2-p2p-sync-e2e
       - name: Verify P2P snapshot continuity during local soak
+        id: p2p-soak-e2e
+        continue-on-error: true
         run: npm run test:v2-p2p-soak-e2e
         env:
           P2P_LOCAL_SOAK_MINUTES: 3
       - name: Verify V2 room lifecycle and game controls
-        run: npm run test:v2-network-e2e && npm run test:v2-e2e
+        id: v2-network-e2e
+        continue-on-error: true
+        run: npm run test:v2-network-e2e
+      - name: Verify V2 game controls and public invite chat
+        id: v2-e2e
+        continue-on-error: true
+        run: npm run test:v2-e2e
       - name: Verify public invitation while playing AI
+        id: matchmaking-e2e
+        continue-on-error: true
         run: npm run test:v2-matchmaking-e2e
       - name: Evaluate faction balance matrix
+        id: balance-matrix
+        continue-on-error: true
         run: npm run evaluate:balance
       - name: Evaluate nuclear-era progression matrix
+        id: nuclear-progression
+        continue-on-error: true
         run: npm run evaluate:nuclear-progression
       - name: Verify eight-seat authority browser flow
+        id: authority-e2e
+        continue-on-error: true
         run: npm run test:authority-e2e
       - name: Test Cloudflare signaling Worker
+        id: signal-worker-e2e
+        continue-on-error: true
         run: npm run test:signal-worker-e2e
       - name: Test Cloudflare authority Worker
+        id: authority-worker-e2e
+        continue-on-error: true
         run: npm run test:authority-worker-e2e
+      - name: Enforce every exact-SHA validation gate
+        if: always()
+        env:
+          UNIT_TESTS: ${{ steps.unit-tests.outcome }}
+          PLAYWRIGHT_INSTALL: ${{ steps.playwright-install.outcome }}
+          PAGES_SMOKE: ${{ steps.published-page-smoke.outcome }}
+          SIGNAL_LIVE: ${{ steps.signal-live-smoke.outcome }}
+          PAGES_P2P: ${{ steps.pages-live-p2p-smoke.outcome }}
+          P2P_SYNC: ${{ steps.p2p-sync-e2e.outcome }}
+          P2P_SOAK: ${{ steps.p2p-soak-e2e.outcome }}
+          V2_NETWORK: ${{ steps.v2-network-e2e.outcome }}
+          V2_E2E: ${{ steps.v2-e2e.outcome }}
+          MATCHMAKING: ${{ steps.matchmaking-e2e.outcome }}
+          BALANCE: ${{ steps.balance-matrix.outcome }}
+          NUCLEAR: ${{ steps.nuclear-progression.outcome }}
+          AUTHORITY: ${{ steps.authority-e2e.outcome }}
+          SIGNAL_WORKER: ${{ steps.signal-worker-e2e.outcome }}
+          AUTHORITY_WORKER: ${{ steps.authority-worker-e2e.outcome }}
+        shell: bash
+        run: |
+          set -u
+          failed=0
+          for gate in UNIT_TESTS PLAYWRIGHT_INSTALL PAGES_SMOKE SIGNAL_LIVE PAGES_P2P P2P_SYNC P2P_SOAK V2_NETWORK V2_E2E MATCHMAKING BALANCE NUCLEAR AUTHORITY SIGNAL_WORKER AUTHORITY_WORKER; do
+            outcome="${!gate:-missing}"
+            printf '%s: %s\n' "$gate" "$outcome"
+            if [[ "$outcome" != success ]]; then failed=1; fi
+          done
+          exit "$failed"

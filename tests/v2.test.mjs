@@ -3718,7 +3718,8 @@ test('AI 住房需求持續時會替未完工民居補足施工者',()=>{
 
   game.aiTurn(1)
 
-  assert.ok(workers.filter(worker=>worker.buildingId===house.id).length>=2,'住房排程應在保留原施工者外，再補派至少一名工人')
+  const housingAssignments=game.units.filter(unit=>unit.team===1&&unit.type==='worker'&&unit.hp>0).map(({id,x,y,buildingId,harvestId,target})=>({id,x,y,buildingId,harvestId,target}))
+  assert.ok(housingAssignments.filter(worker=>worker.buildingId===house.id).length>=2,`住房排程應在保留原施工者外，再從全隊補派至少一名工人；house=${JSON.stringify({id:house.id,x:house.x,y:house.y,progress:house.progress})} initial=${JSON.stringify(workers.map(worker=>({id:worker.id,buildingId:worker.buildingId,harvestId:worker.harvestId,target:worker.target})))} allWorkers=${JSON.stringify(housingAssignments)}`)
 })
 
 test('人口住房優先時可從採集中的工人派出民居施工者',()=>{
