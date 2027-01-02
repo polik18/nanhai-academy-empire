@@ -1,9 +1,9 @@
-import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance, movementReflectWithinBounds, UNIT_TURN_RADIUS } from './movement.ts'
+import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance, movementReflectWithinBounds, segmentCrossesPoint, UNIT_TURN_RADIUS } from './movement.ts'
 import type { MapId, Point, UnitType } from './movement.ts'
 import { AI_NUCLEAR_B2_FLEET_TARGET, NUCLEAR_DEFENSE_RESERVATION_SECONDS, NUCLEAR_DEFENSE_REVALIDATION_SECONDS, aiShouldAssault, aiShouldNavalSortie, aiShouldAirSortie, aiShouldLandOnIsles, aiShouldReserveAirfield, aiPrioritizeUnfinishedBuildings, aiInterceptorProductionPlan, aiResourceGoalPlan, aiWorkerBaseResourceForRole, aiChooseConstructionRoster, aiChooseHarvestNode } from './ai.ts'
 import { calculateFortificationAxes, calculateWallLineSegments, findFortificationDirectNeighbors } from './fortification.ts'
 import { canReceiveBattleEvent } from './battle-event-visibility.ts'
-export { MAPS, WORLD, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius } from './movement.ts'
+export { MAPS, WORLD, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, segmentCrossesPoint } from './movement.ts'
 export type { MapId, Point, UnitType, Landmass } from './movement.ts'
 
 export const NUCLEAR_SHOCK_RADIUS = 1200
@@ -684,17 +684,6 @@ function b2ReleaseWaypoint(aim:Point,pass:Pick<ReturnType<typeof b2BestPass>,'dx
 }
 function b2BestPassClearance(point:Point){
   return b2BestPass(point).available
-}
-export function segmentCrossesPoint(start:Point,end:Point,point:Point,radius:number){
-  const dx=end.x-start.x,dy=end.y-start.y,lengthSq=dx*dx+dy*dy
-  if(lengthSq<1e-8)return false
-  const startAlong=(start.x-point.x)*dx+(start.y-point.y)*dy,endAlong=(end.x-point.x)*dx+(end.y-point.y)*dy
-  // A touch at the release plane is not a flyover yet. Keep the order armed
-  // until a later position is strictly past the commanded point's plane.
-  // A prior tick may have ended exactly on the release plane. Treat that
-  // boundary as the start of the next segment so a valid fly-through cannot
-  // become permanently unarmed after touching the plane on a tick boundary.
-  return startAlong<=1e-6&&endAlong>1e-6&&movementSegmentDistance(point,start,end)<=radius
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const alive = (v: { hp: number }) => v.hp > 0

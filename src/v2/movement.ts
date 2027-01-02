@@ -21,6 +21,18 @@ export function movementSegmentDistance(point:Point,start:Point,end:Point){
   const t=length?clamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length,0,1):0
   return D(point,{x:start.x+dx*t,y:start.y+dy*t})
 }
+/** Detect a forward crossing of a point while remaining inside its release corridor. */
+export function segmentCrossesPoint(start:Point,end:Point,point:Point,radius:number){
+  const dx=end.x-start.x,dy=end.y-start.y,lengthSq=dx*dx+dy*dy
+  if(lengthSq<1e-8)return false
+  const startAlong=(start.x-point.x)*dx+(start.y-point.y)*dy,endAlong=(end.x-point.x)*dx+(end.y-point.y)*dy
+  // A touch at the release plane is not a flyover yet. Keep the order armed
+  // until a later position is strictly past the commanded point's plane.
+  // A prior tick may have ended exactly on the release plane. Treat that
+  // boundary as the start of the next segment so a valid fly-through cannot
+  // become permanently unarmed after touching the plane on a tick boundary.
+  return startAlong<=1e-6&&endAlong>1e-6&&movementSegmentDistance(point,start,end)<=radius
+}
 /** Reflect a coordinate back into a closed interval without clamping its motion. */
 export function movementReflectWithinBounds(value:number,min:number,max:number){
   const span=max-min,cycle=((value-min)%(span*2)+span*2)%(span*2)
