@@ -79,7 +79,7 @@ test('authority record updates write only changed chunks and leave an unchanged 
 
   await writeAuthorityRecord(storage, prefix, { stable, mutable: 'y' }, index)
 
-  assert.equal(storage.putRows - initialRows, 2, 'changing the tail should write only the header and changed final chunk')
+  assert.equal(storage.putRows - initialRows, 3, 'changing the tail should write the header, changed final chunk, and required daily budget meter')
   assert.deepEqual(await readAuthorityRecord(storage, prefix), { stable, mutable: 'y' })
   assert.deepEqual(await storage.get(index.key), [index.value])
 })
