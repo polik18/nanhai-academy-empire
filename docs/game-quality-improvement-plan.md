@@ -2,10 +2,15 @@
 
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
+## 目前階段
+- **實作收斂完成；最後統一驗收尚未開始。** 逐項覆核上方 P0／P1／P2 backlog：各明確功能已有候選程式、素材或部署流程；對只能靠 runtime 定因的剩餘項目，已有原始失敗情境／diagnostic hook。沒有 `not started` 或 `in progress` 的開發項目。此狀態不代表功能已通過測試或使用者實機驗收。
+- 所有程式候選已在 `main`，目前頁面候選為 `7945aa544161be02f7d35f30ce6b858de58e1a07`。run `53260755074` 在 npm test 執行期間被取消，原因是它早於整體實作收斂而啟動；該 run 不算任何測試結果。將本輪階段紀錄提交並發布後，以新公開 SHA 啟動唯一統一驗收。任何失敗回到實作，修正後發布新 SHA 再驗收。
+
 ## 最新公開版回報（2027-01-02）
-- Pages 最新成功部署為 `3391c83af39878c00eae02a11b2fe0e1c4ab991f`（deploy run `53258035656`），公開資產為 JS `index-B0Q74CPG.js`／CSS `index-D60Ao42O.css`，包含 pre-join 與房間聊天室關閉、Escape 及 44×44px 觸控按鈕。exact-SHA validation `53258105965` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、delta／重同步／soak、room controls、公開邀請洽談 E2E 與 AI 局中公開邀請 E2E；目前勢力矩陣仍執行，核能、8 席 Authority 與兩個 Worker gate 尚未開始，整體未完成。自動化 `.tap()` 案例通過不代表實機手機觸控驗收。
-- 使用者未補充角色／關閉入口；公開洽談新回報目前有部署後 E2E 證據，但沒有實機重現細節，不推論未覆蓋路徑已修。Git 與 Pages 目前對齊 `3391c83`；工作樹新增加勢力矩陣平行化候選與本計畫更新，尚未驗證／提交／發布。`docs/.backups/` 保持排除。
-- `tests/balance-matrix.mjs` 原本順序執行 10 seeds × 18 場（最多 18,000 tick／場）；`53242784201` 與 `53258105965` 都長時間停在該關卡。現有未驗證候選把獨立對局分散至最多 4 個 Node worker，依穩定 `order` 排序後移除內部序號再彙總；seeds、match roster、模擬規則與 bootstrap CI 計算不變。現在的 `53258105965` 仍驗證原始已部署版，不會包含這個工作樹候選。
+- Pages 最新成功部署為 `7945aa544161be02f7d35f30ce6b858de58e1a07`（deploy run `53260683788`）；`main` 與 `origin/main` 對齊此 SHA，公開 HTML 仍回報 JS `index-B0Q74CPG.js`／CSS `index-D60Ao42O.css`。exact-SHA validation `53260755074` 在 npm test 執行期間取消，未驗證產品測試、矩陣或後續 gate。它不是最終驗收；整體未完成。
+- `7945aa5` 將 10 seeds × 18 場的獨立 balance matches 分散至最多 4 個 Node worker，依穩定 `order` 還原結果順序；seeds、match roster、模擬規則與 bootstrap CI 計算保持相同。候選程式碼已部署，尚無 balance matrix 通過證據。不能把尚未完成的 `npm test` step 記為通過。
+- 已在 replacement deploy 與 exact-SHA validation 啟動後取消四筆舊 SHA 驗收：`53242784201`、`53242674455`、`53237238944`、`53230833599`。原 `3391c83` run `53258105965` 已取消；只以當前 `7945aa5` run 作最新候選證據，不混用舊 SHA 結果。`docs/.backups/` 保持排除。
+- 公開邀請洽談新回報已有 `7945aa5` 部署後 E2E 歷史案例，但未取得使用者實機角色／視窗／關閉操作細節；自動化 `.tap()` 通過不等於真實手機觸控驗收，不能宣稱實機問題已確證修復。
 - P0 0-2～0-4 source recheck：`FACTIONS` 是勢力數值來源，`scripts/update-faction-balance-docs.mjs` 生成 README／平衡報告；首頁地圖與多人／進階選項使用 `<details>` 摺疊；`era-time-hud` 已移到頂部，地圖提示在開戰 10 秒後收起，手機選取血條最小 5px、命令說明 11px。程式路徑存在但沒有作 runtime／390×844 驗收證據；先列為已實作未驗證，不因靜態存在就關閉 P0 gate。
 
 ## 本輪接手卡
@@ -118,7 +123,7 @@
 
 ## 單一續工規則
 
-- 下一步只從 P0 第一個未完成項目往下做；目前先收斂多人拓撲決策與 #209／#458／#460／#461 的候選，不再新開重複計畫文件。
+- 實作已收斂，下一步提交本輪狀態文件、發布新 SHA，然後才啟動最後統一驗收；不要在此之前啟動其他驗收 run。
 - 每次停工只更新本節基準、backlog 狀態、證據和下一個具體改動；下方舊紀錄保留追溯，不再新增平行的「最新摘要」。
 - 使用者自行查看公開 Pages；工程計畫不把使用者測試／驗收列作前置工作，也不在 backlog 收斂前要求使用者測試。
 
