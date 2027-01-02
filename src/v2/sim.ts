@@ -2962,14 +2962,14 @@ export class RTSGame {
         targetY=clamp(targetY+Math.sin(targetHeading)*speed*dt,20,WORLD.height-20)
         if(Math.hypot(targetX-startX,targetY-startY)>.05)targetHeading=Math.atan2(targetY-startY,targetX-startX)
       }
-      const advanceTargetToward=(destination:Point,gap:number,targetSpeed:number,dt:number)=>{
-        if(Math.hypot(destination.x-targetX,destination.y-targetY)<=gap+1)return
+      const advanceTargetToward=(destination:Point,gap:number,targetSpeed:number,dt:number,continuousFlight=false)=>{
+        if(!continuousFlight&&Math.hypot(destination.x-targetX,destination.y-targetY)<=gap+1)return
         const bearing=Math.atan2(destination.y-targetY,destination.x-targetX),delta=Math.atan2(Math.sin(bearing-targetHeading),Math.cos(bearing-targetHeading)),turnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt),previousHeading=targetHeading
         if(Math.abs(delta)>2.6&&simulatedTarget.nuclearCountdown!==undefined&&simulatedTarget.nuclearAim&&Math.hypot(targetX-simulatedTarget.nuclearAim.x,targetY-simulatedTarget.nuclearAim.y)<=NUCLEAR_LETHAL_RADIUS+targetTurnRadius*2+40){
           const blastBearing=Math.atan2(simulatedTarget.nuclearAim.y-targetY,simulatedTarget.nuclearAim.x-targetX),blastSide=Math.atan2(Math.sin(blastBearing-previousHeading),Math.cos(blastBearing-previousHeading))
           targetHeading=previousHeading+(blastSide>0?-turnBudget:turnBudget)
         }else targetHeading=movementSteerAngle(previousHeading,bearing,turnBudget)
-        const step=movementStepToward({x:targetX,y:targetY},destination,gap,targetHeading,targetSpeed*dt),startX=targetX,startY=targetY
+        const step=movementStepToward({x:targetX,y:targetY},destination,continuousFlight?0:gap,targetHeading,targetSpeed*dt),startX=targetX,startY=targetY
         targetX=clamp(targetX+Math.cos(targetHeading)*step,20,WORLD.width-20);targetY=clamp(targetY+Math.sin(targetHeading)*step,20,WORLD.height-20)
         if(Math.hypot(targetX-startX,targetY-startY)>.05)targetHeading=Math.atan2(targetY-startY,targetX-startX)
       }
@@ -3093,8 +3093,14 @@ export class RTSGame {
           // projected runout threshold, before reaching its farther waypoint.
           if(along>=targetRunoutThreshold){targetWaypointIndex=Math.max(targetWaypointIndex,targetOrbitAfterWaypointIndex);if(!targetOrbitHasAirfield&&!targetOrbitHoldLocked){targetOrbitCentre=b2NuclearEgressCentre({x:targetX,y:targetY},aim,this.airOrbitRadius(simulatedTarget,126));targetOrbitHoldLocked=true}}
         }
-        if(!skipTargetMotion)while(targetWaypointIndex<targetWaypoints.length&&D({x:targetX,y:targetY},targetWaypoints[targetWaypointIndex])<=6)targetWaypointIndex++
+        // Before nuclear release, runway/turn/ingress/pass transitions are
+        // governed by the same explicit mission state checks as the live B-2
+        // controller. A generic six-unit waypoint capture can skip a turn or
+        // ingress point while the aircraft is still aligning, unlike live
+        // continuousFlight movement.
+        if(!skipTargetMotion&&(!preCountdownStrike||releaseElapsed!==undefined))while(targetWaypointIndex<targetWaypoints.length&&D({x:targetX,y:targetY},targetWaypoints[targetWaypointIndex])<=6)targetWaypointIndex++
         const targetDestination=targetWaypoints[targetWaypointIndex]
+        const continuousTargetFlight=preCountdownStrike&&releaseElapsed===undefined
         if(targetOrbitAfterWaypointIndex!==undefined&&targetWaypointIndex>=targetOrbitAfterWaypointIndex&&targetOrbitCentre){
           const orbitRadius=this.airOrbitRadius(simulatedTarget,126),orbitTurnRadius=UNIT_TURN_RADIUS.b2??230,orbitRate=Math.min(.52,targetSpeed*.68/orbitRadius,(UNIT.b2.speed*MAP_SCALE*this.faction(target.team).mobility)/orbitTurnRadius*.7),direction=target.id%2===0?1:-1
           simulatedTarget.x=targetX;simulatedTarget.y=targetY;simulatedTarget.heading=targetHeading
@@ -3108,7 +3114,7 @@ export class RTSGame {
           const angle=this.nuclearEgressOrbitAngle(simulatedTarget,targetOrbitCentre,orbitRadius,direction,(this.time+futureTick)*orbitRate*direction+target.id*.37*direction),orbitPoint={x:movementReflectWithinBounds(targetOrbitCentre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:movementReflectWithinBounds(targetOrbitCentre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},orbitBearing=Math.atan2(orbitPoint.y-targetY,orbitPoint.x-targetX),orbitTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt)
           targetHeading=movementSteerAngle(targetHeading,orbitBearing,orbitTurnBudget);advanceTarget(targetSpeed,dt)
           }
-        }else if(!skipTargetMotion&&targetDestination&&D({x:targetX,y:targetY},targetDestination)>6){const beforeTarget={x:targetX,y:targetY},targetBearing=Math.atan2(targetDestination.y-targetY,targetDestination.x-targetX),targetTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt);targetHeading=movementSteerAngle(targetHeading,targetBearing,targetTurnBudget);advanceTarget(targetSpeed,dt);if(preCountdownStrike&&releaseElapsed===undefined&&releaseWaypointIndex!==undefined&&targetPassHeading!==undefined&&segmentCrossesPoint(beforeTarget,{x:targetX,y:targetY},aim,NUCLEAR_RELEASE_CORRIDOR_RADIUS)){releaseElapsed=futureTick;simulatedTarget.x=targetX;simulatedTarget.y=targetY;simulatedTarget.heading=targetHeading;simulatedTarget.nuclearCountdown=NUCLEAR_COUNTDOWN_SECONDS;simulatedTarget.nuclearAim={...aim};targetMissionStage=undefined;targetWaypointIndex=releaseWaypointIndex}}
+        }else if(!skipTargetMotion&&targetDestination&&(continuousTargetFlight||D({x:targetX,y:targetY},targetDestination)>6)){const beforeTarget={x:targetX,y:targetY};advanceTargetToward(targetDestination,continuousTargetFlight?0:6,targetSpeed,dt,continuousTargetFlight);if(continuousTargetFlight&&releaseWaypointIndex!==undefined&&targetPassHeading!==undefined&&segmentCrossesPoint(beforeTarget,{x:targetX,y:targetY},aim,NUCLEAR_RELEASE_CORRIDOR_RADIUS)){releaseElapsed=futureTick;simulatedTarget.x=targetX;simulatedTarget.y=targetY;simulatedTarget.heading=targetHeading;simulatedTarget.nuclearCountdown=NUCLEAR_COUNTDOWN_SECONDS;simulatedTarget.nuclearAim={...aim};targetMissionStage=undefined;targetWaypointIndex=releaseWaypointIndex}}
         if(!defenderBeforeTarget){advanceDefenderTowardTarget();forecastDefenderShot()}
         // RTSGame.update() advances both aircraft before it updates guided
         // projectiles. Mirror that order so turns, orbiting, and world-edge
