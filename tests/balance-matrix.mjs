@@ -1,6 +1,7 @@
-import { RTSGame } from '../src/v2/sim.ts'
-import { applyResourceSeed, bootstrapMeanInterval, hashSeed } from '../src/v2/balance-evaluation.ts'
+import { bootstrapMeanInterval, hashSeed } from '../src/v2/balance-evaluation.ts'
 import { execFileSync } from 'node:child_process'
+import { availableParallelism } from 'node:os'
+import { Worker } from 'node:worker_threads'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
@@ -24,7 +25,8 @@ if (!Number.isInteger(replicateCount) || replicateCount < 2 || replicateCount > 
 if (!Number.isSafeInteger(baseSeed) || baseSeed < 1 || baseSeed + (replicateCount - 1) * 7_919 > 0xffff_ffff) throw new Error('seed 序列必須是互異的 32 位正整數')
 if (args.has('output') && (!outputPath || outputPath === 'true')) throw new Error('output 需要明確檔案路徑，例如 --output=reports/balance-seed-202701.json')
 
-const results = []
+const jobs = []
+let order = 0
 for (let replicate = 0; replicate < replicateCount; replicate++) {
   const seed = baseSeed + replicate * 7_919
   if (!Number.isSafeInteger(seed)) throw new Error('seed 序列超出安全整數範圍')
@@ -34,16 +36,36 @@ for (let replicate = 0; replicate < replicateCount; replicate++) {
         for (const swap of [false, true]) {
           const first = factions[swap ? right : left]
           const second = factions[swap ? left : right]
-          const game = new RTSGame(first, second, true, 2, [0, 1], [0, 1], map, 'easy', nuclearEraEnabled)
-          applyResourceSeed(game, seed)
-          for (let step = 0; step < 18_000 && game.winner === null && !game.draw; step++) game.update(.1)
-          const winner = game.draw ? null : game.winner === null ? null : game.factions[game.winner]
-          results.push({ seed, map, first, second, winner, draw: game.draw, minutes: Math.round(game.time / 60 * 100) / 100 })
+          jobs.push({ order: order++, seed, map, first, second })
         }
       }
     }
   }
 }
+
+// Each seeded/map/faction/seat match is deterministic and independent. Run
+// matches on worker threads so the full 10-seed matrix does not hold a CI
+// runner in one long sequential JavaScript loop. Keep a hard upper bound to
+// avoid starving the browser E2E and Worker gates that follow this step.
+const workerCount = Math.min(4, Math.max(1, availableParallelism()), jobs.length)
+const workerJobs = Array.from({ length: workerCount }, () => [])
+jobs.forEach((job, index) => workerJobs[index % workerCount].push(job))
+const resultsByWorker = await Promise.all(workerJobs.map(workerData => new Promise((resolveWorker, rejectWorker) => {
+  const worker = new Worker(new URL('./balance-matrix-worker.mjs', import.meta.url), {
+    workerData: { jobs: workerData, nuclearEraEnabled }
+  })
+  let received = false
+  worker.once('message', results => {
+    received = true
+    resolveWorker(results)
+  })
+  worker.once('error', rejectWorker)
+  worker.once('exit', code => {
+    if (code !== 0) rejectWorker(new Error(`balance worker exited with code ${code}`))
+    else if (!received) rejectWorker(new Error('balance worker exited without results'))
+  })
+})))
+const results = resultsByWorker.flat().sort((a, b) => a.order - b.order).map(({ order: _order, ...result }) => result)
 
 const perSeedRates = Object.fromEntries(factions.map(faction => [faction, []]))
 const wins = Object.fromEntries(factions.map(faction => [faction, 0]))

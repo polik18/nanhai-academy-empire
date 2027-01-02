@@ -3,10 +3,9 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 最新公開版回報（2027-01-02）
-- 使用者再回報公開邀請洽談視窗不會消失。這次不能沿用「關閉補丁尚未上線」的舊判斷：Pages 最新成功部署為 `290497515e03f89b019c78fb12110c9f8ab42568`（deploy run `53242715880`），該 SHA 的 source 含洽談 ×、離開／結束操作和關閉競態防護；同 SHA 的統一驗收 `53242784201` 仍在執行，洽談 E2E 步驟已通過。故新回報列為**已部署候選仍待定位**，不能宣稱已修或再重複套用相同補丁。
-- 待使用者補充角色與失效操作（右上角 ×、離開／結束、關閉後重開），同時檢視當前測例與部署 bundle 的行為差異；若能由 source 證明漏路徑，再改程式並加入對應回歸草稿。暫不跑第二輪測試／build／部署，遵守整合 RC 的交付順序。
-- 本機 `main` 尚有未發布候選；Pages 最新部署 SHA 與本機候選不同。無關未追蹤 `docs/.backups/` 不加入提交。整體改善仍未完成。
-- Pages 實際引用 CSS `assets/index-D0dznFZt.css`，該 SHA 的 pre-join × hit target 是 `34×34px`；本機候選是 `44×44px` 並有 `touch-action: manipulation`，訪客／房主的 ×、離開／結束 E2E 草稿已改用 `.tap()`，仍未執行。這是可證的手機可操作性差距，但不能單獨證明它造成「視窗不會消失」；仍待角色／操作路徑回覆或統一驗收的實際結果。
+- Pages 最新成功部署為 `3391c83af39878c00eae02a11b2fe0e1c4ab991f`（deploy run `53258035656`），公開資產為 JS `index-B0Q74CPG.js`／CSS `index-D60Ao42O.css`，包含 pre-join 與房間聊天室關閉、Escape 及 44×44px 觸控按鈕。exact-SHA validation `53258105965` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、delta／重同步／soak、room controls、公開邀請洽談 E2E 與 AI 局中公開邀請 E2E；目前勢力矩陣仍執行，核能、8 席 Authority 與兩個 Worker gate 尚未開始，整體未完成。自動化 `.tap()` 案例通過不代表實機手機觸控驗收。
+- 使用者未補充角色／關閉入口；公開洽談新回報目前有部署後 E2E 證據，但沒有實機重現細節，不推論未覆蓋路徑已修。Git 與 Pages 目前對齊 `3391c83`；工作樹新增加勢力矩陣平行化候選與本計畫更新，尚未驗證／提交／發布。`docs/.backups/` 保持排除。
+- `tests/balance-matrix.mjs` 原本順序執行 10 seeds × 18 場（最多 18,000 tick／場）；`53242784201` 與 `53258105965` 都長時間停在該關卡。現有未驗證候選把獨立對局分散至最多 4 個 Node worker，依穩定 `order` 排序後移除內部序號再彙總；seeds、match roster、模擬規則與 bootstrap CI 計算不變。現在的 `53258105965` 仍驗證原始已部署版，不會包含這個工作樹候選。
 - P0 0-2～0-4 source recheck：`FACTIONS` 是勢力數值來源，`scripts/update-faction-balance-docs.mjs` 生成 README／平衡報告；首頁地圖與多人／進階選項使用 `<details>` 摺疊；`era-time-hud` 已移到頂部，地圖提示在開戰 10 秒後收起，手機選取血條最小 5px、命令說明 11px。程式路徑存在但沒有作 runtime／390×844 驗收證據；先列為已實作未驗證，不因靜態存在就關閉 P0 gate。
 
 ## 本輪接手卡
