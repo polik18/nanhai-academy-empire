@@ -1089,6 +1089,8 @@ try {
   const mobileChatOpen=await mobilePage.evaluate(()=>{const r=document.querySelector('#chat-panel').getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom}})
   assert.ok(mobileChatOpen.left>=0&&mobileChatOpen.right<=390&&mobileChatOpen.top>=mobileChatClosed.top.bottom&&mobileChatOpen.bottom<mobileChatClosed.hud.top,'expanded mobile chat should grow upward inside the space between HUDs')
   assert.equal(await mobilePage.locator('#chat-input').isVisible(),true,'mobile chat should expose a usable message input')
+  const mobileChatClose=await mobilePage.locator('#chat-close').boundingBox()
+  assert.ok(mobileChatClose&&mobileChatClose.width>=44&&mobileChatClose.height>=44,'mobile room chat close target should be at least 44 by 44 CSS pixels')
   await mobilePage.locator('#chat-close').tap()
   await mobilePage.locator('#chat-panel').waitFor({state:'hidden'})
   assert.deepEqual(await mobilePage.locator('#chat-panel').evaluate(panel=>({hidden:panel.hidden,inert:panel.inert,ariaHidden:panel.getAttribute('aria-hidden')})),{hidden:true,inert:true,ariaHidden:'true'},'closing a public-invite room chat must hide it from layout and interaction')
