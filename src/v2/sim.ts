@@ -4679,10 +4679,10 @@ export class RTSGame {
         if(builders.length){
           // `build()` only binds workers without an existing buildingId. An
           // emergency airfield may deliberately reclaim builders from lower
-          // priority construction, so release those assignments after site
-          // validation and before the shared build path selects its workers.
+          // priority construction, so release only the validated roster after
+          // site validation. Eligible workers elsewhere must keep their jobs.
           if(type==='airfield'&&missingCompletedAirfield){
-            for(const worker of constructionWorkers)if(worker.buildingId!==undefined){delete worker.buildingId;worker.target=null;worker.targetId=null;worker.harvestId=null;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
+            for(const worker of builders)if(worker.buildingId!==undefined){delete worker.buildingId;worker.target=null;worker.targetId=null;worker.harvestId=null;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
             for(const worker of builders){worker.target=null;worker.targetId=null;worker.harvestId=null;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
           }
           for(const worker of builders)releaseFerryReservation(worker)
