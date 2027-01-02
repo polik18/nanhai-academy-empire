@@ -9,6 +9,10 @@ assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'room code must be a six-character P2P
 const appUrl = process.env.P2P_SMOKE_APP_URL || 'https://polik18.github.io/nanhai-academy-empire/'
 const networkProfile = process.env.P2P_NETWORK_PROFILE || 'normal'
 const impairmentProfile = getP2PNetworkProfile(networkProfile)
+const isExpectedUdpBlockedStatus = status =>
+  /免費 WebRTC 直連重試已用完/.test(status || '') &&
+  /沒有 TURN 中繼/.test(status || '') &&
+  /封鎖 UDP 的網路可能無法連線/.test(status || '')
 const soakMinutes = Number(process.env.P2P_SOAK_MINUTES || 0)
 assert.ok(Number.isInteger(soakMinutes) && soakMinutes >= 0 && soakMinutes <= 120, 'P2P_SOAK_MINUTES must be an integer from 0 to 120')
 if (impairmentProfile.kind === 'udp-blocked') assert.equal(soakMinutes, 0, 'UDP-blocked path checks do not run a connected-game soak')
@@ -83,7 +87,8 @@ try {
   await page.locator('#join-room').click()
   const dataChannelReady = await page.waitForFunction(udpBlocked => {
     const channelOpen = window.__p2pSmoke.channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open')
-    const directConnectionFailed = /無法建立 WebRTC 直連/.test(document.querySelector('#network-status')?.textContent || '')
+    const status = document.querySelector('#network-status')?.textContent || ''
+    const directConnectionFailed = /免費 WebRTC 直連重試已用完/.test(status) && /沒有 TURN 中繼/.test(status) && /封鎖 UDP 的網路可能無法連線/.test(status)
     return channelOpen || (udpBlocked && directConnectionFailed)
   }, networkProfile === 'udp-blocked', { timeout: networkProfile === 'udp-blocked' ? 90_000 : 120_000 }).then(() => page.evaluate(() => window.__p2pSmoke.channels.some(channel => channel.label.startsWith('game-') && channel.state === 'open'))).catch(async () => {
     const details = await page.evaluate(async () => ({
@@ -93,10 +98,8 @@ try {
       gatheredCandidateTypes: window.__p2pSmoke.candidates,
       iceErrors: window.__p2pSmoke.iceErrors
     }))
-    if (networkProfile === 'udp-blocked' && /無法建立 WebRTC 直連/.test(details.status || '')) {
+    if (networkProfile === 'udp-blocked' && isExpectedUdpBlockedStatus(details.status)) {
       assert.ok(details.peers.length > 0, 'UDP-blocked test did not create a WebRTC peer')
-      assert.match(details.status, /免費直連/, 'UDP-blocked UI should explain that only free direct connectivity is available')
-      assert.match(details.status, /TURN 中繼/, 'UDP-blocked UI should explicitly identify that TURN relay is unavailable')
       console.log(`UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, player was shown the no-TURN network error; ${JSON.stringify(details)}`)
       return false
     }
@@ -142,9 +145,7 @@ try {
       }))
       assert.ok(failure.peerCount > 0, `UDP-blocked test did not create a WebRTC peer: ${JSON.stringify(failure)}`)
       assert.equal(failure.openGameChannels, 0, `UDP-blocked guest unexpectedly opened a game DataChannel: ${JSON.stringify(failure)}`)
-      assert.match(failure.status, /無法建立 WebRTC 直連/, `UDP-blocked UI should explain the direct-connection failure: ${JSON.stringify(failure)}`)
-      assert.match(failure.status, /免費直連/, `UDP-blocked UI should explain that only free direct connectivity is available: ${JSON.stringify(failure)}`)
-      assert.match(failure.status, /TURN 中繼/, `UDP-blocked UI should explicitly identify that TURN relay is unavailable: ${JSON.stringify(failure)}`)
+      assert.ok(isExpectedUdpBlockedStatus(failure.status), `UDP-blocked UI should explain exhausted free WebRTC direct retries, unavailable TURN, and UDP/NAT limits: ${JSON.stringify(failure)}`)
       console.log('UDP-BLOCKED P2P EXPECTED FAILURE PASS：signaling stayed available over TCP, no P2P lobby formed, and the player was shown the no-TURN network error')
     }
   } else {

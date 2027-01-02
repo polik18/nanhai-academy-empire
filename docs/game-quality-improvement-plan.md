@@ -2,12 +2,18 @@
 
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
+## 本輪接手卡
+- 查證時間：2027-01-02 08:33 UTC。`main`／`origin/main`／Pages 都是 `eb5f61eec723bad8885eea737c0ae70c035a6fc6`；發布 run `53261730538` 成功，公開 HTML 載入 JS `index-B0Q74CPG.js`、CSS `index-D60Ao42O.css`。
+- exact-SHA 統一驗收 `53261838813` 仍在執行；npm/service、公開 Pages smoke、Signal Worker、雙端 P2P、snapshot/resync/soak、房間控制、邀請洽談和 AI 局中公開邀請共 17 個 gate 已通過，當前在第 18 項勢力平衡矩陣；核能進程、8 席 Authority、兩個 Cloudflare Worker 和最終 enforce gate 尚未開始。此 SHA 的矩陣尚無結果。
+- 真實跨網測試：正常網路的 local host + GitHub runner guest run `53271986453` 成功，檢出雙端 srflx candidate pair 和實際 DataChannel gameplay bytes。UDP 封鎖 guest run `53272157397` 失敗於測試腳本舊文案 matcher；遠端 UI 有明確顯示直連重試用盡、沒有 TURN、封鎖 UDP/NAT 可能無法連線。這是 matcher 不一致證據，尚不是遊戲連線缺陷證據。
+- 本機待提交路徑：`tests/cross-network-p2p-guest.mjs` 的 UDP 封鎖錯誤文案 matcher，以及本計畫 checkpoint；matcher 已按目前 UI 文案收斂，尚未執行／發布。`docs/.backups/` 是無關未追蹤資料，排除。當前驗收 run 仍綁定舊 SHA，不會覆蓋此修改。
+- 唯一下一步：檢查並提交此 matcher 修正與本 checkpoint，推送 `main` 發布新 SHA；發布成功後先重跑 UDP-blocked 跨網案例，再以新部署 SHA 跑統一驗收。舊 run `53261838813` 保持原 SHA；只有新 SHA 驗收已啟動後才處理舊 run。
+
 ## 目前階段
-- **實作收斂完成；最後統一驗收尚未開始。** 逐項覆核上方 P0／P1／P2 backlog：各明確功能已有候選程式、素材或部署流程；對只能靠 runtime 定因的剩餘項目，已有原始失敗情境／diagnostic hook。沒有 `not started` 或 `in progress` 的開發項目。此狀態不代表功能已通過測試或使用者實機驗收。
-- 所有程式候選已在 `main`，目前頁面候選為 `7945aa544161be02f7d35f30ce6b858de58e1a07`。run `53260755074` 在 npm test 執行期間被取消，原因是它早於整體實作收斂而啟動；該 run 不算任何測試結果。將本輪階段紀錄提交並發布後，以新公開 SHA 啟動唯一統一驗收。任何失敗回到實作，修正後發布新 SHA 再驗收。
+- **整合驗收進行中；跨網測試 matcher 修正待發布。** 本機和 GitHub 的唯一候選仍是 `eb5f61e`；當前統一驗收只證明它自己的 gate，不涵蓋工作樹中的 matcher 修正。任何正式驗收失敗回到實作，修正後發布新 SHA 再驗收。
 
 ## 最新公開版回報（2027-01-02）
-- Pages 最新成功部署為 `7945aa544161be02f7d35f30ce6b858de58e1a07`（deploy run `53260683788`）；`main` 與 `origin/main` 對齊此 SHA，公開 HTML 仍回報 JS `index-B0Q74CPG.js`／CSS `index-D60Ao42O.css`。exact-SHA validation `53260755074` 在 npm test 執行期間取消，未驗證產品測試、矩陣或後續 gate。它不是最終驗收；整體未完成。
+- Pages 最新成功部署為 `eb5f61eec723bad8885eea737c0ae70c035a6fc6`（deploy run `53261730538`）；公開 HTML 回報 JS `index-B0Q74CPG.js`／CSS `index-D60Ao42O.css`。exact-SHA validation `53261838813` 仍在勢力矩陣；舊 run `53260755074` 已取消，不算驗收結果。整體未完成。
 - `7945aa5` 將 10 seeds × 18 場的獨立 balance matches 分散至最多 4 個 Node worker，依穩定 `order` 還原結果順序；seeds、match roster、模擬規則與 bootstrap CI 計算保持相同。候選程式碼已部署，尚無 balance matrix 通過證據。不能把尚未完成的 `npm test` step 記為通過。
 - 已在 replacement deploy 與 exact-SHA validation 啟動後取消四筆舊 SHA 驗收：`53242784201`、`53242674455`、`53237238944`、`53230833599`。原 `3391c83` run `53258105965` 已取消；只以當前 `7945aa5` run 作最新候選證據，不混用舊 SHA 結果。`docs/.backups/` 保持排除。
 - 公開邀請洽談新回報已有 `7945aa5` 部署後 E2E 歷史案例，但未取得使用者實機角色／視窗／關閉操作細節；自動化 `.tap()` 通過不等於真實手機觸控驗收，不能宣稱實機問題已確證修復。
