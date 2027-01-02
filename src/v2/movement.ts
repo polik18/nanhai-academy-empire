@@ -16,6 +16,11 @@ export function movementSegmentDistance(point:Point,start:Point,end:Point){
   const t=length?clamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length,0,1):0
   return D(point,{x:start.x+dx*t,y:start.y+dy*t})
 }
+/** Reflect a coordinate back into a closed interval without clamping its motion. */
+export function movementReflectWithinBounds(value:number,min:number,max:number){
+  const span=max-min,cycle=((value-min)%(span*2)+span*2)%(span*2)
+  return cycle<=span?min+cycle:max-(cycle-span)
+}
 /** Move a heading toward a target along the shortest wrapped arc, up to maxTurn. */
 export function movementSteerAngle(current:number,target:number,maxTurn:number){
   const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current))

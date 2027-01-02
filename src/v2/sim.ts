@@ -1,4 +1,4 @@
-import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance } from './movement.ts'
+import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance, movementReflectWithinBounds } from './movement.ts'
 import type { MapId, Point, UnitType } from './movement.ts'
 import { AI_NUCLEAR_B2_FLEET_TARGET, NUCLEAR_DEFENSE_RESERVATION_SECONDS, NUCLEAR_DEFENSE_REVALIDATION_SECONDS, aiShouldAssault, aiShouldNavalSortie, aiShouldAirSortie, aiShouldLandOnIsles, aiShouldReserveAirfield, aiPrioritizeUnfinishedBuildings, aiInterceptorProductionPlan, aiResourceGoalPlan, aiWorkerBaseResourceForRole, aiChooseConstructionRoster, aiChooseHarvestNode } from './ai.ts'
 import { calculateFortificationAxes, calculateWallLineSegments, findFortificationDirectNeighbors } from './fortification.ts'
@@ -703,7 +703,6 @@ export function segmentCrossesPoint(start:Point,end:Point,point:Point,radius:num
   return startAlong<=1e-6&&endAlong>1e-6&&movementSegmentDistance(point,start,end)<=radius
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const reflectWithinBounds=(value:number,min:number,max:number)=>{const span=max-min,cycle=((value-min)%(span*2)+span*2)%(span*2);return cycle<=span?min+cycle:max-(cycle-span)}
 const alive = (v: { hp: number }) => v.hp > 0
 
 function stableStringify(value: unknown): string {
@@ -3030,7 +3029,7 @@ export class RTSGame {
             if(Math.hypot(targetX-x,targetY-y)<=orbit.entryRadius){
               const orbitRadius=orbit.orbitRadius,direction=defender.id%2===0?1:-1
               simulatedDefender.x=x;simulatedDefender.y=y;simulatedDefender.heading=heading
-              const angle=this.airOrbitAngle(simulatedDefender,orbit.centre,direction,(this.time+futureTick)*defenderSpeed/Math.max(1,orbitRadius)+defender.id*.41*direction),orbitPoint={x:reflectWithinBounds(orbit.centre.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(orbit.centre.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
+              const angle=this.airOrbitAngle(simulatedDefender,orbit.centre,direction,(this.time+futureTick)*defenderSpeed/Math.max(1,orbitRadius)+defender.id*.41*direction),orbitPoint={x:movementReflectWithinBounds(orbit.centre.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(orbit.centre.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
               advanceDefender(orbitPoint,0,orbitRadius)
               return
             }
@@ -3123,7 +3122,7 @@ export class RTSGame {
           if(safeServiceApproach)advanceTargetToward(safeServiceApproach,8,targetSpeed,dt)
           else if(D({x:targetX,y:targetY},targetOrbitCentre)>orbitRadius*1.25)advanceTargetToward(targetOrbitCentre,orbitRadius*.72,targetSpeed,dt)
           else{
-          const angle=this.nuclearEgressOrbitAngle(simulatedTarget,targetOrbitCentre,orbitRadius,direction,(this.time+futureTick)*orbitRate*direction+target.id*.37*direction),orbitPoint={x:reflectWithinBounds(targetOrbitCentre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(targetOrbitCentre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},orbitBearing=Math.atan2(orbitPoint.y-targetY,orbitPoint.x-targetX),orbitTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt)
+          const angle=this.nuclearEgressOrbitAngle(simulatedTarget,targetOrbitCentre,orbitRadius,direction,(this.time+futureTick)*orbitRate*direction+target.id*.37*direction),orbitPoint={x:movementReflectWithinBounds(targetOrbitCentre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:movementReflectWithinBounds(targetOrbitCentre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},orbitBearing=Math.atan2(orbitPoint.y-targetY,orbitPoint.x-targetX),orbitTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt)
           targetHeading=movementSteerAngle(targetHeading,orbitBearing,orbitTurnBudget);advanceTarget(targetSpeed,dt)
           }
         }else if(!skipTargetMotion&&targetDestination&&D({x:targetX,y:targetY},targetDestination)>6){const beforeTarget={x:targetX,y:targetY},targetBearing=Math.atan2(targetDestination.y-targetY,targetDestination.x-targetX),targetTurnBudget=Math.min(Math.PI,targetSpeed/targetTurnRadius*dt);targetHeading=movementSteerAngle(targetHeading,targetBearing,targetTurnBudget);advanceTarget(targetSpeed,dt);if(preCountdownStrike&&releaseElapsed===undefined&&releaseWaypointIndex!==undefined&&targetPassHeading!==undefined&&segmentCrossesPoint(beforeTarget,{x:targetX,y:targetY},aim,NUCLEAR_RELEASE_CORRIDOR_RADIUS)){releaseElapsed=futureTick;simulatedTarget.x=targetX;simulatedTarget.y=targetY;simulatedTarget.heading=targetHeading;simulatedTarget.nuclearCountdown=NUCLEAR_COUNTDOWN_SECONDS;simulatedTarget.nuclearAim={...aim};targetMissionStage=undefined;targetWaypointIndex=releaseWaypointIndex}}
@@ -3741,7 +3740,7 @@ export class RTSGame {
       const holdWithoutAirfield=(centreOverride?:Point)=>{
         u.targetId=null;u.target=null;u.airHoldPoint??={x:u.x,y:u.y}
         const hold=centreOverride??u.airHoldPoint,orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.nuclearEgressOrbitAngle(u,hold,orbitRadius,direction,(this.time*orbitRate+u.id*.37)*direction)
-        this.move(u,{x:reflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
+        this.move(u,{x:movementReflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:movementReflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
       }
       // v1.797（A-6）：倒數期間的撤離軌道圓心必須防爆偏移。舊軌道以整
       // 補點（或待命中心）為圓心、半徑 230；落點離圓心不到 490 時軌
@@ -3784,7 +3783,7 @@ export class RTSGame {
         const orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,centre=egressCentre(airfieldServicePoint)
         if(D(u,centre)>orbitRadius*1.25){this.move(u,centre,dt,orbitRadius*.72);return}
         const orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.nuclearEgressOrbitAngle(u,centre,orbitRadius,direction,(this.time*orbitRate+u.id*.37)*direction)
-        this.move(u,{x:reflectWithinBounds(centre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(centre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
+        this.move(u,{x:movementReflectWithinBounds(centre.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:movementReflectWithinBounds(centre.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
       }
       // v1.788（20 項）：返艦中的艦載機不走機場返航流程，改回航母；
       // 靠近甲板就降落（單位移除，進航母整補佇列 6 秒）。航母已沉
@@ -4132,7 +4131,7 @@ export class RTSGame {
           // 不到（量測：轟炸機守點 40 秒只發射 1 次、修復後的偵察機亦
           // 只發射 1 次，殘血 106；截擊機半徑 197＜射程 240 不受影響）。
           // 下限仍取轉彎半徑 ×1.15，達成半徑約為設計值 ×cos(前置角)。
-          const post=u.guardPoint!,orbitRadius=Math.min(this.airOrbitRadius(u,Math.max(92,Math.min(170,range*.54))),range),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,post,direction,(this.time*orbitRate+u.id*.37)*direction),orbitPoint={x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
+          const post=u.guardPoint!,orbitRadius=Math.min(this.airOrbitRadius(u,Math.max(92,Math.min(170,range*.54))),range),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.72,this.movementSpeed(u)*.64/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.68),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,post,direction,(this.time*orbitRate+u.id*.37)*direction),orbitPoint={x:movementReflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
           if(D(u,post)>orbitRadius+36)this.move(u,post,dt,orbitRadius)
           else this.move(u,orbitPoint,dt,0,1,true)
           attackPositionReached=D(u,target)<=gap
@@ -4150,7 +4149,7 @@ export class RTSGame {
           // their physical turn-radius clearance; B-2 nuclear-plant demolition
           // keeps its separate lethal-radius safety orbit.
           const orbitRadius=interceptorOrbit?.orbitRadius??(demolishBlastClearance?this.airOrbitRadius(u,Math.max(preferredRadius,targetClearance,demolishBlastClearance)):unitAttackRadius?Math.min(Math.max(desiredAttackRadius,turnRadius*.72),Math.max(60,gap*.72)):Math.max(turnRadius,desiredAttackRadius)),attackTurnRadius=unitAttackRadius?orbitRadius:turnRadius,orbitRate=this.movementSpeed(u,nuclearIntercept?NUCLEAR_INTERCEPT_SPEED_MULTIPLIER:1)/Math.max(1,orbitRadius)
-          const orbitHome=ownAirfield??this.buildings.find(building=>building.team===u.team&&building.type==='hq'),homeDx=orbitHome?orbitHome.x-target.x:0,homeDy=orbitHome?orbitHome.y-target.y:0,homeLength=Math.hypot(homeDx,homeDy)||1,attackOffset=unitAttackRadius?Math.min(72,gap*.4,Math.max(0,range-orbitRadius-4)):0,attackOrbitCentre=interceptorOrbit?.centre??(unitAttackRadius?{x:target.x+homeDx/homeLength*attackOffset,y:target.y+homeDy/homeLength*attackOffset}:target),orbitAngle=this.airOrbitAngle(u,attackOrbitCentre,orbitDirection,(this.time*orbitRate+u.id*.41)*orbitDirection),orbitPoint={x:reflectWithinBounds(attackOrbitCentre.x+Math.cos(orbitAngle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(attackOrbitCentre.y+Math.sin(orbitAngle)*orbitRadius,24,WORLD.height-24)}
+          const orbitHome=ownAirfield??this.buildings.find(building=>building.team===u.team&&building.type==='hq'),homeDx=orbitHome?orbitHome.x-target.x:0,homeDy=orbitHome?orbitHome.y-target.y:0,homeLength=Math.hypot(homeDx,homeDy)||1,attackOffset=unitAttackRadius?Math.min(72,gap*.4,Math.max(0,range-orbitRadius-4)):0,attackOrbitCentre=interceptorOrbit?.centre??(unitAttackRadius?{x:target.x+homeDx/homeLength*attackOffset,y:target.y+homeDy/homeLength*attackOffset}:target),orbitAngle=this.airOrbitAngle(u,attackOrbitCentre,orbitDirection,(this.time*orbitRate+u.id*.41)*orbitDirection),orbitPoint={x:movementReflectWithinBounds(attackOrbitCentre.x+Math.cos(orbitAngle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(attackOrbitCentre.y+Math.sin(orbitAngle)*orbitRadius,24,WORLD.height-24)}
           // Track the moving orbit point with a one-unit tolerance. A larger
           // arrival deadband let the waypoint advance around the aircraft in
           // sub-gap increments, so a bomber could keep firing while appearing
@@ -4216,10 +4215,10 @@ export class RTSGame {
           // toward a freshly recomputed radial point can settle inside the
           // ring with no visible target when fixed-wing turning cannot close.
           const radialAngle=postDistance>1?Math.atan2(u.y-post.y,u.x-post.x):(u.heading??0)
-          u.target={x:reflectWithinBounds(post.x+Math.cos(radialAngle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(radialAngle)*orbitRadius,24,WORLD.height-24)}
+          u.target={x:movementReflectWithinBounds(post.x+Math.cos(radialAngle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(post.y+Math.sin(radialAngle)*orbitRadius,24,WORLD.height-24)}
           continue
         }
-        this.move(u,{x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)},dt,0,1,true)
+        this.move(u,{x:movementReflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)},dt,0,1,true)
         continue
       }
       // General auto-acquisition must not replace an interceptor's committed
@@ -4235,7 +4234,7 @@ export class RTSGame {
         // 與整補時凍結相同，裝完再恢復盤旋。
         u.airHoldPoint??={x:u.x,y:u.y}
         const hold=u.airHoldPoint,orbitRadius=this.airOrbitRadius(u,126),turnRadius=UNIT_TURN_RADIUS[u.type]??230,orbitRate=Math.min(.52,this.movementSpeed(u)*.68/orbitRadius,(UNIT[u.type].speed*MAP_SCALE*this.faction(u.team).mobility)/turnRadius*.7),direction=u.id%2===0?1:-1,angle=this.airOrbitAngle(u,hold,direction,(this.time*orbitRate+u.id*.37)*direction)
-        this.move(u,{x:reflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:reflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
+        this.move(u,{x:movementReflectWithinBounds(hold.x+Math.cos(angle)*orbitRadius,30,WORLD.width-30),y:movementReflectWithinBounds(hold.y+Math.sin(angle)*orbitRadius,30,WORLD.height-30)},dt,0,1,true)
       }
     }
     if(this.aiEnabled&&this.nuclearEraEnabled){
@@ -5143,7 +5142,7 @@ export class RTSGame {
           if(D(unit,post)>orbitRadius+36)unit.target={...post}
           else{
             const direction=unit.id%2===0?1:-1,angle=this.airOrbitAngle(unit,post,direction,0)
-            unit.target={x:reflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:reflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
+            unit.target={x:movementReflectWithinBounds(post.x+Math.cos(angle)*orbitRadius,24,WORLD.width-24),y:movementReflectWithinBounds(post.y+Math.sin(angle)*orbitRadius,24,WORLD.height-24)}
           }
         })
       }
