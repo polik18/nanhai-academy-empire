@@ -4528,7 +4528,9 @@ export class RTSGame {
   private aiEligibleAirfieldBuilder(team:Team,unit:UnitState){
     const completedAirfield=this.buildings.some(building=>building.team===team&&building.type==='airfield'&&building.hp>0&&building.progress>=1)
     const needsAirfieldRecovery=this.era[team]>=3&&!completedAirfield
-    return unit.team===team&&unit.type==='worker'&&unit.hp>0&&(!unit.buildingId||!completedAirfield)&&!unit.healer&&unit.embarkedOn===null&&(unit.boardTargetId===null||needsAirfieldRecovery)&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined
+    const assignedBuilding=unit.buildingId===undefined?undefined:this.buildings.find(building=>building.id===unit.buildingId&&building.team===team)
+    const assignedToUnfinishedAirfield=assignedBuilding?.type==='airfield'&&assignedBuilding.progress<1
+    return unit.team===team&&unit.type==='worker'&&unit.hp>0&&(unit.buildingId===undefined||needsAirfieldRecovery&&assignedToUnfinishedAirfield)&&!unit.healer&&unit.embarkedOn===null&&(unit.boardTargetId===null||needsAirfieldRecovery)&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined
   }
   private aiBuildBuilding(team:Team,type:BuildingType,origin:Point){
     const strategicBuilding=type==='nuclear-plant'||type==='mech-yard'
