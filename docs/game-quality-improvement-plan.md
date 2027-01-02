@@ -3,13 +3,13 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 本輪接手卡
-- 查證時間：2027-01-02；分支 `main`，Pages 仍是 `7b28cf7`；publish `53228143506` 成功，exact-SHA run `53228226341` 已結束，`npm test` 716/742、26 fail，後續 E2E 全跳過。#212 已通過；#566 的斷言只檢查最先三名工人，未涵蓋全隊排程選擇，候選已改成按該工地的全隊施工者數驗量，仍保留 worker/site 快照。
-- 洽談視窗：修正已提交於本機 HEAD；改 `endPreJoinLocal()`，結束時清理洽談狀態與 timeout 後直接、無條件隱藏面板。E2E 補訪客離開、房主結束、延遲事件及無瀏覽器例外案例。候選尚未發布／驗收。
-- 唯一下一步：推送本機候選發布 Pages；部署成功後對新 exact SHA 跑統一驗收，確認洽談 E2E 實際執行，並以 #566 新增的 worker／house assignment snapshot 取得排程證據。其餘 25 個失敗也要依 log 逐項收斂，不得把部分通過當整體完成。
-- 未提交路徑：只有無關 `docs/.backups/` 未追蹤資料，勿加入提交。
+- 查證時間：2027-01-02 02:23 UTC；分支 `main`／`origin/main`／Pages 為 `b9d3342`；Pages publish `53230744694` 成功，公開首頁回傳建置資產 `index-CJwXWLHY.js`；exact-SHA run `53230833599`：unit/service 742/742 pass，Pages smoke、Signal live smoke、雙端 P2P、P2P sync/soak、V2 controls、洽談與 matchmaking E2E 全 pass；目前只在跑勢力平衡矩陣，其後核能／authority／Workers 未開始。
+- 洽談視窗：`endPreJoinLocal()` 無條件收起面板的 runtime 修正已發布於 `b9d3342`，該 SHA 的公開邀請洽談 E2E 已通過。額外的 detached-node ElementHandle 測例穩健化在本機後續提交，未推送；由於原 exact-SHA E2E 已 pass，這一點不是目前的產品 blocker。
+- 唯一下一步：等待 `53230833599` 的 180 場勢力矩陣及其餘 gates 終止，收集第一個失敗 log；保留已通過 gates，不改寫已驗證結果。完成後更新此卡並推送本機計畫／E2E 後續提交；若有失敗則回開發修正、發布新 SHA 再完整驗收。
+- 未提交路徑：本機一筆 `Harden invite chat close E2E checks` 後續提交尚未推送；`docs/.backups/` 為無關未追蹤資料，不加入提交。
 
 ## 目前基準
-- **目前 Git／Pages（2027-01-02）**：`main` Pages 為 `7b28cf7`；publish `53228143506` 成功，exact-SHA 驗收 `53228226341` 失敗（716/742 pass、26 fail），E2E 因 `npm test` 首個失敗即終止而未啟動。#212 已在 `7b28cf7` 通過；#566 的斷言只檢查最先三名工人，但 AI 會從全隊選施工者，候選改為統計該民居的全隊 builder count，並保留 worker/site 快照。核攔截 #483/#484、#229、AI 長局／核能、早期接戰、Isles、snapshot 等仍有失敗；新 workflow 候選將讓所有 gates 都執行、最後再嚴格彙總。`docs/.backups/` 不得提交。
+- **目前 Git／Pages（2027-01-02）**：`main`／Pages 為 `b9d3342`；publish `53230744694` 成功，公開 HTML 回傳新資產 `index-CJwXWLHY.js`。exact-SHA `53230833599` 已通過 742 個 unit/service 測試、Pages/多人 smoke、P2P sync/soak、V2 controls、公開邀請洽談與 matchmaking E2E；勢力平衡矩陣仍在執行，核能、authority、Worker gates 尚未開始。先前 `53228226341` 的 #566 false failure 由測例只統計前三名 worker 引起，改按全隊 builder count 後 742 tests 全 pass。整體尚未完成。`docs/.backups/` 不得提交。
 - **公開邀請洽談視窗（2027-01-02）**：使用者再次回報視窗不會消失。`55aaa1c8` 曾修 detached 節點競態，但該 SHA 的 npm 測試失敗，洽談 E2E 從未執行。新 source review 發現結束流程先對即將隱藏的 DOM 寫結束訊息並停用多個控制；任一 UI 操作失敗會阻斷最後的 hide。候選現讓 `endPreJoinLocal()` 先完成狀態／timeout 收尾，再無條件收起面板；E2E 覆蓋 ×、訪客「離開洽談」、房主「結束洽談」、延遲開啟訊號與無瀏覽器例外。候選已本機提交，未發布／驗收。
 - **AI 民居施工者保留與緊急機場路線清理（2027-01-02）**：`53228226341` 顯示 #212 已通過；#566 失敗的既有斷言只統計初始 `slice(0,3)` 工人，但 `aiBuildBuilding()` 可以從全隊候選挑選保留者，故測量範圍不足以證明實際工地只有一名工人。候選改驗該工地的全隊 builder count，並輸出 house 狀態、原三名工人及全隊 worker 的 building／harvest／target 欄位；若正確全隊測量仍失敗，再依快照修 runtime。尚未驗證。
 - **公開多人連線／接手（2027-01-02）**：`06673af` 已發布較清楚的 Pages signaling 錯誤文案、房間建立前 socket close 清理，以及 Worker 斷線接手 ticket grace 倒數 UI；仍未通過 exact-SHA unit／service／多端 E2E，P2P 仍是公開預設且沒有 TURN relay。
