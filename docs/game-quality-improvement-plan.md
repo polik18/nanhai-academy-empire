@@ -3,11 +3,11 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 本輪接手卡
-- 查證時間：2027-01-02 03:01 UTC；`origin/main`／Pages 為 `61d11f846ff5dcc4a8f7ccbc8828d6feef26c67e`；本機 `main` 為 checkpoint commits `09e8840`、`7a243ff`，目前另有巨神兵 matte cleanup code/test 候選未提交。Pages deploy `53237164945` 成功，公開首頁 HTTP 200 並回傳 `index-BL0WyGhD.js`／`index-D0dznFZt.css`。exact-SHA run `53237238944` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、snapshot resync／soak、V2 room controls、公開邀請洽談 E2E 與 AI 中途公開邀請 E2E；目前跑勢力平衡矩陣。舊版 `b9d3342` run `53230833599` 同時仍在勢力平衡矩陣，不作為新 SHA 證據。
+- 查證時間：2027-01-02 03:15 UTC；`origin/main`／Pages 為 `61d11f846ff5dcc4a8f7ccbc8828d6feef26c67e`；本機 `main` 最新為 `86accb9`（含先前兩筆 checkpoint 與本次 matte cleanup commit）。Pages deploy `53237164945` 成功，公開首頁 HTTP 200 並回傳 `index-BL0WyGhD.js`／`index-D0dznFZt.css`。exact-SHA run `53237238944` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、snapshot resync／soak、V2 room controls、公開邀請洽談 E2E 與 AI 中途公開邀請 E2E；目前跑勢力平衡矩陣。舊版 `b9d3342` run `53230833599` 同時仍在勢力平衡矩陣，不作為新 SHA 證據。`docs/.backups/` 為無關未追蹤資料，保持未加入。
 - 洽談視窗最新追查：使用者在 `61d11f8` Pages 再次回報「公開邀請洽談的視窗不會消失」。線上 HTML 目前仍載入 `index-BL0WyGhD.js`，bundle 同時含加入前 `#prejoin-chat-close` 與加入後 `#chat-close`；兩條 close 路徑在 source 都先同步收起 UI。`53237238944` 的公開邀請洽談與 AI 局中邀請 E2E 已通過，但這次新回報構成真實裝置重現證據，不能以 E2E 通過抵銷。待確認是哪一種面板／哪個關閉操作；完成路徑追查與修正後隨整合 RC 發布，再驗精確 SHA。
-- 巨神兵 matte cleanup 靜態 review 發現原 helper 會沿同色紅像素無界 flood，內部紅色裝甲若碰到外緣可能整段被挖透明；本機候選已將外緣 flood 限制為五像素帶，補上相連紅色細節保留斷言，source diff 尚待收尾。新洽談視窗重報仍等待使用者指出加入前／加入後路徑。
-- 唯一下一步：完成五像素 matte flood 的邊界條件與測例靜態 review，對候選及 E2E 洽談關閉覆核後本機提交；不在開發期間測試。之後等待 `53237238944`／`53230833599` 各自矩陣與後續 gate 終止，再收斂更新與發布下一候選。`docs/.backups/` 為無關未追蹤資料，不加入提交。
-- 未提交路徑：本機一筆 `Harden invite chat close E2E checks` 後續提交尚未推送；`docs/.backups/` 為無關未追蹤資料，不加入提交。
+- 巨神兵 matte cleanup source review 與靜態斷言覆核已完成，commit `86accb9`；已將同色紅像素無界 flood 改為最多五像素的外緣帶，補相連內部紅色細節與近邊青銅保留斷言。尚未測試、build、部署。公開邀請洽談的新回報仍待使用者區分加入前／加入後路徑。
+- 唯一下一步：檢視待收斂 P0/P1 候選和兩個仍在跑的 exact-SHA Actions 結果，依開發完成門檻整合；不在開發期間測試。只有候選收斂並經靜態 review 後才推送 Pages，隨後對精確 SHA 統一驗收。`docs/.backups/` 為無關未追蹤資料，不加入提交。
+- 未推送路徑：本機 `main` 有 `09e8840`、`7a243ff`、`86accb9` 三筆 commit 領先 `origin/main`；目前不推送，仍有開發候選待整合。`docs/.backups/` 為無關未追蹤資料，不加入提交。
 
 ## 目前基準
 - **目前 Git／Pages（2027-01-02）**：`origin/main`／Pages 為 `61d11f8`；本機 `main` checkpoint commits 為 `09e8840`、`7a243ff`，另有巨神兵 matte cleanup 候選未提交。deploy `53237164945` 成功，公開 HTML 與新版 JS/CSS 資產已回讀一致。新 exact-SHA run `53237238944` 已通過洽談 E2E，勢力矩陣進行中；舊 `b9d3342` run `53230833599` 仍在勢力矩陣。`docs/.backups/` 不得提交。
