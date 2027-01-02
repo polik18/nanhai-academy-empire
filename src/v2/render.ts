@@ -6,7 +6,7 @@ import { fallbackUnitFacingRotation, unitFacingRotation } from './unit-orientati
 import { ACTIVE_GAME_ART_URL_BY_FILE, AIRCRAFT_CARRIER_ART, BUILDING_ATLAS_CELLS, BUILDING_DAMAGE_ART, COMMON_DEDICATED_UNIT_ART, DEDICATED_BUILDING_ART, DEDICATED_UNIT_ART, EARLY_SEA_ATLAS_CELLS, ERA_BUILDING_ATLAS_ART, ERA_HOUSE_ART, FORTIFICATION_BUILDING_ART_URLS, GIANT_MECH_WALK_ART, IMMEDIATE_FACTION_UNIT_ART_URLS, NUCLEAR_MUTANT_ART, SEA_AIR_ATLAS_CELLS, selectEraWorldArtFiles, UNIT_ATLAS_CELLS } from './art-manifest.ts'
 import { isArtImageFailed, isArtImageLoading, queueArtImage } from './art-loader.ts'
 import { connectedCircleGroups } from './overlap-groups.ts'
-import { cleanMutantMattePixels } from './art-matte.ts'
+import { cleanKeyColorMattePixels } from './art-matte.ts'
 
 export { NUCLEAR_BLAST_DURATION_SECONDS } from './sim.ts'
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n))
@@ -324,31 +324,8 @@ export class Renderer {
       const canvas=document.createElement('canvas');canvas.width=source.naturalWidth;canvas.height=source.naturalHeight
       const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return null
       context.drawImage(source,0,0)
-      const image=context.getImageData(0,0,canvas.width,canvas.height),pixels=image.data,width=canvas.width,height=canvas.height,count=width*height
-      const matte=new Uint8Array(count),exterior=new Uint8Array(count),edgeDistance=new Uint8Array(count),queue=new Int32Array(count)
-      for(let index=0;index<count;index++){
-        const offset=index*4,red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2]
-        matte[index]=red>120&&green<135&&blue<180&&red>green*1.32&&red>blue*1.28?1:0
-      }
-      // Find only the transparent background connected to the atlas boundary.
-      let head=0,tail=0
-      const enqueueExterior=(index:number)=>{if(exterior[index]||pixels[index*4+3]>12)return;exterior[index]=1;queue[tail++]=index}
-      for(let x=0;x<width;x++){enqueueExterior(x);enqueueExterior((height-1)*width+x)}
-      for(let y=1;y<height-1;y++){enqueueExterior(y*width);enqueueExterior(y*width+width-1)}
-      while(head<tail){const index=queue[head++],x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;enqueueExterior(ny*width+nx)}}
-      // Key-color spill is removed only through a short matte-only band from
-      // that exterior. Never cross normal opaque art to reach red details.
-      head=0;tail=0
-      for(let index=0;index<count;index++)if(exterior[index]){const x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;const neighbor=ny*width+nx;if(matte[neighbor]&&!edgeDistance[neighbor]){edgeDistance[neighbor]=2;queue[tail++]=neighbor}}}
-      while(head<tail){const index=queue[head++],distance=edgeDistance[index];if(distance>=5)continue;const x=index%width,y=Math.floor(index/width);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;const neighbor=ny*width+nx;if(!matte[neighbor]||edgeDistance[neighbor])continue;edgeDistance[neighbor]=distance+1;queue[tail++]=neighbor}}
-      for(let index=0;index<count;index++)if(matte[index]&&edgeDistance[index]>=2&&edgeDistance[index]<=5)pixels[index*4+3]=0
-      // Clear RGB under fully transparent texels as well. Resampling a cleaned
-      // atlas with stale matte colors in those texels can reintroduce a fringe.
-      for(let index=0;index<count;index++){
-        const offset=index*4
-        if(pixels[offset+3]!==0)continue
-        pixels[offset]=0;pixels[offset+1]=0;pixels[offset+2]=0
-      }
+      const image=context.getImageData(0,0,canvas.width,canvas.height)
+      image.data.set(cleanKeyColorMattePixels(image.data,canvas.width,canvas.height))
       context.putImageData(image,0,0);return canvas
     }
     this.giantMechCleanImage??=clean(this.giantMechImage)
@@ -362,7 +339,7 @@ export class Renderer {
     const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return false
     context.drawImage(source,0,0)
     const image=context.getImageData(0,0,canvas.width,canvas.height)
-    image.data.set(cleanMutantMattePixels(image.data,canvas.width,canvas.height))
+    image.data.set(cleanKeyColorMattePixels(image.data,canvas.width,canvas.height))
     context.putImageData(image,0,0);this.mutantCleanImage=canvas
     return true
   }

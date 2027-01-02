@@ -9,7 +9,7 @@ import { AI_NUCLEAR_B2_FLEET_TARGET } from '../src/v2/ai.ts'
 import { nuclearBlastDestroyedMemory, nuclearBlastPresentationStart, nuclearShockOffset, nuclearShockStartedAt, shouldOverlayNuclearEffectThroughFog } from '../src/v2/nuclear-presentation.ts'
 import { fallbackUnitFacingRotation, unitFacingRotation } from '../src/v2/unit-orientation.ts'
 import { tutorialStepComplete } from '../src/v2/tutorial.ts'
-import { cleanMutantMattePixels } from '../src/v2/art-matte.ts'
+import { cleanKeyColorMattePixels } from '../src/v2/art-matte.ts'
 const finishResearch = (game, team=0) => { for(let i=0;i<300&&game.researchQueue[team];i++) game.update(.1) }
 const finishEra = (game, team=0) => { for(let i=0;i<300&&game.eraQueue[team];i++) game.update(.1) }
 const constructionWorkerTrace=(game,worker,building)=>{const route=game.movementRoutes.get(worker.id),movement=game.movementProgress.get(worker.id);return{id:worker.id,x:Math.round(worker.x),y:Math.round(worker.y),buildingId:worker.buildingId,distance:Math.round(Math.hypot(worker.x-building.x,worker.y-building.y)),route:route?{goal:route.goal,index:route.index,waypointCount:route.waypoints.length,next:route.waypoints[route.index]??null}:null,movement:movement?{bestDistance:Math.round(movement.bestDistance),lastProgressTick:movement.lastProgressTick}:null}}
@@ -1697,7 +1697,7 @@ test('變種圖集只清除紅色 matte 與貼近透明底的亮黃色邊緣',()
   const set=(x,y,color)=>pixels.set(color,(y*5+x)*4)
   for(let y=0;y<5;y++)for(let x=0;x<5;x++)set(x,y,[90,100,110,255])
   set(0,1,[0,0,0,0]);set(0,2,[0,0,0,0]);set(1,2,[245,190,20,255]);set(2,2,[190,150,55,255]);set(3,2,[245,25,15,255]);set(4,2,[0,0,0,0])
-  const cleaned=cleanMutantMattePixels(pixels,5,5)
+  const cleaned=cleanKeyColorMattePixels(pixels,5,5)
   assert.equal(cleaned[(2*5+1)*4+3],0,'a bright warm pixel touching multiple transparent pixels should be removed as edge matte')
   assert.equal(cleaned[(2*5+2)*4+3],255,'interior bronze detail must remain opaque')
   assert.equal(cleaned[(2*5+3)*4+3],0,'strong red matte should still be removed')

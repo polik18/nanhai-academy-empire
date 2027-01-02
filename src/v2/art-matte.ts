@@ -1,5 +1,5 @@
 /** Return a cleaned copy so atlas source pixels remain immutable. */
-export function cleanMutantMattePixels(source: Uint8ClampedArray, width: number, height: number) {
+export function cleanKeyColorMattePixels(source: Uint8ClampedArray, width: number, height: number) {
   const pixels = new Uint8ClampedArray(source)
   if (width <= 0 || height <= 0 || source.length !== width * height * 4) return pixels
   const alpha = new Uint8ClampedArray(width * height)
@@ -13,7 +13,7 @@ export function cleanMutantMattePixels(source: Uint8ClampedArray, width: number,
     if (strongRedMatte(red, green, blue) || redMagentaBoundary(red, green, blue)) matteKind[pixel] = 1
     else if (brightYellowMatte(red, green, blue)) matteKind[pixel] = 2
   }
-  const exteriorMatte = new Uint8Array(width * height), queue = new Uint32Array(width * height)
+  const exteriorMatte = new Uint8Array(width * height), matteDistance = new Uint8Array(width * height), queue = new Uint32Array(width * height)
   let head = 0, tail = 0
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const pixel = y * width + x, kind = matteKind[pixel]
@@ -27,20 +27,23 @@ export function cleanMutantMattePixels(source: Uint8ClampedArray, width: number,
     // conservative so enclosed bronze details do not get mistaken for matte.
     if (transparentNeighbors >= (kind === 2 ? 2 : 1)) {
       exteriorMatte[pixel] = 1
+      matteDistance[pixel] = 1
       queue[tail++] = pixel
     }
   }
-  // Follow complete connected matte bands from the transparent exterior. A
-  // one-pixel neighbor check leaves the inner pixels of a thick fringe behind;
-  // this flood removes that whole band while preserving isolated interior red.
+  // Remove a bounded band of connected matte pixels from the transparent
+  // exterior. Do not flood an entire sprite just because intentional red
+  // detail touches a red key-colored fringe.
   while (head < tail) {
-    const pixel = queue[head++], x = pixel % width, y = Math.floor(pixel / width), kind = matteKind[pixel]
+    const pixel = queue[head++], x = pixel % width, y = Math.floor(pixel / width), kind = matteKind[pixel], distance = matteDistance[pixel]
     pixels[pixel * 4 + 3] = 0
+    if (distance >= 5) continue
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if ((!dx && !dy) || x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue
       const neighbor = (y + dy) * width + x + dx
       if (exteriorMatte[neighbor] || matteKind[neighbor] !== kind) continue
       exteriorMatte[neighbor] = 1
+      matteDistance[neighbor] = distance + 1
       queue[tail++] = neighbor
     }
   }
