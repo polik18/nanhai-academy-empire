@@ -40,6 +40,8 @@ test('23 項：連線錯誤依 code／訊息分類為房間已結束、重複加
 
 test('23 項：短暫中斷 60 秒後才視為重連逾時，60 秒內仍可重連', () => {
   assert.equal(RECONNECT_TIMEOUT_MS, 60_000)
+  assert.match(RECONNECT_STATE_COPY['timed-out'],/目前無法確認.*席位接手狀態.*重新連線/)
+  assert.doesNotMatch(RECONNECT_STATE_COPY['timed-out'],/AI 已接手|空席已由 AI 接手/,'a local timeout cannot claim that the remote host completed its AI takeover')
   assert.equal(reconnectTimedOut(1000, 1000 + 59_000), false)
   assert.equal(reconnectTimedOut(1000, 1000 + 60_001), true)
   assert.equal(reconnectTimedOut(0), false)

@@ -1,7 +1,7 @@
 // v1.784（23 項「多人暫斷線重返戰場」）共用的純邏輯。
 // 不依賴 DOM、WebSocket 或瀏覽器全域，可由 node 單元測試直接驗證。
-// 三種斷線狀態：transient（短暫中斷，仍可重連）、timed-out（重連逾時，
-// 空席已由 AI 接手）、room-ended（房間已結束，不可重連）。
+// 連線狀態：transient（短暫中斷，仍可重連）、timed-out（本機等待／協商逾時，
+// 不代表房主已完成 AI 接手）、room-ended（房間已結束，不可重連）。
 
 export type ReconnectState = 'transient' | 'timed-out' | 'room-ended' | 'duplicate'
 
@@ -18,7 +18,7 @@ export const AUTHORITY_OVERSIZED_CLOSE_REASON = 'snapshot exceeds transport limi
 
 export const RECONNECT_STATE_COPY: Record<ReconnectState, string> = {
   transient: '網路短暫中斷，正在等待房主歸隊；戰局已暫停。',
-  'timed-out': '重連逾時：等待已超過 60 秒，空席已由 AI 接手。可結束本局另開 AI 戰局。',
+  'timed-out': '連線重試已逾時；目前無法確認原房間的席位接手狀態。仍可按「重新連線」重試，或結束本局另開 AI 戰局。',
   'room-ended': '房間已結束，無法重返本局。可返回主畫面，或另開 AI 戰局；不會把中斷算作你的戰敗。',
   duplicate: '此席位仍在連線中，可能由另一個分頁或尚未結束的舊連線使用。請切回原分頁；若已關閉，等候連線釋放後再重試。'
 }

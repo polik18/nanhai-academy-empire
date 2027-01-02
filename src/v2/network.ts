@@ -2,8 +2,8 @@ import { classifyAuthoritySocketClose, classifyRoomError, RECONNECT_STATE_COPY, 
 import { decodeAssembledTransportPacket, encodeSerializedTransportPacket, encodeTransportPacket, TransportPacketAssembler, type TransportPacketFailure } from './transport.ts'
 export type V2NetworkRole = 'host' | 'guest'
 export type V2SignalType = 'created' | 'joined' | 'peer-joining' | 'peer-join-failed' | 'peer-joined' | 'peer-left' | 'offer' | 'answer' | 'candidate' | 'restart-request' | 'lock-room' | 'end-room' | 'reject-peer' | 'ping' | 'pong' | 'handoff-position-accepted' | 'handoff-ready-accepted' | 'host-promotion-ack' | 'error' | 'invite-status' | 'match-recorded' | 'room-ended' | 'host-promoted' | 'host-changed' | 'pre-join-chat' | 'pre-join-chat-started' | 'pre-join-chat-left' | 'pre-join-chat-ended' | 'pre-join-chat-opened' | 'pre-join-chat-rate-limited' | 'pre-join-chat-report' | 'pre-join-chat-report-received' | 'create-seat-takeover' | 'seat-takeover-ticket' | 'mark-seat-disconnected' | 'seat-disconnected-accepted'
-// 23 項：斷線狀態回呼。transient 為短暫中斷（仍可重連）、timed-out 為重連逾時
-//（空席已由 AI 接手）、room-ended 為房間已結束（不可重連）、duplicate 為重複加入。
+// 23 項：斷線狀態回呼。transient 為短暫中斷（仍可重連）、timed-out 為本機重連等待／協商逾時
+//（不等同房主已完成 AI 接手）、room-ended 為房間已結束（不可重連）、duplicate 為重複加入。
 export type V2ConnectionState = { kind: ReconnectState; peerId?: string; message: string; retryable: boolean }
 export type V2SignalMessage = { type: V2SignalType; code?: string; data?: RTCSessionDescriptionInit | RTCIceCandidateInit; message?: string; retryAfterMs?: number; peerId?: string; sessionId?: string; leaderPeerId?: string; successorPeerId?: string; team?: number; capacity?: number; nonce?: number; text?: string; nickname?: string; visitorId?: string; messageId?: string; seatToken?: string; takeoverToken?: string; ticket?: string; expiresAt?: number; ok?: boolean; takeover?: boolean; publicMatch?: boolean; publicMatchEnded?: boolean; hash?: string; leaderEpoch?: number; roundId?: number; tick?: number; guests?: string[]; handoffEvidence?: { positionTick: number; readyTick: number; positionHash: string; readyHash: string; positionAgeMs: number; readyAgeMs: number; readyAfterPositionMs: number } }
 export type V2HandoffAck = { type: 'handoff-position-accepted' | 'handoff-ready-accepted'; roundId: number; tick: number; leaderEpoch: number; hash: string; successorPeerId?: string; peerId?: string }
@@ -1224,7 +1224,7 @@ export class V2Multiplayer {
         this.notifyPeerLeft(peerId,peer.sessionId);this.onDisconnect(peerId)
         this.turnRelayNotice=FREE_DIRECT_P2P_LIMITATION
         const relayHint=this.turnRelayNotice||FREE_DIRECT_P2P_LIMITATION
-        const timeoutMessage=`玩家 ${peerId} 無法建立 WebRTC 直連：重試後仍失敗。${relayHint}空席交由 AI 接手。`
+        const timeoutMessage=`與玩家 ${peerId} 的免費 WebRTC 直連重試已用完。${relayHint}目前無法確認原房間的席位接手狀態；仍可重新連線重試。`
         this.onStatus(timeoutMessage)
         // The main-menu status node is hidden during a live match. Carry the
         // same relay diagnosis through the visible connection gate as well.
