@@ -1,4 +1,4 @@
-import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked } from './movement.ts'
+import { MAP_SCALE, MAPS, WORLD, NAVAL_HULL_HALF_LENGTH, coastlineAt, isLandAt, landRegionAt, coastDistance, coastalPoint, coastalPointForIsland, islandBoundaryRadius, hasSafeSeaCorridor, seaMovementPoint, navalApproachMargin, coastNormalAt, navalHullClearance, navalHullTurnClearance, groundPoint, movementSteerAngle, movementNextWaypointIndex, movementStepToward, movementSafeLookaheadIndex, movementFalloutStepBlocked, movementSegmentDistance } from './movement.ts'
 import type { MapId, Point, UnitType } from './movement.ts'
 import { AI_NUCLEAR_B2_FLEET_TARGET, NUCLEAR_DEFENSE_RESERVATION_SECONDS, NUCLEAR_DEFENSE_REVALIDATION_SECONDS, aiShouldAssault, aiShouldNavalSortie, aiShouldAirSortie, aiShouldLandOnIsles, aiShouldReserveAirfield, aiPrioritizeUnfinishedBuildings, aiInterceptorProductionPlan, aiResourceGoalPlan, aiWorkerBaseResourceForRole, aiChooseConstructionRoster, aiChooseHarvestNode } from './ai.ts'
 import { calculateFortificationAxes, calculateWallLineSegments, findFortificationDirectNeighbors } from './fortification.ts'
@@ -546,12 +546,6 @@ function ceasefireRemainingSeconds(startTick: number, endTick: number, currentTi
   if (!Number.isInteger(startTick) || !Number.isInteger(endTick) || !Number.isInteger(currentTick)) return 0
   return Math.max(0, Math.ceil((endTick - currentTick) / CEASEFIRE_TICKS_PER_SECOND))
 }
-function segmentDistance(point: Point, start: Point, end: Point) {
-  const dx = end.x - start.x, dy = end.y - start.y
-  const length = dx * dx + dy * dy
-  const t = length ? clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / length, 0, 1) : 0
-  return D(point, { x: start.x + dx * t, y: start.y + dy * t })
-}
 const NUCLEAR_RELEASE_CORRIDOR_RADIUS=24
 const B2_FLIGHT_WORLD_MARGIN=20
 // A pass line needs room for both the release corridor and a meaningful
@@ -706,7 +700,7 @@ export function segmentCrossesPoint(start:Point,end:Point,point:Point,radius:num
   // A prior tick may have ended exactly on the release plane. Treat that
   // boundary as the start of the next segment so a valid fly-through cannot
   // become permanently unarmed after touching the plane on a tick boundary.
-  return startAlong<=1e-6&&endAlong>1e-6&&segmentDistance(point,start,end)<=radius
+  return startAlong<=1e-6&&endAlong>1e-6&&movementSegmentDistance(point,start,end)<=radius
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const reflectWithinBounds=(value:number,min:number,max:number)=>{const span=max-min,cycle=((value-min)%(span*2)+span*2)%(span*2);return cycle<=span?min+cycle:max-(cycle-span)}
@@ -2092,7 +2086,7 @@ export class RTSGame {
     if(D(approach,blast)<=NUCLEAR_LETHAL_RADIUS+40)return undefined
     if(directToService&&bigTurn&&D(u,blast)<=NUCLEAR_LETHAL_RADIUS+turnDiameter+40)return undefined
     if(isWestFix&&D(u,blast)<=NUCLEAR_LETHAL_RADIUS+turnDiameter+40)return undefined
-    if(segmentDistance(blast,u,approach)<=NUCLEAR_LETHAL_RADIUS+40)return undefined
+    if(movementSegmentDistance(blast,u,approach)<=NUCLEAR_LETHAL_RADIUS+40)return undefined
     return approach
   }
   // v1.788（20 項）：航母七機編隊管理。只由 update() 每 tick 呼叫
@@ -2236,7 +2230,7 @@ export class RTSGame {
       // units already inside a zone keep the sampled monotonic escape rule.
       if(!this.canTraverseFallout(u)){
         const containing=this.falloutZones.filter(zone=>D(from,zone)<zone.radius)
-        if(this.falloutZones.some(zone=>!containing.includes(zone)&&segmentDistance(zone,from,to)<zone.radius))return false
+        if(this.falloutZones.some(zone=>!containing.includes(zone)&&movementSegmentDistance(zone,from,to)<zone.radius))return false
       }
       const distance=D(from,to),samples=Math.max(1,Math.ceil(distance/(stat.domain==='sea'?12:24)))
       let previous=from
@@ -3390,7 +3384,7 @@ export class RTSGame {
         escapeCandidates.push({x:victim.x+dx*radius,y:victim.y+dy*radius})
       }
     }
-    const legal=(point:Point)=>point.x>24&&point.x<WORLD.width-24&&point.y>24&&point.y<WORLD.height-24&&(isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH)&&!this.inFallout(point)&&!this.buildings.some(building=>building.hp>0&&D(building,point)<BUILDING[building.type].radius+GIANT_MECH_COLLISION_RADIUS+14)&&containing.every(zone=>(point.x-victim.x)*(zone.x-victim.x)+(point.y-victim.y)*(zone.y-victim.y)<=0)&&this.falloutZones.every(zone=>containing.includes(zone)||segmentDistance(zone,victim,point)>=zone.radius)
+    const legal=(point:Point)=>point.x>24&&point.x<WORLD.width-24&&point.y>24&&point.y<WORLD.height-24&&(isLandAt(this.mapId,point.x,point.y)||coastDistance(this.mapId,point.x,point.y)<=GIANT_MECH_WADING_DEPTH)&&!this.inFallout(point)&&!this.buildings.some(building=>building.hp>0&&D(building,point)<BUILDING[building.type].radius+GIANT_MECH_COLLISION_RADIUS+14)&&containing.every(zone=>(point.x-victim.x)*(zone.x-victim.x)+(point.y-victim.y)*(zone.y-victim.y)<=0)&&this.falloutZones.every(zone=>containing.includes(zone)||movementSegmentDistance(zone,victim,point)>=zone.radius)
     const angleDistance=(point:Point)=>Math.abs(Math.atan2(Math.sin(Math.atan2(point.y-victim.y,point.x-victim.x)-awayAngle),Math.cos(Math.atan2(point.y-victim.y,point.x-victim.x)-awayAngle)))
     return escapeCandidates.filter(legal).sort((a,b)=>D(victim,a)-D(victim,b)||angleDistance(a)-angleDistance(b)||a.y-b.y||a.x-b.x)[0]??null
   }
@@ -3725,8 +3719,8 @@ export class RTSGame {
         const radius=Math.max(130,range+65)
         const guardRadius=Math.max(180,range+100)
         const patrolLine=u.patrol
-        const enemy=this.units.filter(v=>v.embarkedOn===null&&!(v.type==='b2'&&v.nuclearStrikeOrder===true&&v.nuclearCountdown===undefined)&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type,u.mutated,v.mutated===true)&&this.isHostileUnit(u.team,v,u.mutated)&&(u.mutated||this.isVisible(u.team,v))&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)&&(!patrolLine||segmentDistance(v,patrolLine.origin,patrolLine.destination)<=180)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
-          ??(patrolLine?this.buildings.filter(b=>!this.isAlly(b.team,u.team)&&this.isVisible(u.team,b)&&D(b,u)<radius&&segmentDistance(b,patrolLine.origin,patrolLine.destination)<=180&&D(b,u)<=range+BUILDING[b.type].radius*.5&&(!this.aiTeams.includes(u.team)||this.aiShouldAssault(u.team)||b.type!=='hq')).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]:undefined)
+        const enemy=this.units.filter(v=>v.embarkedOn===null&&!(v.type==='b2'&&v.nuclearStrikeOrder===true&&v.nuclearCountdown===undefined)&&(v.shelteredIn===undefined||UNIT[u.type].domain!=='air')&&this.canAttackUnit(u.type,v.type,u.mutated,v.mutated===true)&&this.isHostileUnit(u.team,v,u.mutated)&&(u.mutated||this.isVisible(u.team,v))&&D(v,u)<radius&&(!u.guardPoint||D(v,u.guardPoint)<guardRadius)&&(!patrolLine||movementSegmentDistance(v,patrolLine.origin,patrolLine.destination)<=180)).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]
+          ??(patrolLine?this.buildings.filter(b=>!this.isAlly(b.team,u.team)&&this.isVisible(u.team,b)&&D(b,u)<radius&&movementSegmentDistance(b,patrolLine.origin,patrolLine.destination)<=180&&D(b,u)<=range+BUILDING[b.type].radius*.5&&(!this.aiTeams.includes(u.team)||this.aiShouldAssault(u.team)||b.type!=='hq')).sort((a,b)=>this.targetScore(u,a)-this.targetScore(u,b)||a.id-b.id)[0]:undefined)
         if(enemy)u.targetId=enemy.id
       }
       const ownAirfield=UNIT[u.type].domain==='air'?this.buildings.filter(building=>building.team===u.team&&building.type==='airfield'&&building.hp>0&&building.progress>=1).sort((a,b)=>D(u,a)-D(u,b))[0]:undefined
@@ -4100,7 +4094,7 @@ export class RTSGame {
           if(approach){u.target=approach;this.move(u,approach,dt,8)}else flyNuclearEgress()
         }else if(u.nuclearCountdown!==undefined)flyNuclearEgress()
         u.targetId=null;target=undefined;continue}
-      if(u.patrol&&target&&(!this.isVisible(u.team,target)||segmentDistance(target,u.patrol.origin,u.patrol.destination)>180)){u.targetId=null;target=undefined}
+      if(u.patrol&&target&&(!this.isVisible(u.team,target)||movementSegmentDistance(target,u.patrol.origin,u.patrol.destination)>180)){u.targetId=null;target=undefined}
       const nuclearIntercept=u.type==='interceptor'&&target?.type==='b2'&&target.nuclearBombLoaded&&(target.nuclearStrikeOrder===true||target.nuclearCountdown!==undefined)
       // A pre-release route alert commits defenses and lets them pursue and
       // fire before the bomber reaches the release line.

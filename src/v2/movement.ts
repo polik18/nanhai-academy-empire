@@ -9,6 +9,13 @@ export type FalloutMovementZone = Point & { radius:number }
 
 const D = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** Distance from a point to a closed line segment, including degenerate segments. */
+export function movementSegmentDistance(point:Point,start:Point,end:Point){
+  const dx=end.x-start.x,dy=end.y-start.y
+  const length=dx*dx+dy*dy
+  const t=length?clamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length,0,1):0
+  return D(point,{x:start.x+dx*t,y:start.y+dy*t})
+}
 /** Move a heading toward a target along the shortest wrapped arc, up to maxTurn. */
 export function movementSteerAngle(current:number,target:number,maxTurn:number){
   const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current))
