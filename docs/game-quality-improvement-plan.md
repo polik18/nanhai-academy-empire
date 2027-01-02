@@ -3,13 +3,13 @@
 更新：2027-01-02。這一節是目前唯一有效的排序、狀態與交付流程；下方日期紀錄保留研究證據，不再各自代表另一條主線。所有狀態以本 repo、GitHub Actions 與 Pages 的精確 SHA 為準。
 
 ## 本輪接手卡
-- 查證時間：2027-01-02 02:44 UTC；`origin/main`／Pages 為 `61d11f846ff5dcc4a8f7ccbc8828d6feef26c67e`；本機 `main` 為 checkpoint-only commit `6360daf`。Pages deploy `53237164945` 成功，公開首頁 HTTP 200 並回傳 `index-BL0WyGhD.js`／`index-D0dznFZt.css`，bundle 已含聊天室原生 hidden/inert 初始標記。新 exact-SHA run `53237238944` 已完成 checkout／metadata／公開資產比對，unit/service 目前執行中；舊版 `b9d3342` run `53230833599` 仍在勢力平衡矩陣，不作為新 SHA 證據。
+- 查證時間：2027-01-02 03:01 UTC；`origin/main`／Pages 為 `61d11f846ff5dcc4a8f7ccbc8828d6feef26c67e`；本機 `main` 為 checkpoint-only commit `7a243ff`。Pages deploy `53237164945` 成功，公開首頁 HTTP 200 並回傳 `index-BL0WyGhD.js`／`index-D0dznFZt.css`，bundle 已含聊天室原生 hidden/inert 初始標記。exact-SHA run `53237238944` 已通過 unit/service、Pages smoke、Signal Worker join、雙端 P2P、snapshot resync／soak、V2 room controls、公開邀請洽談 E2E 與 AI 中途公開邀請 E2E；目前跑勢力平衡矩陣。舊版 `b9d3342` run `53230833599` 同時仍在勢力平衡矩陣，不作為新 SHA 證據。
 - 洽談視窗最新追查：加入房間前的 pre-join 面板已有關閉處理；重報對應接受邀請後、標示「公開邀請洽談」的一般房間聊天室。候選 `61d11f8` 已發布並確認 bundle；關閉、重開、接受後自動展開都同步原生 `hidden`、`inert`、`aria-hidden`，E2E 增加 DOM/ARIA 狀態斷言。新 SHA E2E 尚未開始，不能宣稱通過。
-- 唯一下一步：等待 `53237238944` unit/service 結果；若通過，續追同一精確 SHA 的公開頁 smoke、洽談 E2E、矩陣與 Worker gates。另追完仍執行中的 `53230833599`，分開記錄結果。`docs/.backups/` 為無關未追蹤資料，不加入提交。
+- 唯一下一步：等待 `53237238944` 的勢力平衡矩陣終止，接續核能矩陣、8 席及 Signal／Authority Worker gates；另追 `53230833599` 並分開記錄。若任一 gate 失敗，讀該 SHA 完整 log，修正後發布新 SHA 重跑統驗。`docs/.backups/` 為無關未追蹤資料，不加入提交。
 - 未提交路徑：本機一筆 `Harden invite chat close E2E checks` 後續提交尚未推送；`docs/.backups/` 為無關未追蹤資料，不加入提交。
 
 ## 目前基準
-- **目前 Git／Pages（2027-01-02）**：`origin/main`／Pages 為 `61d11f8`；本機 `main` 多一筆 checkpoint-only `6360daf`。deploy `53237164945` 成功，公開 HTML 與新版 JS/CSS 資產已回讀一致。新 exact-SHA run `53237238944` 正在跑 unit/service；舊 `b9d3342` run `53230833599` 仍在勢力矩陣。`docs/.backups/` 不得提交。
+- **目前 Git／Pages（2027-01-02）**：`origin/main`／Pages 為 `61d11f8`；本機 `main` 多一筆 checkpoint-only `7a243ff`。deploy `53237164945` 成功，公開 HTML 與新版 JS/CSS 資產已回讀一致。新 exact-SHA run `53237238944` 已通過洽談 E2E，勢力矩陣進行中；舊 `b9d3342` run `53230833599` 仍在勢力矩陣。`docs/.backups/` 不得提交。
 - **公開邀請洽談視窗（2027-01-02）**：前一個 pre-join 修正已在 `b9d3342` 發布；這次重報對應另一條加入後路徑：接受公開邀請會打開一般聊天室並把標題改為「公開邀請洽談」。source review 發現該聊天室關閉只移除 `.hidden` class，沒有設定原生 `hidden`／`inert`／`aria-hidden`；修正於 `61d11f8` 發布，公開 bundle 確認初始 hidden/inert 標記存在；全程 E2E 尚待該 SHA 統一驗收。此前 pre-join 的 `endPreJoinLocal()` 無條件收起及 race E2E 已存在。
 - **AI 民居施工者保留與緊急機場路線清理（2027-01-02）**：`53228226341` 顯示 #212 已通過；#566 失敗的既有斷言只統計初始 `slice(0,3)` 工人，但 `aiBuildBuilding()` 可以從全隊候選挑選保留者，故測量範圍不足以證明實際工地只有一名工人。候選改驗該工地的全隊 builder count，並輸出 house 狀態、原三名工人及全隊 worker 的 building／harvest／target 欄位；若正確全隊測量仍失敗，再依快照修 runtime。尚未驗證。
 - **公開多人連線／接手（2027-01-02）**：`06673af` 已發布較清楚的 Pages signaling 錯誤文案、房間建立前 socket close 清理，以及 Worker 斷線接手 ticket grace 倒數 UI；仍未通過 exact-SHA unit／service／多端 E2E，P2P 仍是公開預設且沒有 TURN relay。
