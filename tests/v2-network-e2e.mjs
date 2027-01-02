@@ -178,6 +178,24 @@ try {
   assert.deepEqual(protocolRejectPacket, { packet: { type: 'protocol-rejected', message: '房間遊戲版本不相容；請重新整理後再加入。' }, peerId: 'host' })
   await Promise.all([pages[0].evaluate(() => window.__protocolRejectHost.close()), pages[1].evaluate(() => window.__protocolRejectGuest.close())])
 
+  const peerRecoveryStatus = await pages[0].evaluate(async () => {
+    const { V2Multiplayer } = await import('/src/v2/network.ts')
+    const network = new V2Multiplayer()
+    const statuses = []
+    network.onStatus = message => statuses.push(message)
+    const peer = network.ensurePeer('p7')
+    let state = 'disconnected'
+    Object.defineProperty(peer.connection, 'connectionState', { configurable: true, get: () => state })
+    peer.connection.onconnectionstatechange()
+    state = 'connected'
+    peer.connection.onconnectionstatechange()
+    network.close()
+    return statuses
+  })
+  assert.match(peerRecoveryStatus[0] ?? '', /連線暫時中斷.*保留原席位.*AI 接手流程/,'a transient peer disconnect should immediately explain that the seat is being preserved while recovery is checked')
+  assert.match(peerRecoveryStatus[1] ?? '', /已恢復 RTC 直連.*原席位維持不變/,'a peer that recovers during the grace window should be reported as restored without seat takeover')
+  assert.equal(peerRecoveryStatus.length,2,'a disconnect and recovery should each produce one clear status without duplicate notifications')
+
   const timeoutRelayDiagnostic = await pages[0].evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
     const network = new V2Multiplayer()

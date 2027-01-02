@@ -1109,11 +1109,14 @@ export class V2Multiplayer {
       if (state === 'connected') {
         if (pending) clearTimeout(pending)
         this.peerDisconnectTimers.delete(peerId)
+        const recoveredAfterInterruption=Boolean(pending)||peer.restartAttempts>0||Boolean(peer.restartTimer)
         this.markPeerRecovered(peer)
+        if(recoveredAfterInterruption)this.onStatus(`玩家 ${peerId} 已恢復 RTC 直連；原席位維持不變。`)
         return
       }
       if (!peer.closing && state === 'disconnected') {
         if (!pending) {
+          this.onStatus(`玩家 ${peerId} 連線暫時中斷；正在保留原席位並觀察恢復狀況，確認離線後才會進入真人重連與 AI 接手流程。`)
           const timer = setTimeout(() => {
             this.peerDisconnectTimers.delete(peerId)
             if (this.peers.get(peerId) !== peer || connection.connectionState !== 'disconnected') return
