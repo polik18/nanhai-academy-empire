@@ -4530,7 +4530,9 @@ export class RTSGame {
     const needsAirfieldRecovery=this.era[team]>=3&&!completedAirfield
     const assignedBuilding=unit.buildingId===undefined?undefined:this.buildings.find(building=>building.id===unit.buildingId&&building.team===team)
     const assignedToUnfinishedAirfield=assignedBuilding?.type==='airfield'&&assignedBuilding.progress<1
-    return unit.team===team&&unit.type==='worker'&&unit.hp>0&&(unit.buildingId===undefined||needsAirfieldRecovery&&assignedToUnfinishedAirfield)&&!unit.healer&&unit.embarkedOn===null&&(unit.boardTargetId===null||needsAirfieldRecovery)&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined
+    const protectHousingBuilder=needsAirfieldRecovery&&this.aiHousingDemand(team)&&assignedBuilding?.type==='house'&&assignedBuilding.progress<1
+    const canReclaimAssignedBuilder=needsAirfieldRecovery&&Boolean(assignedBuilding)&&(assignedToUnfinishedAirfield||!protectHousingBuilder)
+    return unit.team===team&&unit.type==='worker'&&unit.hp>0&&(unit.buildingId===undefined||canReclaimAssignedBuilder)&&!unit.healer&&unit.embarkedOn===null&&(unit.boardTargetId===null||needsAirfieldRecovery)&&unit.shelteredIn===undefined&&unit.aiRecoveryBuildingId===undefined
   }
   private aiBuildBuilding(team:Team,type:BuildingType,origin:Point){
     const strategicBuilding=type==='nuclear-plant'||type==='mech-yard'
@@ -4697,7 +4699,7 @@ export class RTSGame {
           // emergency airfield may deliberately reclaim builders from lower
           // priority construction, so release those assignments after site
           // validation and before the shared build path selects its workers.
-          if(type==='airfield')for(const worker of builders)delete worker.buildingId
+          if(type==='airfield')for(const worker of builders){delete worker.buildingId;this.movementRoutes.delete(worker.id);this.movementProgress.delete(worker.id);this.movementRetryAt.delete(worker.id);this.movementCoastEscape.delete(worker.id)}
           for(const worker of builders)releaseFerryReservation(worker)
           const started=this.build(type,site.x,site.y,team,builders.map(worker=>worker.id))
           this.aiBuildDiagnosticObserver?.({team,buildingType:type,stage:started?'accepted':'candidate',reason:started?'build-started':'build-rejected-after-validation',x:site.x,y:site.y})
