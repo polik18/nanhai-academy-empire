@@ -71,8 +71,8 @@ try {
     args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']
   })
   const pages = []
-    for (let i = 0; i < 4; i++) {
-    const context = await browser.newContext()
+  for (let i = 0; i < 4; i++) {
+    const context = await browser.newContext({ hasTouch: true })
     contexts.push(context)
     const page = await context.newPage()
     page.on('pageerror', error => { throw error })
@@ -480,6 +480,11 @@ try {
   await waitFor(gamePages[0],()=>{const state=window.__gameDebug?.nuclearEraActionState(1);return state?.eraTarget===4&&state.research==='renewables'},'the host should accept the nuclear-era upgrade without cancelling active research')
   const inGameChatLayout=await gamePages[1].evaluate(()=>{const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{top:r.top,bottom:r.bottom,left:r.left,right:r.right}};return{panel:rect('#chat-panel'),toggle:rect('#chat-toggle'),hud:rect('#bottom-hud'),help:rect('#map-help'),topHud:rect('#top-hud'),dock:rect('#chat-dock'),width:innerWidth,height:innerHeight,match:document.querySelector('#chat-dock').classList.contains('in-match')}})
   assert.ok(inGameChatLayout.match&&inGameChatLayout.panel.left>=0&&inGameChatLayout.panel.right<=inGameChatLayout.width&&(inGameChatLayout.panel.right-inGameChatLayout.panel.left)<=inGameChatLayout.width&&inGameChatLayout.panel.top>=inGameChatLayout.help.bottom&&inGameChatLayout.panel.bottom<=inGameChatLayout.toggle.top&&inGameChatLayout.toggle.bottom<inGameChatLayout.hud.top&&inGameChatLayout.topHud.bottom<=inGameChatLayout.panel.top,`phone in-game chat should float below the top HUD and map hint without covering the command HUD: ${JSON.stringify(inGameChatLayout)}`)
+  const mobileLiveChatClose=await gamePages[1].locator('#chat-close').boundingBox()
+  assert.ok(mobileLiveChatClose&&mobileLiveChatClose.width>=44&&mobileLiveChatClose.height>=44,'live multiplayer chat should expose a 44 by 44 CSS pixel close target on a phone')
+  await gamePages[1].locator('#chat-close').tap()
+  await gamePages[1].locator('#chat-panel').waitFor({state:'hidden'})
+  assert.deepEqual(await gamePages[1].locator('#chat-panel').evaluate(panel=>({hidden:panel.hidden,inert:panel.inert,ariaHidden:panel.getAttribute('aria-hidden')})),{hidden:true,inert:true,ariaHidden:'true'},'touching close in a live mobile room should immediately dismiss its chat panel')
   await gamePages[1].setViewportSize({ width: 1280, height: 720 })
   await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '我方 12' }).waitFor()))
   await Promise.all(gamePages.map(page => page.locator('#battle-info').filter({ hasText: '地圖 大陸' }).waitFor()))
