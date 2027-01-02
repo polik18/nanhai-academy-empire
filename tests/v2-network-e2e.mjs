@@ -199,6 +199,7 @@ try {
   const timeoutRelayDiagnostic = await pages[0].evaluate(async () => {
     const { V2Multiplayer } = await import('/src/v2/network.ts')
     const network = new V2Multiplayer()
+    network.role = 'guest'
     const statuses = []
     let connectionState = null
     network.onStatus = message => statuses.push(message)
@@ -213,7 +214,6 @@ try {
   assert.match(timeoutRelayDiagnostic.connectionState?.message ?? '', /無法確認.*席位接手狀態.*重新連線重試/,'exhausted local peer retries must not claim that the remote host already completed AI takeover')
   assert.doesNotMatch(timeoutRelayDiagnostic.connectionState?.message ?? '',/空席交由 AI 接手/,'the local transport timeout occurs before the host seat-takeover grace has necessarily elapsed')
   assert.equal(timeoutRelayDiagnostic.connectionState?.message, timeoutRelayDiagnostic.statuses[0], 'home status and in-match connection gate should receive the same timeout diagnosis')
-
   const relayContext = await browser.newContext()
   contexts.push(relayContext)
   const relayPage = await relayContext.newPage()
