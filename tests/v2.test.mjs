@@ -2716,6 +2716,7 @@ test('已研究巨神兵工程時，港口重建與群島拓展預留不得卡�
   game.wallets[1]={food:2000,wood:BUILDING['mech-yard'].cost.wood,stone:2000,metal:2000,fuel:2000}
   const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
   assert.ok(hq)
+  game.spawnBuilding(1,'airfield',hq.x+260,hq.y+190,true)
   game.spawnBuilding(1,'nuclear-plant',hq.x-260,hq.y-180,true)
   assert.equal(game.aiNeedsArmyTransport(1),true,'later-isles AI with no army transport should have a transport goal')
   assert.equal(game.aiNeedsIslandFoothold(1),true,'without an outpost, the AI should still have an island foothold goal')
@@ -2730,6 +2731,7 @@ test('核能時代的核工程前置鍛造場不被低優先預留卡住',()=>{
   game.wallets[1]={food:9000,wood:BUILDING.forge.cost.wood,stone:9000,metal:9000,fuel:9000}
   const hq=game.buildings.find(building=>building.team===1&&building.type==='hq')
   assert.ok(hq)
+  game.spawnBuilding(1,'airfield',hq.x+260,hq.y+190,true)
   assert.equal(game.hasTech(1,'nuclear-engineering'),false,'the forge is still the nuclear-engineering prerequisite')
   assert.equal(game.aiNeedsArmyTransport(1),true,'the Isles AI should still have a competing transport reserve')
   assert.equal(game.aiNeedsIslandFoothold(1),true,'the Isles AI should still have a competing outpost reserve')
